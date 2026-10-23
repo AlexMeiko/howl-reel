@@ -53,7 +53,7 @@
 
 - 底字要有对比；不要纯黑配纯灰、浅灰配浅灰。
 - 同一时刻 ≤ 3 个信息点；主标题 ≤ 一行。
-- 安全边距 ≥ 64px。口播默认贴 `#gbar` 上方一行、无底，不要为字幕空出一大截；`--reel-caption-bottom` 约 40px。颜色、字号用 `--reel-caption-fg` / `--reel-caption-size`。底、圆角、内边距默认不用；题材确实要托底时才用 `--reel-caption-bg` / `--reel-caption-radius` / `--reel-caption-pad`。不要自造第二套字幕。
+- 安全边距 ≥ 64px。口播默认贴 `#gbar` 上方一行、无底。有进度条时 kit 会把字幕抬到条的上面，不用手写底边距；没有进度条时底边距仍是 40px。要自己定位置再用 `--reel-caption-bottom`。没写 `--reel-caption-size` 时，字号按画面高度同比：720 高是 20px，1080 高是 30px。颜色用 `--reel-caption-fg`。底、圆角、内边距默认不用；题材确实要托底时才用 `--reel-caption-bg` / `--reel-caption-radius` / `--reel-caption-pad`。不要自造第二套字幕。
 - 不要 emoji 当主视觉；不要外链字体 / `<video>`。
 - 配色、字号、装饰按题材由你定。`examples/` 与 `mechanics/` 里的都是各自的一套搭配 —— 合用就沿用，不合用就整套换掉，机制不受影响。
 
@@ -118,6 +118,8 @@ window.REEL = { duration: 22, fps: 30, width: 1280, height: 720, offset: 52.1 };
 **结构**：看起来在卡片/窗口里的内容，必须是该容器的 DOM 子节点，不要在 `.stage` 上绝对定位叠上去。
 
 `reelDraw` 里可用（kit 注入后存在）：`reel.span(t,t0,t1)`、`reel.lerp`、`reel.clamp`、`reel.easeOut` / `reel.easeInOut`、`reel.captionAt(t)`。
+
+**kit 注入时机**：页面自己的 `<script>` 执行时，`reel` 还不存在。截帧是页面 `load` 之后才注入；面板是把脚本插在 `</body>` 前面，仍晚于页面里更早的脚本。不要在脚本顶层写 `var R = reel`，那样整个脚本会抛 `ReferenceError`，`reelDraw` 定义不了，导出却可能只剩一张静图。放到 `reelDraw(t)` 里面再读 `window.reel`。DOM 在脚本顶层建好，不要在 `reelDraw` 里反复创建节点。页面抛了未捕获异常时，截帧会直接退出；确实要带着错误出图才加 `--allow-page-errors`。
 
 复杂运动（拖尾、余辉、扫描、排名插值、粒子轨迹、转场遮罩）的 seekable 写法见 [../mechanics/INDEX.md](../mechanics/INDEX.md)。
 

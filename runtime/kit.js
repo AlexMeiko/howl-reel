@@ -167,6 +167,7 @@
     var r = root.REEL || {};
     var chapters = Array.isArray(r.gbar) ? r.gbar : [];
     if (!chapters.length) return;
+    clearCaptionAboveBar();
     var total = Number(r.total) || Number(r.duration) || 1;
     if (!(total > 0)) total = 1;
     var offset = Number(r.offset) || 0;
@@ -246,9 +247,41 @@
     host.style.setProperty("--reel-gbar-fs", (barH * 0.5).toFixed(2) + "px");
   }
 
+  function scaleCaptionSize() {
+    var stage = root.document.querySelector(".stage");
+    var host = root.document.documentElement;
+    if (!host) return;
+    if (cssVar(stage, "--reel-caption-size") || cssVar(host, "--reel-caption-size")) return;
+    var h = Number((root.REEL || {}).height) || 0;
+    if (!(h > 0)) return;
+    host.style.setProperty("--reel-caption-size", (h * 20 / 720).toFixed(2) + "px");
+  }
+
+  function barHeightPx() {
+    var r = root.REEL || {};
+    var stage = root.document.querySelector(".stage");
+    var host = root.document.documentElement;
+    var spec = cssVar(stage, "--reel-gbar-h") || cssVar(host, "--reel-gbar-h");
+    if (spec && /px$/i.test(spec)) return parseFloat(spec);
+    var pct = spec ? parseFloat(spec) : 5;
+    if (!(pct > 0)) pct = 5;
+    return (Number(r.height) || 0) * pct / 100;
+  }
+
+  function clearCaptionAboveBar() {
+    var stage = root.document.querySelector(".stage");
+    var host = root.document.documentElement;
+    if (!host) return;
+    if (cssVar(stage, "--reel-caption-bottom") || cssVar(host, "--reel-caption-bottom")) return;
+    var barH = barHeightPx();
+    if (!(barH > 0)) return;
+    var cfs = parseFloat(cssVar(stage, "--reel-caption-size") || cssVar(host, "--reel-caption-size")) || 20;
+    host.style.setProperty("--reel-caption-bottom", (barH + cfs * 0.6).toFixed(2) + "px");
+  }
+
   function wrap() {
     injectCss();
-    try { gbarMetrics(); } catch (e) {}
+    try { gbarMetrics(); scaleCaptionSize(); } catch (e) {}
     var prev = root.__reelSeek;
     if (typeof prev !== "function" || prev.__reelKitWrapped) return;
     var wrapped = function (t) {

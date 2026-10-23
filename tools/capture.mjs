@@ -126,6 +126,7 @@ function parseArgs(argv) {
     timeout: 20000,
     crf: 14,
     probe: false,
+    allowPageErrors: false,
     jobs: defaultJobs(),
     browsers: null,
     at: null,
@@ -153,6 +154,7 @@ function parseArgs(argv) {
     else if (a === "--timeout") args.timeout = Number(next());
     else if (a === "--crf") args.crf = Number(next());
     else if (a === "--probe") args.probe = true;
+    else if (a === "--allow-page-errors") args.allowPageErrors = true;
     else if (a === "--at") args.at = (args.at || []).concat(parseTimes(next()));
     else if (a === "--qa-at") args.qaAt = (args.qaAt || []).concat(parseTimes(next()));
     else if (a === "--from-mp4") args.fromMp4 = next();
@@ -530,6 +532,22 @@ async function openPage(root, htmlPath, args) {
   };
   await page.send("Page.enable");
   await page.send("Runtime.enable");
+  page.errors = [];
+  const collect = (desc) => {
+    if (page.errors.length < 20) page.errors.push(String(desc).split("\n")[0].slice(0, 300));
+  };
+  root.on("Runtime.exceptionThrown", (p, sid) => {
+    if (sid !== sessionId) return;
+    const d = p.exceptionDetails || {};
+    const raw = (d.exception && (d.exception.description || d.exception.value)) || d.text || "unknown";
+    collect(raw);
+  });
+  root.on("Log.entryAdded", (p, sid) => {
+    if (sid !== sessionId) return;
+    const e = p.entry || {};
+    if (e.level === "error") collect("console.error: " + String(e.text || ""));
+  });
+  await page.send("Log.enable");
   const loaded = page.wait("Page.loadEventFired", args.timeout);
   await page.send("Page.navigate", { url: pathToFileURL(htmlPath).href });
   await loaded;
@@ -613,6 +631,15 @@ async function readReel(cdp, args) {
   if (!meta || !meta.duration) {
     die("window.REEL.duration missing. Declare window.REEL = { duration, fps, width, height }");
   }
+  console.error("[reel] reelDraw=" + (meta.hasDraw ? "function" : "missing"));
+  if (!meta.hasDraw && !meta.hasSeek) {
+    console.error(
+      "[reel] window.reelDraw / window.reelSeek 都不存在：本段会导出成同一张静态图。" +
+        "纯 CSS/WAAPI 可以没有 reelDraw。如果写了却没有，" +
+        "多半是页面脚本在 kit 注入前就用了 reel，整个脚本被 ReferenceError 打断。"
+    );
+  }
+  assertNoPageErrors(cdp, args);
   if (args.duration != null) {
     if (!Number.isFinite(args.duration) || !(args.duration > 0)) die("bad --duration " + args.duration);
     if (Math.abs(args.duration - meta.duration) > 0.02) {
@@ -643,7 +670,7 @@ async function settleSeek(cdp) {
   await sleep(40);
 }
 
-async function preparePage(cdp, reel, htmlPath) {
+async function preparePage(cdp, reel, htmlPath, args) {
   await cdp.send("Emulation.setDeviceMetricsOverride", {
     width: reel.width,
     height: reel.height,
@@ -666,6 +693,25 @@ async function preparePage(cdp, reel, htmlPath) {
     }
   }
   await settleSeek(cdp);
+  const state = await evaluate(
+    cdp,
+    "({ err: window.__reelError ? String(window.__reelError.message || window.__reelError) : '' })"
+  );
+  if (state && state.err) console.error("[reel] reelError=" + state.err);
+  else console.error("[reel] reelSeek=function");
+  assertNoPageErrors(cdp, args);
+}
+
+function assertNoPageErrors(cdp, args) {
+  const pageErrors = (cdp && cdp.errors) || [];
+  if (!pageErrors.length || args.allowPageErrors) return;
+  die(
+    "页面执行期抛了 " +
+      pageErrors.length +
+      " 个错误，继续导出只会停在冻帧或半成品上：\n  - " +
+      pageErrors.slice(0, 5).join("\n  - ") +
+      "\n先修掉页面错误再重跑；确实要带病导出就加 --allow-page-errors。"
+  );
 }
 
 async function screenshotAt(cdp, t) {
@@ -777,7 +823,7 @@ async function browserStills(htmlPath, args) {
   mkdirSync(qaDir, { recursive: true });
   return withBrowser(htmlPath, args, async (cdp) => {
     const reel = await readReel(cdp, args);
-    await preparePage(cdp, reel, htmlPath);
+    await preparePage(cdp, reel, htmlPath, args);
     const times = args.at && args.at.length ? args.at : [0, reel.duration];
     warnOutOfRange(times, reel.duration, "--at");
     const files = [];
@@ -877,7 +923,7 @@ async function probeScene(htmlPath, args, reelFromParent) {
   mkdirSync(qaDir, { recursive: true });
   return withBrowser(htmlPath, args, async (cdp) => {
     const reel = reelFromParent || (await readReel(cdp, args));
-    await preparePage(cdp, reel, htmlPath);
+    await preparePage(cdp, reel, htmlPath, args);
     const nodes = keyNodes(reel);
     const files = [];
     report({
@@ -979,7 +1025,7 @@ async function exportScene(htmlPath, args) {
     if (jobs <= 1) {
       await withBrowser(htmlPath, args, async (cdp) => {
         reel = await readReel(cdp, args);
-        await preparePage(cdp, reel, htmlPath);
+        await preparePage(cdp, reel, htmlPath, args);
         total = Math.max(2, Math.round(reel.duration * reel.fps));
         report({
           phase: "capture",
@@ -1004,7 +1050,7 @@ async function exportScene(htmlPath, args) {
         started.push(firstBrowser);
         const first = await openPage(firstBrowser.cdp, htmlPath, args);
         const r = await readReel(first, args);
-        await preparePage(first, r, htmlPath);
+        await preparePage(first, r, htmlPath, args);
         total = Math.max(2, Math.round(r.duration * r.fps));
         jobs = Math.max(1, Math.min(jobs, total));
         const browserCount = Math.max(1, Math.min(args.browsers, jobs));
@@ -1024,7 +1070,7 @@ async function exportScene(htmlPath, args) {
             continue;
           }
           const page = await openPage(root, htmlPath, args);
-          await preparePage(page, r, htmlPath);
+          await preparePage(page, r, htmlPath, args);
           pages.push(page);
         }
         report({
@@ -1170,6 +1216,7 @@ async function main() {
   node capture.mjs --from-mp4 scene.mp4 --qa-dir scene-qa [--qa-at 0,19.5,40]
 
   --probe      key-node stills (caption/chapter/quartiles), no MP4
+  --allow-page-errors  export even if the page threw during load
   --at S[,S…]  live HTML stills at these seconds (SEGMENT time, 0 → REEL.duration), no MP4
   --from-mp4 F extract stills from a finished MP4 (ffmpeg; use for final QA)
   --qa-at S[,S…]  override QA sample times (segment time for export; whole-film time for --from-mp4)
