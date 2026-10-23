@@ -72,7 +72,8 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
     chromium 8 窗口 ≈ 1.6 GB，ffmpeg（`libx264 -crf 14`，默认 medium + 8 线程）≈ 0.53 GB，`capture.mjs` ≈ 44 MB。
     内存 ≥ 8 GB 用 `--jobs $(nproc)`；~4 GB 用 `--jobs 4`（2 浏览器 / 4 窗口）；≤ 2 GB 用 `--jobs 2`。
     `SwapFree` 在掉就说明已经过头了——换页打到磁盘比少开几个窗口慢得多。
-    `--preset` 是 x264 preset（默认 `medium`）；更快 preset 不一定更快或更凉（文件更大、编码路径变化），以实测为准。
+    `--preset` 是 x264 preset（默认 `medium`）；更快 preset 不一定更快或更凉。同 CRF 下画面差异通常很小
+    （v30 上 ultrafast vs medium SSIM 0.999996 / PSNR 74 dB），但文件约 3×，成片仍用 medium。
     帧目录是 `--out` 旁的 `.frames-*`，不在 `/tmp`。流式导出（`REEL_STREAM=1`，默认，边截边编码进 ffmpeg stdin）时
     磁盘只留 QA 抽帧那几张；`--keep-frames` / `--frames-dir` 才全量落盘（1080×1920 单段约 1.0 GB）。
     进度和完整性校验用内存计数器，不再数目录文件。非流式（`REEL_STREAM=0`）仍全量写帧再编码。浏览器 profile 默认优先放 `--out` / `--qa-dir` 旁（仅当该盘支持符号链接；NTFS/FAT 会自动退到 `~/.cache/reel`），用完即删；可用 `--work-dir DIR` / `REEL_WORK_DIR` 指定（如 `/data/tmp`），`layout-audit` 用 `--work-dir=DIR`。不要放 `/tmp`（小内存机器上常是 tmpfs，直接吃 RAM）。导出后读 `qa-*.png` + `qa.json`。这一段画面不对，只改这一段再导，最多 3 轮。总时长、章节、字幕或 `gbar.json` 变了，烧进画面的段都要重导。画面互不依赖、且这些全局量已定的段可以同时导出。
@@ -95,7 +96,8 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
     GPU 截图的瓶颈是每帧固定的同步等待（GPU 合成下 1×1 也要 ~190 ms），
     `Page.captureScreenshot` 已默认 `optimizeForSpeed: true`（像素不变，编码更快）。
     `--software-composite` 让最终合成走 CPU：v30 实测普通 DOM 页 4/2 导出 20s→22s（更慢）、
-    单浏览器 37s→36s；重渲染页 53s→47s（与 CPU 持平）。普通页别开；重渲染/WebGL 页可以试，按页面实测。
+    单浏览器 37s→36s；重渲染页 53s→47s（与 CPU 持平）。它只改合成路径；成片用前先抽一帧和默认路径做像素对比
+    （v30 上 DOM/Canvas 抽帧逐字节一致，但不保证所有页面）。普通页别开；重渲染/WebGL 页可以试，按页面实测。
     页面不依赖 WebGL 时，默认软件模式通常更快（v30 4/2：CPU 19s vs GPU 20s）。
     JPEG/缩放只适合 QA 静帧，不适合成片帧。
     实测数据（某设备，供判断、不是规则）：GPU 渲染快 46%、截图慢 28%、单帧总计慢 14%；
