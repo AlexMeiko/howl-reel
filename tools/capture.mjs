@@ -136,6 +136,8 @@ function parseArgs(argv) {
     fromMp4: null,
     noSandbox: false,
     gpu: false,
+    gpuBackend: null,
+    ozone: null,
     allowPageErrors: false,
   };
   const rest = [];
@@ -163,6 +165,8 @@ function parseArgs(argv) {
     else if (a === "--from-mp4") args.fromMp4 = next();
     else if (a === "--no-sandbox") args.noSandbox = true;
     else if (a === "--gpu") args.gpu = true;
+    else if (a === "--gpu-backend") args.gpuBackend = next();
+    else if (a === "--ozone") args.ozone = next();
     else if (a === "--allow-page-errors") args.allowPageErrors = true;
     else if (a === "--jobs") args.jobs = Math.max(1, Number(next()) || 1);
     else if (a === "--browsers") args.browsers = Math.max(1, Number(next()) || 1);
@@ -171,6 +175,14 @@ function parseArgs(argv) {
     else rest.push(a);
   }
   args.input = rest[0];
+  if (args.gpuBackend && !["gl", "vulkan", "swiftshader", "default"].includes(args.gpuBackend)) {
+    die("--gpu-backend must be gl|vulkan|swiftshader|default, got " + args.gpuBackend);
+  }
+  if (args.ozone && !["wayland", "x11"].includes(args.ozone)) {
+    die("--ozone must be wayland|x11, got " + args.ozone);
+  }
+  // 指定后端/平台意味着要 GPU 模式；否则会和默认的 --disable-gpu 自相矛盾。
+  if (args.gpuBackend || args.ozone) args.gpu = true;
   if (args.browsers == null) args.browsers = defaultBrowsers(args.jobs);
   else args.browsers = Math.max(1, Math.min(args.browsers, args.jobs));
   return args;
@@ -495,11 +507,9 @@ function smallDevShm() {
 }
 
 function chromeFlags(args) {
-  // GPU mode (--gpu / REEL_GPU=1): ANGLE-GL hardware rendering.
-  // On Linux ANGLE's GL backend rejects headless ozone ("Could not open the
-  // default X display"), so GPU mode requires a real display -- a Wayland
-  // compositor (weston) or X11. Hence neither --headless=new nor --disable-gpu
-  // is passed in that mode. See SKILL.md "GPU 加速".
+  // 默认只给策略：无头 + 软件渲染（确定性最好）。平台与后端不写死——
+  // --gpu 只去掉这两个默认，用哪个平台/后端由 Chromium 决定；
+  // 要钉死时再显式 --ozone / --gpu-backend。
   const gpu = !!(args.gpu || process.env.REEL_GPU === "1");
   const flags = [
     ...(gpu ? [] : ["--headless=new", "--disable-gpu"]),
@@ -519,18 +529,10 @@ function chromeFlags(args) {
   ];
   const isRoot = typeof process.getuid === "function" && process.getuid() === 0;
   const container = inContainer();
-  if (gpu) {
-    // --use-gl=angle is REQUIRED: with only --use-angle=gl Chromium falls back
-    // to the Vulkan backend, which is unavailable on many mobile GPUs and hangs.
-    flags.push(
-      "--ozone-platform=wayland",
-      "--use-gl=angle",
-      "--use-angle=gl",
-      "--enable-gpu",
-      "--ignore-gpu-blocklist",
-      "--disable-gpu-sandbox",
-    );
+  if (args.gpuBackend && args.gpuBackend !== "default") {
+    flags.push("--use-gl=angle", "--use-angle=" + args.gpuBackend);
   }
+  if (args.ozone) flags.push("--ozone-platform=" + args.ozone);
   if (args.noSandbox || process.env.REEL_NO_SANDBOX === "1" || isRoot || container) {
     flags.push("--no-sandbox", "--disable-setuid-sandbox");
   }
@@ -583,9 +585,19 @@ async function startBrowser(args) {
   const work = mkdtempSync(join(tmpdir(), "reel-"));
   const profile = join(work, "profile");
   mkdirSync(profile, { recursive: true });
+  const flags = chromeFlags(args);
+  const gpuMode = args.gpu || process.env.REEL_GPU === "1";
+  if (gpuMode || args.gpuBackend || args.ozone || process.env.REEL_DEBUG_FLAGS === "1") {
+    console.error("[reel] browser flags: " + flags.join(" "));
+    if (gpuMode && !args.ozone && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
+      console.error(
+        "[reel] 没有 DISPLAY/WAYLAND_DISPLAY：--gpu 是有头启动，需要可用显示（或用 --ozone 指定平台）"
+      );
+    }
+  }
   const proc = spawn(
     edge,
-    [...chromeFlags(args), "--user-data-dir=" + profile, "about:blank"],
+    [...flags, "--user-data-dir=" + profile, "about:blank"],
     { stdio: ["ignore", "pipe", "pipe"], detached: true }
   );
   liveBrowsers.add(proc);
@@ -612,6 +624,18 @@ async function startBrowser(args) {
     ws = await openWs(devtools);
     cdp = new Cdp(ws);
     liveCdps.add(cdp);
+    if (gpuMode || args.gpuBackend || args.ozone || process.env.REEL_RENDER_LOG === "1") {
+      try {
+        const info = await cdp.send("SystemInfo.getInfo");
+        const gpu = (info && info.gpu) || {};
+        const dev = (gpu.devices || [])[0] || {};
+        const aux = gpu.auxAttributes || {};
+        const renderer = dev.deviceString || aux.displayType || "unknown";
+        console.error("[reel] gpu: " + renderer);
+      } catch (e) {
+        console.error("[reel] gpu: info unavailable (" + (e && e.message ? e.message : e) + ")");
+      }
+    }
     return { cdp, close };
   } catch (err) {
     await close();
@@ -1392,7 +1416,9 @@ async function main() {
   --duration must match window.REEL.duration; a mismatch is an error, not a trim
   --out must be a .mp4 path
   --browser PATH  --no-sandbox  --frames-dir DIR  --keep-frames
-  --gpu        ANGLE-GL hardware rendering (needs WAYLAND_DISPLAY; see SKILL.md)
+  --gpu        headful: drop the default --headless=new --disable-gpu; backend left to Chromium
+  --gpu-backend B  ANGLE backend: gl|vulkan|swiftshader|default (implies --gpu)
+  --ozone P    ozone platform: wayland|x11 (implies --gpu)
   --allow-page-errors  export even if the page threw during load`);
     process.exit(args.help ? 0 : 64);
   }
