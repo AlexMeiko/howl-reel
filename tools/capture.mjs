@@ -129,6 +129,7 @@ function parseArgs(argv) {
     edge: null,
     timeout: 20000,
     crf: 14,
+    preset: "medium",
     probe: false,
     jobs: defaultJobs(),
     browsers: null,
@@ -162,6 +163,7 @@ function parseArgs(argv) {
     else if (a === "--edge" || a === "--browser") args.edge = next();
     else if (a === "--timeout") args.timeout = Number(next());
     else if (a === "--crf") args.crf = Number(next());
+    else if (a === "--preset") args.preset = next();
     else if (a === "--probe") args.probe = true;
     else if (a === "--at") args.at = (args.at || []).concat(parseTimes(next()));
     else if (a === "--qa-at") args.qaAt = (args.qaAt || []).concat(parseTimes(next()));
@@ -188,6 +190,10 @@ function parseArgs(argv) {
   }
   // 指定后端/平台意味着要 GPU 模式；否则会和默认的 --disable-gpu 自相矛盾。
   if (args.gpuBackend || args.ozone) args.gpu = true;
+  const presets = ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"];
+  if (!presets.includes(args.preset)) {
+    die("--preset must be " + presets.join("|") + ", got " + args.preset);
+  }
   if (args.browsers == null) args.browsers = defaultBrowsers(args.jobs);
   else args.browsers = Math.max(1, Math.min(args.browsers, args.jobs));
   return args;
@@ -1044,11 +1050,11 @@ function partialPath(outPath) {
 }
 /* 边截边编码：单消费者按 idx 顺序写进 ffmpeg stdin。
    跨步分配下各 worker 与写指针相距不超过 jobs 帧，所以重排缓冲只有几帧。 */
-function startFramePipe(outFile, fps, crf, total) {
+function startFramePipe(outFile, fps, crf, total, preset) {
   const ff = spawn(
     "ffmpeg",
     ["-y", "-v", "error", "-f", "image2pipe", "-framerate", String(fps), "-i", "-",
-     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", String(crf),
+     "-c:v", "libx264", "-preset", preset, "-pix_fmt", "yuv420p", "-crf", String(crf),
      "-movflags", "+faststart", outFile],
     { stdio: ["pipe", "ignore", "pipe"] }
   );
@@ -1270,7 +1276,7 @@ async function exportScene(htmlPath, args) {
           height: reel.height,
           message: "开始截帧 0/" + total,
         });
-        if (useStream()) streamSink = startFramePipe(partialPath(outPath), reel.fps, args.crf, total);
+        if (useStream()) streamSink = startFramePipe(partialPath(outPath), reel.fps, args.crf, total, args.preset);
         await captureRange(cdp, framesDir, 0, total, reel.fps, reel.duration, (idx, t, buf) => {
           seen.add(idx);
           if (streamSink) streamSink.put(idx, buf);
@@ -1308,7 +1314,7 @@ async function exportScene(htmlPath, args) {
             slices.push({ start, count: Math.min(chunk, total - start), stride: 1 });
           }
         }
-        if (streaming) streamSink = startFramePipe(partialPath(outPath), r.fps, args.crf, total);
+        if (streaming) streamSink = startFramePipe(partialPath(outPath), r.fps, args.crf, total, args.preset);
         const pages = [];
         for (let i = 0; i < slices.length; i++) {
           const root = started[i % started.length].cdp;
@@ -1387,6 +1393,8 @@ async function exportScene(htmlPath, args) {
           join(framesDir, "%06d.png"),
           "-c:v",
           "libx264",
+          "-preset",
+          args.preset,
           "-pix_fmt",
           "yuv420p",
           "-crf",
@@ -1472,6 +1480,7 @@ async function main() {
   --jobs N     parallel headless windows (default = CPU count)
   --browsers N browser processes (default = ceil(jobs/2), at least 1, not more than jobs)
   --crf N      x264 quality, lower is better (default 14)
+  --preset P   x264 preset: ultrafast..veryslow (default medium; faster = less CPU heat, bigger file)
   --fps overrides window.REEL.fps
   --width --height change the viewport only; they do not scale .stage
   --timeout N  page-load timeout in ms (default 20000)
