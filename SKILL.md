@@ -53,16 +53,16 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
 4. 分点：按调研结果列大纲，定分段与承接，写进 `knowledge.md`。
 5. 按分点搜资料。`knowledge.md` 只当短索引；每个分点的资料写 `knowledge/01-*.md`。搜索可用子代理（若可用）：一个分点一个任务，资料由子代理直接落文件，只回传结论和路径，不要囤 SERP。下一段先读索引 + 本段用到的分点文件。
 6. 数字/术语先搜再写，不要用训练记忆编造。搜不到就写「未披露」。
-7. 写台词稿（能念的句子，按镜头/意群，不要一条一个标语）。冻结后才 TTS。冻结后再改一句，从那句起按后续全片重建估，不要按「改一句」估。
+7. 写台词稿：先跟用户确认口吻（娱乐 / 科普 / 记录），再写能念的句子（按镜头/意群，不要一条一个标语）。冻结后才 TTS。冻结后再改一句，从那句起按后续全片重建估，不要按「改一句」估。
 8. 有配音：TTS → `ffprobe` 量时长 → 排该段 `timeline.json` → 生成 `part-NN.srt` → 再画。禁止按字数÷语速估时先画再套配音。
    - 环境里没有 TTS：问用户要音频/命令，或改无配音，不要默默估时。
-   - 没有百炼 Key 时用 `tools/tts-edge.py`（Edge TTS，`pip install edge-tts`）：产物契约相同（`part-NN.voice.wav` + `part-NN.timeline.json`），`subs.mjs` / `captions.mjs` / `capture.mjs` 不用改。
+   - 没有百炼 Key 时用 `python3 tools/tts-edge.py`（Edge TTS，`pip install edge-tts`）：读 `reel-out/script-part-NN.txt`（一行一句，`#` 开头是注释），产物契约相同（`part-NN.voice.wav` + `part-NN.timeline.json`），`subs.mjs` / `captions.mjs` / `capture.mjs` 不用改。
    - 降级必须显眼：某句换音色/合成失败，不能只在 stderr 打一行就算成功——文件名要标出、结束汇总「本次 N 句降级」、必要时非零退出。
    - 句间用全片同一固定间隙。`REEL.duration` 与画面 delay 抄 timeline，不要另算。
    - 字幕用 `subs.mjs` 生成该段 `part-NN.srt`，且必须早于该段 MP4。不要写进 HTML，不要 libass 另烧一套字。没有该段 srt 时不要拿全片 `captions.srt` 充数（时基不同，后段会显示前段台词）。
    - 时长不限。拆不拆段、在哪拆由你定（写进 knowledge.md）。
-9. 时间轴定了再写 `part-01.html`（单段可叫 `scene.html`）。画面里的时刻优先写 `reel.cue(n, d)`（第 n 句起点 + d 秒，sidecar 注入），不要写死秒数；旧页面改配音后用 `tools/retime-html.py` 重映射。数字用字面量数组。后段抄 knowledge 的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
-10. 导出前先自检：`python3 tools/check-parts.py --root reel-out` 一次对齐各段 `REEL.duration` / `offset` 与 timeline、srt 条数。再探针后全量：`capture.mjs "$PWD/reel-out/part-01.html" --probe --qa-dir "$PWD/reel-out/part-01-probe"`，读图 + `probe.json`。只看某一秒用 `--at 20.5`，抽帧也写进 `reel-out/`。
+9. 时间轴定了再写 `part-01.html`（单段可叫 `scene.html`）。画面里的时刻优先写 `reel.cue(n, d)`（第 n 句起点 + d 秒，sidecar 注入），不要写死秒数；旧页面改配音后用 `python3 tools/retime-html.py` 重映射。数字用字面量数组。后段抄 knowledge 的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
+10. 导出前先自检：写 `reel-out/parts.json`（`{"parts":[{"id":"part-01","chapter":"开场"}]}`），再 `python3 tools/check-parts.py --root reel-out` 一次对齐各段 `REEL.duration` / `offset` 与 timeline、srt 条数。再探针后全量：`capture.mjs "$PWD/reel-out/part-01.html" --probe --qa-dir "$PWD/reel-out/part-01-probe"`，读图 + `probe.json`。只看某一秒用 `--at 20.5`，抽帧也写进 `reel-out/`。
 11. 全量导出。`--jobs` 就是并行窗口数，不要超过核数；`--browsers` 默认 `ceil(jobs / WINDOWS_PER_BROWSER)`，
     而 `WINDOWS_PER_BROWSER = 2`（见 `tools/capture.mjs`，那里有实测：4 窗/浏览器 305s、2 窗 218.7s、1 窗 219.9s 但内存翻倍，故取 2）。
     所以 **8 核 = 8 窗口 = 4 个浏览器进程 / 约 48 个 chromium 子进程**。多浏览器是刻意的：每个浏览器一个 CDP endpoint、
@@ -100,7 +100,7 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
 
     **建议**：只在渲染极重（复杂 WebGL / 大量滤镜 / 高分辨率粒子）且截图占比低时才用 `--gpu`；
     普通 DOM/CSS 动画维持默认软件路径。**`--gpu` 不是「一开就更快」的开关。**
-12. 多段 concat，再 `mux.mjs` 混音（不要 `--burn`）。配音在这一步收成单声道、48 kHz，并归一到 -18.7 LUFS、真峰值 -1.5 dBTP。不要把单声道复制成左右声道后再交付。真立体声才加 `--keep-stereo`。
+12. 多段 concat，再 `mux.mjs` 混音（不要 `--burn`）。配音在这一步收成单声道、48 kHz，并归一到 -18.7 LUFS、真峰值 -1.5 dBTP。不要把单声道复制成左右声道后再交付。真立体声才加 `--keep-stereo`。响度/峰值/时长只认文件：用 `ffmpeg -af ebur128`（或 ffprobe）量成片，不要拿浏览器预览的听感做 A/B；要给用户对比就导出两个文件让他下载听。
 13. 成片抽帧终检（不可省，含各段衔接点）：接缝、gbar 是否连续、字幕、末帧。
 14. 封面两张，和成片同一套皮，各自重排，不要把 16:9 裁成 3:4。
     - `cover-16x9.html`：1920×1080。`cover-3x4.html`：1080×1440。

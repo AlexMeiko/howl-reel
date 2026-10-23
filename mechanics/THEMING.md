@@ -98,3 +98,7 @@ B 类需要的是**前景与背景的对比**，不是「必须深色」。换�
    node <技能目录>/tools/capture.mjs <技能目录>/mechanics/<特效>/index.html \
      --out "$OUT/<特效>.mp4" --qa-dir "$OUT/qa" --jobs "$(nproc)"
    ```
+6. **全屏底纹别每帧重绘**：网格、噪点、渐变这类铺满画面的底纹，单独给一层并写
+   `will-change: transform`（或 `transform: translateZ(0)`），让浏览器把它留在合成层；
+   动的是这一层的 `transform`，不要动 `background-position`，更不要每帧重建节点。
+   `will-change` 只给这一层，全页乱加反而更慢。换配色时容易把底纹拆成多层，这条一并检查。
