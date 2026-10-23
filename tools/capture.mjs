@@ -1039,14 +1039,16 @@ function startFramePipe(outFile, fps, crf, total) {
   return sink;
 }
 
-async function captureRange(cdp, framesDir, start, count, fps, duration, onFrame, stride) {
+async function captureRange(cdp, framesDir, start, count, fps, duration, onFrame, stride, saveOnly) {
   mkdirSync(framesDir, { recursive: true });
   const step = stride || 1;
   for (let i = 0; i < count; i++) {
     const idx = start + i * step;
     const t = Math.min(duration, idx / fps);
     const buf = await screenshotAt(cdp, t);
-    writeFileSync(join(framesDir, String(idx).padStart(6, "0") + ".png"), buf);
+    if (!saveOnly || saveOnly.has(idx)) {
+      writeFileSync(join(framesDir, String(idx).padStart(6, "0") + ".png"), buf);
+    }
     if (onFrame) onFrame(idx, t, buf);
   }
 }
@@ -1134,6 +1136,11 @@ async function exportScene(htmlPath, args) {
   let total = 0;
   let streamSink = null;
   let jobs = Math.max(1, args.jobs || 1);
+  const seen = new Set();
+  let qaPts = null;
+  // 流式导出时 ffmpeg 从 stdin 吃帧，磁盘只需要留 QA 抽帧那几张；
+  // --keep-frames / --frames-dir 仍全量落盘。
+  const saveAllFrames = !useStream() || args.keepFrames || !!args.framesDir;
   try {
     const tickFrame = (idx, t, buf, tot, r) => {
       const tick = {
@@ -1161,6 +1168,10 @@ async function exportScene(htmlPath, args) {
         reel = await readReel(cdp, args);
         await preparePage(cdp, reel, htmlPath, args);
         total = Math.max(2, Math.round(reel.duration * reel.fps));
+        qaPts = qaPoints(reel, args.qaAt);
+        const saveOnly = saveAllFrames
+          ? null
+          : new Set(qaPts.map((n) => Math.min(total - 1, Math.max(0, Math.round(n.t * reel.fps)))));
         report({
           phase: "capture",
           scene: sceneRel,
@@ -1175,9 +1186,10 @@ async function exportScene(htmlPath, args) {
         });
         if (useStream()) streamSink = startFramePipe(partialPath(outPath), reel.fps, args.crf, total);
         await captureRange(cdp, framesDir, 0, total, reel.fps, reel.duration, (idx, t, buf) => {
+          seen.add(idx);
           if (streamSink) streamSink.put(idx, buf);
           tickFrame(idx, t, buf, total, reel);
-        }, 1);
+        }, 1, saveOnly);
       });
     } else {
       const started = [];
@@ -1189,6 +1201,10 @@ async function exportScene(htmlPath, args) {
         await preparePage(first, r, htmlPath, args);
         total = Math.max(2, Math.round(r.duration * r.fps));
         jobs = Math.max(1, Math.min(jobs, total));
+        qaPts = qaPoints(r, args.qaAt);
+        const saveOnly = saveAllFrames
+          ? null
+          : new Set(qaPts.map((n) => Math.min(total - 1, Math.max(0, Math.round(n.t * r.fps)))));
         const browserCount = Math.max(1, Math.min(args.browsers, jobs));
         for (let b = 1; b < browserCount; b++) started.push(await startBrowser(args));
         const streaming = useStream();
@@ -1231,10 +1247,7 @@ async function exportScene(htmlPath, args) {
           message: "开始截帧 0/" + total + " ×" + pages.length + " 页",
         });
         const timer = setInterval(() => {
-          let n = 0;
-          try {
-            n = readdirSync(framesDir).filter((f) => f.endsWith(".png")).length;
-          } catch {}
+          const n = seen.size;
           report({
             phase: "capture",
             scene: sceneRel,
@@ -1251,16 +1264,16 @@ async function exportScene(htmlPath, args) {
           await Promise.all(
             slices.map((s, i) =>
               captureRange(pages[i], framesDir, s.start, s.count, r.fps, r.duration, (idx, t, buf) => {
+                seen.add(idx);
                 if (streamSink) streamSink.put(idx, buf);
                 tickFrame(idx, t, buf, total, r);
-              }, s.stride)
+              }, s.stride, saveOnly)
             )
           );
         } finally {
           clearInterval(timer);
         }
-        const have = readdirSync(framesDir).filter((f) => f.endsWith(".png")).length;
-        if (have < total) die("parallel capture missing frames: " + have + "/" + total);
+        if (seen.size < total) die("parallel capture missing frames: " + seen.size + "/" + total);
         reel = r;
       } finally {
         for (const s of started) await s.close();
@@ -1310,11 +1323,13 @@ async function exportScene(htmlPath, args) {
     const qa = [];
     const qaList = [];
     mkdirSync(qaDir, { recursive: true });
-    const pts = qaPoints(reel, args.qaAt);
+    const pts = qaPts || qaPoints(reel, args.qaAt);
     for (const [i, node] of pts.entries()) {
       const idx = Math.min(total - 1, Math.max(0, Math.round(node.t * reel.fps)));
       const dest = join(qaDir, "qa-" + String(i).padStart(2, "0") + ".png");
-      copyFileSync(join(framesDir, String(idx).padStart(6, "0") + ".png"), dest);
+      const src = join(framesDir, String(idx).padStart(6, "0") + ".png");
+      if (!existsSync(src)) die("QA 帧缺失：" + src + "（流式导出只保留 QA 帧，不应发生）");
+      copyFileSync(src, dest);
       qa.push(dest);
       qaList.push({ file: basename(dest), t: node.t, label: node.label || "" });
     }

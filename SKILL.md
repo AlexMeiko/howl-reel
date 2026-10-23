@@ -72,11 +72,9 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
     chromium 8 窗口 ≈ 1.6 GB，ffmpeg（`libx264 -crf 14`，默认 medium + 8 线程）≈ 0.53 GB，`capture.mjs` ≈ 44 MB。
     内存 ≥ 8 GB 用 `--jobs $(nproc)`；~4 GB 用 `--jobs 4`（2 浏览器 / 4 窗口）；≤ 2 GB 用 `--jobs 2`。
     `SwapFree` 在掉就说明已经过头了——换页打到磁盘比少开几个窗口慢得多。
-    帧写在 `--out` 所在目录的 `.frames-*`（1080×1920 单段约 1.0 GB），不在 `/tmp`。
-    注意：**即使 `REEL_STREAM=1`（默认，边截边编码进 ffmpeg stdin），`captureRange()` 仍逐帧 `writeFileSync` 落盘**。
-    那份 PNG 序列兼任"跨 worker 的共享计数器"（进度条数的是它，`reel-out/.reel-progress.json` 也是它），
-    所以它同时吃磁盘写带宽和约 1 GB 的 page cache；但 `idx` 本来就是全局的，
-    换成内存计数器即可，磁盘那份只在 `have < total` 校验和 `--keep-frames` 时才需要。导出后读 `qa-*.png` + `qa.json`。这一段画面不对，只改这一段再导，最多 3 轮。总时长、章节、字幕或 `gbar.json` 变了，烧进画面的段都要重导。画面互不依赖、且这些全局量已定的段可以同时导出。
+    帧目录是 `--out` 旁的 `.frames-*`，不在 `/tmp`。流式导出（`REEL_STREAM=1`，默认，边截边编码进 ffmpeg stdin）时
+    磁盘只留 QA 抽帧那几张；`--keep-frames` / `--frames-dir` 才全量落盘（1080×1920 单段约 1.0 GB）。
+    进度和完整性校验用内存计数器，不再数目录文件。非流式（`REEL_STREAM=0`）仍全量写帧再编码。导出后读 `qa-*.png` + `qa.json`。这一段画面不对，只改这一段再导，最多 3 轮。总时长、章节、字幕或 `gbar.json` 变了，烧进画面的段都要重导。画面互不依赖、且这些全局量已定的段可以同时导出。
     **GPU 加速（`--gpu`，可选）**：`capture.mjs` 默认 `--headless=new --disable-gpu`（纯 CPU 渲染）。
     `--gpu` 改走 ANGLE-GL 硬件渲染，**前提是已有 Wayland 合成器**（`WAYLAND_DISPLAY` 可用）——
     Linux 上 ANGLE 的 GL 后端不接受 headless ozone，只去掉 `--disable-gpu` 会直接起不来。
