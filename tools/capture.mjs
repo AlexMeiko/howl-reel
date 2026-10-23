@@ -25,8 +25,9 @@ import {
   mkdtempSync,
   existsSync,
   statfsSync,
+  symlinkSync,
 } from "node:fs";
-import { cpus, tmpdir } from "node:os";
+import { cpus, homedir, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { injectSidecarJs, loadCuesForHtml, loadGbarForHtml } from "./captions.mjs";
@@ -138,6 +139,7 @@ function parseArgs(argv) {
     gpu: false,
     gpuBackend: null,
     ozone: null,
+    workDir: null,
     allowPageErrors: false,
   };
   const rest = [];
@@ -167,6 +169,7 @@ function parseArgs(argv) {
     else if (a === "--gpu") args.gpu = true;
     else if (a === "--gpu-backend") args.gpuBackend = next();
     else if (a === "--ozone") args.ozone = next();
+    else if (a === "--work-dir") args.workDir = next();
     else if (a === "--allow-page-errors") args.allowPageErrors = true;
     else if (a === "--jobs") args.jobs = Math.max(1, Number(next()) || 1);
     else if (a === "--browsers") args.browsers = Math.max(1, Number(next()) || 1);
@@ -580,15 +583,71 @@ async function openPage(root, htmlPath, args) {
   return page;
 }
 
+function canSymlink(dir) {
+  const probe = join(dir, ".reel-link-" + process.pid + "-" + Math.random().toString(36).slice(2));
+  try {
+    symlinkSync("x", probe);
+    rmSync(probe, { force: true });
+    return true;
+  } catch {
+    try {
+      rmSync(probe, { force: true });
+    } catch {}
+    return false;
+  }
+}
+
+// Chromium 的 profile 会建 SingletonLock 符号链接：FAT/NTFS 上直接起不来。
+// 优先跟产物走（POSIX 文件系统），否则放 ~/.cache/reel；都不行才退回 tmpdir。
+function profileParent(args) {
+  const explicit = args.workDir || process.env.REEL_WORK_DIR;
+  if (explicit) {
+    const dir = resolve(explicit);
+    try {
+      mkdirSync(dir, { recursive: true });
+    } catch (e) {
+      die("work dir 不可写: " + dir + "（" + (e && e.message ? e.message : e) + "）");
+    }
+    if (!canSymlink(dir)) {
+      die("work dir 不支持符号链接，Chromium profile 无法启动: " + dir + "；换一个 POSIX 目录（如 /data/tmp）");
+    }
+    return dir;
+  }
+  const candidates = [];
+  if (args.out) candidates.push(dirname(resolve(args.out)));
+  else if (args.qaDir) candidates.push(resolve(args.qaDir));
+  else candidates.push(process.cwd());
+  const cache = process.env.XDG_CACHE_HOME || join(homedir(), ".cache");
+  candidates.push(join(cache, "reel"));
+  for (const dir of candidates) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      if (canSymlink(dir)) return dir;
+    } catch {}
+  }
+  console.error("[reel] 没有可用的 POSIX 磁盘目录，profile 退回 " + tmpdir());
+  return tmpdir();
+}
+
 async function startBrowser(args) {
   const edge = whichEdge(args.edge);
-  const work = mkdtempSync(join(tmpdir(), "reel-"));
+  const parent = profileParent(args);
+  let work;
+  try {
+    work = mkdtempSync(join(parent, ".reel-browser-"));
+  } catch (e) {
+    die(
+      "浏览器 profile 目录不可写: " + parent +
+        "（" + (e && e.message ? e.message : e) + "）；用 --work-dir DIR 指定"
+    );
+  }
   const profile = join(work, "profile");
   mkdirSync(profile, { recursive: true });
   const flags = chromeFlags(args);
   const gpuMode = args.gpu || process.env.REEL_GPU === "1";
   if (gpuMode || args.gpuBackend || args.ozone || process.env.REEL_DEBUG_FLAGS === "1") {
     console.error("[reel] browser flags: " + flags.join(" "));
+    console.error("[reel] work: " + work);
     if (gpuMode && !args.ozone && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
       console.error(
         "[reel] 没有 DISPLAY/WAYLAND_DISPLAY：--gpu 是有头启动，需要可用显示（或用 --ozone 指定平台）"
@@ -1416,6 +1475,7 @@ async function main() {
   --duration must match window.REEL.duration; a mismatch is an error, not a trim
   --out must be a .mp4 path
   --browser PATH  --no-sandbox  --frames-dir DIR  --keep-frames
+  --work-dir DIR  browser profile/work dir (default: POSIX out dir, else ~/.cache/reel; not /tmp)
   --gpu        headful: drop the default --headless=new --disable-gpu; backend left to Chromium
   --gpu-backend B  ANGLE backend: gl|vulkan|swiftshader|default (implies --gpu)
   --ozone P    ozone platform: wayland|x11 (implies --gpu)

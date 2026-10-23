@@ -74,7 +74,7 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
     `SwapFree` 在掉就说明已经过头了——换页打到磁盘比少开几个窗口慢得多。
     帧目录是 `--out` 旁的 `.frames-*`，不在 `/tmp`。流式导出（`REEL_STREAM=1`，默认，边截边编码进 ffmpeg stdin）时
     磁盘只留 QA 抽帧那几张；`--keep-frames` / `--frames-dir` 才全量落盘（1080×1920 单段约 1.0 GB）。
-    进度和完整性校验用内存计数器，不再数目录文件。非流式（`REEL_STREAM=0`）仍全量写帧再编码。导出后读 `qa-*.png` + `qa.json`。这一段画面不对，只改这一段再导，最多 3 轮。总时长、章节、字幕或 `gbar.json` 变了，烧进画面的段都要重导。画面互不依赖、且这些全局量已定的段可以同时导出。
+    进度和完整性校验用内存计数器，不再数目录文件。非流式（`REEL_STREAM=0`）仍全量写帧再编码。浏览器 profile 默认优先放 `--out` / `--qa-dir` 旁（仅当该盘支持符号链接；NTFS/FAT 会自动退到 `~/.cache/reel`），用完即删；可用 `--work-dir DIR` / `REEL_WORK_DIR` 指定（如 `/data/tmp`），`layout-audit` 用 `--work-dir=DIR`。不要放 `/tmp`（小内存机器上常是 tmpfs，直接吃 RAM）。导出后读 `qa-*.png` + `qa.json`。这一段画面不对，只改这一段再导，最多 3 轮。总时长、章节、字幕或 `gbar.json` 变了，烧进画面的段都要重导。画面互不依赖、且这些全局量已定的段可以同时导出。
     **浏览器与渲染参数**：默认 `--headless=new --disable-gpu`（无头 + 软件渲染，确定性最好）。
     `--gpu` 只做两件事：去掉这两个默认、改为有头启动；**是否真的用 GPU、用哪个后端/平台，由 Chromium 决定**，技能不猜。
     要钉死时再显式给：

@@ -15,8 +15,8 @@
  * 用 --safe=top,bottom 覆盖。--strict 时有越界或重叠就 exit 1。
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -65,8 +65,42 @@ function findBrowser(explicit) {
   die("找不到 Chromium / Chrome / Edge。用 --browser=PATH 指定，或设 REEL_BROWSER。");
 }
 
-function launch(browser) {
-  const work = mkdtempSync(join(tmpdir(), "reel-layout-"));
+function canSymlink(dir) {
+  const probe = join(dir, ".reel-link-" + process.pid + "-" + Math.random().toString(36).slice(2));
+  try {
+    symlinkSync("x", probe);
+    rmSync(probe, { force: true });
+    return true;
+  } catch {
+    try {
+      rmSync(probe, { force: true });
+    } catch {}
+    return false;
+  }
+}
+
+// Chromium 的 profile 需要符号链接；FAT/NTFS 上用不了。优先 cwd，其次 ~/.cache/reel。
+function layoutWorkParent(workDir) {
+  const explicit = workDir || process.env.REEL_WORK_DIR;
+  if (explicit) {
+    const dir = resolve(explicit);
+    mkdirSync(dir, { recursive: true });
+    if (!canSymlink(dir)) die("work dir 不支持符号链接: " + dir);
+    return dir;
+  }
+  const cache = process.env.XDG_CACHE_HOME || join(homedir(), ".cache");
+  for (const dir of [process.cwd(), join(cache, "reel")]) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      if (canSymlink(dir)) return dir;
+    } catch {}
+  }
+  return tmpdir();
+}
+
+function launch(browser, workDir) {
+  const parent = layoutWorkParent(workDir);
+  const work = mkdtempSync(join(parent, ".reel-layout-"));
   const profile = join(work, "profile");
   mkdirSync(profile, { recursive: true });
   const proc = spawn(
@@ -263,11 +297,11 @@ const AUDIT_JS = `(function () {${EFF_OP}
 })()`;
 
 function parseArgs(argv) {
-  const opts = { step: 1, safe: null, dump: null, strict: false, browser: null, json: false, files: [] };
+  const opts = { step: 1, safe: null, dump: null, strict: false, browser: null, json: false, workDir: null, files: [] };
   for (const a of argv) {
     if (a === "-h" || a === "--help") {
       console.log(
-        "用法: node tools/layout-audit.mjs [--step=1] [--safe=top,bottom] [--dump=scB] [--strict] [--json] <html...>"
+        "用法: node tools/layout-audit.mjs [--step=1] [--safe=top,bottom] [--dump=scB] [--strict] [--json] [--work-dir=DIR] <html...>"
       );
       process.exit(0);
     } else if (a.startsWith("--step=")) opts.step = Math.max(0.1, Number(a.slice(7)) || 1);
@@ -276,11 +310,12 @@ function parseArgs(argv) {
     else if (a === "--strict") opts.strict = true;
     else if (a === "--json") opts.json = true;
     else if (a.startsWith("--browser=")) opts.browser = a.slice(10);
+    else if (a.startsWith("--work-dir=")) opts.workDir = a.slice(11);
     else if (a.startsWith("-")) die("unknown flag " + a);
     else opts.files.push(a);
   }
   if (!opts.files.length) {
-    die("用法: node tools/layout-audit.mjs [--step=1] [--safe=top,bottom] [--dump=scB] [--strict] <html...>");
+    die("用法: node tools/layout-audit.mjs [--step=1] [--safe=top,bottom] [--dump=scB] [--strict] [--work-dir=DIR] <html...>");
   }
   return opts;
 }
@@ -383,7 +418,7 @@ async function auditOne(cdp, file, opts) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const browser = findBrowser(opts.browser);
-  const { proc, work, profile } = launch(browser);
+  const { proc, work, profile } = launch(browser, opts.workDir);
   try {
     const { port } = await waitPort(profile);
     const target = await newTarget(port);

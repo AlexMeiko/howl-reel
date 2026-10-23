@@ -88,7 +88,7 @@ node tools/capture.mjs --from-mp4 reel-out/scene.mp4 --qa-dir reel-out/scene-qa 
 
 容器 / root 下浏览器起不来时，`capture.mjs` 会自动加 `--no-sandbox --disable-dev-shm-usage`；也可手动 `--no-sandbox` 或 `REEL_CHROME_FLAGS`。
 
-`--jobs` 就是并行窗口数，默认等于 CPU 核数，不要开过核数。浏览器默认按每个 4 个窗口来开（8 核就是 2 个浏览器 / 8 个窗口，16 核就是 4 / 16）；可用 `--browsers N` 改这个数，不超过窗口数。帧写在 `--out` 所在目录的 `.frames-*`，不在 `/tmp`。
+`--jobs` 就是并行窗口数，默认等于 CPU 核数，不要开过核数。浏览器默认按每个 2 个窗口来开（8 核就是 4 个浏览器 / 8 个窗口，16 核就是 8 / 16）；可用 `--browsers N` 改这个数，不超过窗口数。帧写在 `--out` 所在目录的 `.frames-*`，不在 `/tmp`。
 
 ## 产物
 
