@@ -86,7 +86,10 @@ function die(msg, code = 1) {
   throw err;
 }
 
-const WINDOWS_PER_BROWSER = 4;
+// 同一浏览器内部的截帧是串行的（窗口之间排队），4 窗口/浏览器会浪费并行度。
+// 实测 1080p / 2331 帧 / 8 核：4 窗/浏览器 → 305s，2 窗 → 218.7s，
+// 1 窗（8 浏览器）→ 219.9s 但内存占用翻倍；故取 2。
+const WINDOWS_PER_BROWSER = 2;
 
 function defaultJobs() {
   const env = Number(process.env.REEL_JOBS);
@@ -126,13 +129,14 @@ function parseArgs(argv) {
     timeout: 20000,
     crf: 14,
     probe: false,
-    allowPageErrors: false,
     jobs: defaultJobs(),
     browsers: null,
     at: null,
     qaAt: null,
     fromMp4: null,
     noSandbox: false,
+    gpu: false,
+    allowPageErrors: false,
   };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
@@ -154,11 +158,12 @@ function parseArgs(argv) {
     else if (a === "--timeout") args.timeout = Number(next());
     else if (a === "--crf") args.crf = Number(next());
     else if (a === "--probe") args.probe = true;
-    else if (a === "--allow-page-errors") args.allowPageErrors = true;
     else if (a === "--at") args.at = (args.at || []).concat(parseTimes(next()));
     else if (a === "--qa-at") args.qaAt = (args.qaAt || []).concat(parseTimes(next()));
     else if (a === "--from-mp4") args.fromMp4 = next();
     else if (a === "--no-sandbox") args.noSandbox = true;
+    else if (a === "--gpu") args.gpu = true;
+    else if (a === "--allow-page-errors") args.allowPageErrors = true;
     else if (a === "--jobs") args.jobs = Math.max(1, Number(next()) || 1);
     else if (a === "--browsers") args.browsers = Math.max(1, Number(next()) || 1);
     else if (a === "-h" || a === "--help") args.help = true;
@@ -452,6 +457,7 @@ function installStop() {
     console.error("[reel] interrupted");
     if (framesDrop) framesDrop();
     const err = new Error("interrupted");
+    for (const sk of liveSinks) sk.abort(err);
     for (const c of liveCdps) c.failAll(err);
     for (const p of liveProcs) {
       try {
@@ -489,9 +495,14 @@ function smallDevShm() {
 }
 
 function chromeFlags(args) {
+  // GPU mode (--gpu / REEL_GPU=1): ANGLE-GL hardware rendering.
+  // On Linux ANGLE's GL backend rejects headless ozone ("Could not open the
+  // default X display"), so GPU mode requires a real display -- a Wayland
+  // compositor (weston) or X11. Hence neither --headless=new nor --disable-gpu
+  // is passed in that mode. See SKILL.md "GPU 加速".
+  const gpu = !!(args.gpu || process.env.REEL_GPU === "1");
   const flags = [
-    "--headless=new",
-    "--disable-gpu",
+    ...(gpu ? [] : ["--headless=new", "--disable-gpu"]),
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-background-networking",
@@ -508,6 +519,18 @@ function chromeFlags(args) {
   ];
   const isRoot = typeof process.getuid === "function" && process.getuid() === 0;
   const container = inContainer();
+  if (gpu) {
+    // --use-gl=angle is REQUIRED: with only --use-angle=gl Chromium falls back
+    // to the Vulkan backend, which is unavailable on many mobile GPUs and hangs.
+    flags.push(
+      "--ozone-platform=wayland",
+      "--use-gl=angle",
+      "--use-angle=gl",
+      "--enable-gpu",
+      "--ignore-gpu-blocklist",
+      "--disable-gpu-sandbox",
+    );
+  }
   if (args.noSandbox || process.env.REEL_NO_SANDBOX === "1" || isRoot || container) {
     flags.push("--no-sandbox", "--disable-setuid-sandbox");
   }
@@ -686,6 +709,15 @@ async function preparePage(cdp, reel, htmlPath, args) {
     const gbar = loadGbarForHtml(htmlPath);
     if (loaded.file) console.error("[reel] captions " + loaded.file);
     if (gbar && gbar.file) console.error("[reel] gbar " + gbar.file);
+    if (gbar && gbar.total > 0) {
+      const end = (Number(reel.offset) || 0) + (Number(reel.duration) || 0);
+      if (end > gbar.total + 0.05) {
+        die(
+          "gbar 不自洽：" + htmlPath + " 的 REEL.offset + REEL.duration = " + end.toFixed(3) +
+            "s，超过 gbar.json 的 total = " + gbar.total + "s；进度条会被 clamp 在 100% 而看不出错。"
+        );
+      }
+    }
     if (cues.length || (gbar && gbar.chapters && gbar.chapters.length)) {
       await evaluate(cdp, injectSidecarJs(cues, gbar));
       if (cues.length) reel.captions = cues;
@@ -704,7 +736,7 @@ async function preparePage(cdp, reel, htmlPath, args) {
 
 function assertNoPageErrors(cdp, args) {
   const pageErrors = (cdp && cdp.errors) || [];
-  if (!pageErrors.length || args.allowPageErrors) return;
+  if (!pageErrors.length || (args && args.allowPageErrors)) return;
   die(
     "页面执行期抛了 " +
       pageErrors.length +
@@ -821,6 +853,11 @@ function probeDuration(file) {
 async function browserStills(htmlPath, args) {
   const qaDir = args.qaDir ? resolve(args.qaDir) : join(dirname(htmlPath), "shots");
   mkdirSync(qaDir, { recursive: true });
+  // 换一组 --at 重跑时，旧帧不会被同名覆盖，会留在目录里冒充"这一轮的结果"，
+  // 让人误判"改了没生效"。写新帧前先把上一轮的定点帧清掉。
+  for (const f of readdirSync(qaDir)) {
+    if (/^at-.*\.png$/.test(f)) rmSync(join(qaDir, f));
+  }
   return withBrowser(htmlPath, args, async (cdp) => {
     const reel = await readReel(cdp, args);
     await preparePage(cdp, reel, htmlPath, args);
@@ -907,10 +944,103 @@ async function extractFromMp4(args) {
   return manifest;
 }
 
-async function captureRange(cdp, framesDir, start, count, fps, duration, onFrame) {
+const liveSinks = new Set();
+// 截帧与编码重叠（跨步分配 + image2pipe）：编码原本严格串在截帧之后，
+// 实测省 10–19%。默认开；REEL_STREAM=0 可退回旧的"先落盘再编码"路径。
+function useStream() {
+  return process.env.REEL_STREAM !== "0";
+}
+function partialPath(outPath) {
+  return join(dirname(outPath), "." + basename(outPath, ".mp4") + ".partial.mp4");
+}
+/* 边截边编码：单消费者按 idx 顺序写进 ffmpeg stdin。
+   跨步分配下各 worker 与写指针相距不超过 jobs 帧，所以重排缓冲只有几帧。 */
+function startFramePipe(outFile, fps, crf, total) {
+  const ff = spawn(
+    "ffmpeg",
+    ["-y", "-v", "error", "-f", "image2pipe", "-framerate", String(fps), "-i", "-",
+     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", String(crf),
+     "-movflags", "+faststart", outFile],
+    { stdio: ["pipe", "ignore", "pipe"] }
+  );
+  liveProcs.add(ff);
+  let err = "";
+  ff.stderr.on("data", (c) => (err += c.toString()));
+  ff.stdin.on("error", () => {}); // ffmpeg 先死时别让 EPIPE 掀掉整个进程
+  const sink = {
+    buf: new Map(),
+    next: 0,
+    wake: null,
+    done: false,
+    failed: null,
+    maxBuf: 0,
+    put(idx, buf) {
+      if (this.failed) return;
+      this.buf.set(idx, buf);
+      if (this.buf.size > this.maxBuf) this.maxBuf = this.buf.size;
+      if (this.wake) { const w = this.wake; this.wake = null; w(); }
+    },
+    abort(e) {
+      if (this.done || this.failed) return;
+      this.failed = e || new Error("aborted");
+      if (this.wake) { const w = this.wake; this.wake = null; w(); }
+      try { ff.stdin.destroy(); } catch {}
+      killProc(ff);
+    },
+    async run() {
+      const closed = new Promise((resolveP, reject) => {
+        ff.on("close", (code) => {
+          if (code === 0) resolveP();
+          else {
+            sink.failed = new Error("ffmpeg 退出 " + code + "\n" + err.slice(-500));
+            if (sink.wake) { const w = sink.wake; sink.wake = null; w(); }
+            reject(sink.failed);
+          }
+        });
+        ff.on("error", reject);
+      });
+      const wakeOrDie = () =>
+        Promise.race([
+          new Promise((r) => (this.wake = r)),
+          closed.then(() => {
+            throw this.failed || new Error("ffmpeg 提前结束");
+          }),
+        ]);
+      try {
+        while (this.next < total) {
+          if (this.failed) throw this.failed;
+          if (!this.buf.has(this.next)) {
+            await wakeOrDie();
+            continue;
+          }
+          const b = this.buf.get(this.next);
+          this.buf.delete(this.next);
+          this.next += 1;
+          if (!ff.stdin.write(b)) {
+            await Promise.race([new Promise((r) => ff.stdin.once("drain", r)), closed]);
+          }
+        }
+        ff.stdin.end();
+        await closed;
+        this.done = true;
+        if (process.env.REEL_STREAM_DEBUG === "1") {
+          console.error("[reel] 管道完成 重排缓冲峰值 " + this.maxBuf + " 帧");
+        }
+      } finally {
+        liveSinks.delete(sink);
+      }
+    },
+  };
+  liveSinks.add(sink);
+  sink.promise = sink.run();
+  return sink;
+}
+
+async function captureRange(cdp, framesDir, start, count, fps, duration, onFrame, stride) {
   mkdirSync(framesDir, { recursive: true });
+  const step = stride || 1;
   for (let i = 0; i < count; i++) {
-    const idx = start + i;
+    const idx = start + i * step;
     const t = Math.min(duration, idx / fps);
     const buf = await screenshotAt(cdp, t);
     writeFileSync(join(framesDir, String(idx).padStart(6, "0") + ".png"), buf);
@@ -999,6 +1129,7 @@ async function exportScene(htmlPath, args) {
   const sceneRel = fileUrl(htmlPath, progressDir).replace(/^\/file\//, "");
   let reel;
   let total = 0;
+  let streamSink = null;
   let jobs = Math.max(1, args.jobs || 1);
   try {
     const tickFrame = (idx, t, buf, tot, r) => {
@@ -1039,9 +1170,11 @@ async function exportScene(htmlPath, args) {
           height: reel.height,
           message: "开始截帧 0/" + total,
         });
-        await captureRange(cdp, framesDir, 0, total, reel.fps, reel.duration, (idx, t, buf) =>
-          tickFrame(idx, t, buf, total, reel)
-        );
+        if (useStream()) streamSink = startFramePipe(partialPath(outPath), reel.fps, args.crf, total);
+        await captureRange(cdp, framesDir, 0, total, reel.fps, reel.duration, (idx, t, buf) => {
+          if (streamSink) streamSink.put(idx, buf);
+          tickFrame(idx, t, buf, total, reel);
+        }, 1);
       });
     } else {
       const started = [];
@@ -1055,13 +1188,22 @@ async function exportScene(htmlPath, args) {
         jobs = Math.max(1, Math.min(jobs, total));
         const browserCount = Math.max(1, Math.min(args.browsers, jobs));
         for (let b = 1; b < browserCount; b++) started.push(await startBrowser(args));
-        const chunk = Math.ceil(total / jobs);
+        const streaming = useStream();
         const slices = [];
-        for (let j = 0; j < jobs; j++) {
-          const start = j * chunk;
-          if (start >= total) break;
-          slices.push({ start, count: Math.min(chunk, total - start) });
+        if (streaming) {
+          for (let j = 0; j < jobs; j++) {
+            if (j >= total) break;
+            slices.push({ start: j, count: Math.ceil((total - j) / jobs), stride: jobs });
+          }
+        } else {
+          const chunk = Math.ceil(total / jobs);
+          for (let j = 0; j < jobs; j++) {
+            const start = j * chunk;
+            if (start >= total) break;
+            slices.push({ start, count: Math.min(chunk, total - start), stride: 1 });
+          }
         }
+        if (streaming) streamSink = startFramePipe(partialPath(outPath), r.fps, args.crf, total);
         const pages = [];
         for (let i = 0; i < slices.length; i++) {
           const root = started[i % started.length].cdp;
@@ -1105,9 +1247,10 @@ async function exportScene(htmlPath, args) {
         try {
           await Promise.all(
             slices.map((s, i) =>
-              captureRange(pages[i], framesDir, s.start, s.count, r.fps, r.duration, (idx, t, buf) =>
-                tickFrame(idx, t, buf, total, r)
-              )
+              captureRange(pages[i], framesDir, s.start, s.count, r.fps, r.duration, (idx, t, buf) => {
+                if (streamSink) streamSink.put(idx, buf);
+                tickFrame(idx, t, buf, total, r);
+              }, s.stride)
             )
           );
         } finally {
@@ -1130,24 +1273,26 @@ async function exportScene(htmlPath, args) {
       duration: reel.duration,
       message: "ffmpeg 合成中",
     });
-    const tempMp4 = join(dirname(outPath), "." + basename(outPath, ".mp4") + ".partial.mp4");
+    const tempMp4 = partialPath(outPath);
     try {
-      await run("ffmpeg", [
-        "-y",
-        "-framerate",
-        String(reel.fps),
-        "-i",
-        join(framesDir, "%06d.png"),
-        "-c:v",
-        "libx264",
-        "-pix_fmt",
-        "yuv420p",
-        "-crf",
-        String(args.crf),
-        "-movflags",
-        "+faststart",
-        tempMp4,
-      ]);
+      if (streamSink) await streamSink.promise;
+      else
+        await run("ffmpeg", [
+          "-y",
+          "-framerate",
+          String(reel.fps),
+          "-i",
+          join(framesDir, "%06d.png"),
+          "-c:v",
+          "libx264",
+          "-pix_fmt",
+          "yuv420p",
+          "-crf",
+          String(args.crf),
+          "-movflags",
+          "+faststart",
+          tempMp4,
+        ]);
       await assertEncoded(tempMp4, total, reel.fps);
       renameSync(tempMp4, outPath);
     } catch (err) {
@@ -1200,6 +1345,7 @@ async function exportScene(htmlPath, args) {
     });
     console.log(JSON.stringify(result, null, 2));
   } finally {
+    for (const sk of liveSinks) sk.abort(new Error("capture failed"));
     if (framesDrop) framesDrop();
     framesDrop = null;
   }
@@ -1216,19 +1362,20 @@ async function main() {
   node capture.mjs --from-mp4 scene.mp4 --qa-dir scene-qa [--qa-at 0,19.5,40]
 
   --probe      key-node stills (caption/chapter/quartiles), no MP4
-  --allow-page-errors  export even if the page threw during load
   --at S[,S…]  live HTML stills at these seconds (SEGMENT time, 0 → REEL.duration), no MP4
   --from-mp4 F extract stills from a finished MP4 (ffmpeg; use for final QA)
   --qa-at S[,S…]  override QA sample times (segment time for export; whole-film time for --from-mp4)
   --jobs N     parallel headless windows (default = CPU count)
-  --browsers N browser processes (default = ceil(jobs/4), at least 1, not more than jobs)
+  --browsers N browser processes (default = ceil(jobs/2), at least 1, not more than jobs)
   --crf N      x264 quality, lower is better (default 14)
   --fps overrides window.REEL.fps
   --width --height change the viewport only; they do not scale .stage
   --timeout N  page-load timeout in ms (default 20000)
   --duration must match window.REEL.duration; a mismatch is an error, not a trim
   --out must be a .mp4 path
-  --browser PATH  --no-sandbox  --frames-dir DIR  --keep-frames`);
+  --browser PATH  --no-sandbox  --frames-dir DIR  --keep-frames
+  --gpu        ANGLE-GL hardware rendering (needs WAYLAND_DISPLAY; see SKILL.md)
+  --allow-page-errors  export even if the page threw during load`);
     process.exit(args.help ? 0 : 64);
   }
   if (args.fromMp4) {

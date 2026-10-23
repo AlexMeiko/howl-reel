@@ -72,7 +72,7 @@
       "  line-height:1.4;",
       "  font-family:inherit;",
       "  white-space:normal;",
-      "  max-height:2.9em;",
+      "  max-height:calc(var(--reel-caption-maxlines, 2.07) * 1.4em);",
       "  overflow:hidden;",
       "  color:var(--reel-caption-fg, currentColor);",
       "  background:var(--reel-caption-bg, transparent);",
@@ -220,6 +220,18 @@
     easeInOut: easeInOut,
     captionAt: function (t) {
       return cueAt(t, list("captions"));
+    },
+    // 第 n 句（1-based）的朗读区间；没有 sidecar 时返回 null。
+    line: function (n) {
+      var cs = (root.REEL || {}).cues;
+      var c = cs && cs[n - 1];
+      return c ? [Number(c[0]) || 0, c[1] == null ? null : Number(c[1])] : null;
+    },
+    // 第 n 句的起点 + d 秒。画面里的"时刻"应该全部写成 reel.cue(k, 偏移)，
+    // 这样时间轴一变，画面自己跟着走。
+    cue: function (n, d) {
+      var l = this.line(n);
+      return (l ? l[0] : 0) + (Number(d) || 0);
     },
     apply: apply,
   };

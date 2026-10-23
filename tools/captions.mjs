@@ -130,6 +130,9 @@ export function injectSidecarJs(cues, gbar) {
   var js = "window.REEL = window.REEL || {};\n";
   if (cues && cues.length) {
     js += "window.REEL.captions = " + JSON.stringify(cues) + ";\n";
+    // 每句的 [起, 止] 也注入。画面里写 reel.cue(n) 就锚在第 n 句上，
+    // 之后改台词、改句间间隙、改语速，都不用再回来重画 HTML。
+    js += "window.REEL.cues = " + JSON.stringify(cues.map(function (c) { return c.t; })) + ";\n";
   }
   if (gbar && gbar.chapters && gbar.chapters.length) {
     js += "window.REEL.gbar = " + JSON.stringify(gbar.chapters) + ";\n";

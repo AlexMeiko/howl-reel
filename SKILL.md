@@ -56,13 +56,50 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
 7. 写台词稿（能念的句子，按镜头/意群，不要一条一个标语）。冻结后才 TTS。冻结后再改一句，从那句起按后续全片重建估，不要按「改一句」估。
 8. 有配音：TTS → `ffprobe` 量时长 → 排该段 `timeline.json` → 生成 `part-NN.srt` → 再画。禁止按字数÷语速估时先画再套配音。
    - 环境里没有 TTS：问用户要音频/命令，或改无配音，不要默默估时。
+   - 没有百炼 Key 时用 `tools/tts-edge.py`（Edge TTS，`pip install edge-tts`）：产物契约相同（`part-NN.voice.wav` + `part-NN.timeline.json`），`subs.mjs` / `captions.mjs` / `capture.mjs` 不用改。
    - 降级必须显眼：某句换音色/合成失败，不能只在 stderr 打一行就算成功——文件名要标出、结束汇总「本次 N 句降级」、必要时非零退出。
    - 句间用全片同一固定间隙。`REEL.duration` 与画面 delay 抄 timeline，不要另算。
    - 字幕用 `subs.mjs` 生成该段 `part-NN.srt`，且必须早于该段 MP4。不要写进 HTML，不要 libass 另烧一套字。没有该段 srt 时不要拿全片 `captions.srt` 充数（时基不同，后段会显示前段台词）。
    - 时长不限。拆不拆段、在哪拆由你定（写进 knowledge.md）。
-9. 时间轴定了再写 `part-01.html`（单段可叫 `scene.html`）。数字用字面量数组。后段抄 knowledge 的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
-10. 先探针再全量：`capture.mjs "$PWD/reel-out/part-01.html" --probe --qa-dir "$PWD/reel-out/part-01-probe"`，读图 + `probe.json`。只看某一秒用 `--at 20.5`，抽帧也写进 `reel-out/`。
-11. 全量导出，单段也打满核：`--jobs $(nproc)`。`--jobs` 就是并行窗口数，不要超过核数。默认每个浏览器 4 个窗口（8 核就是 2 个浏览器 / 8 个窗口）。帧写在 `--out` 所在目录的 `.frames-*`，不在 `/tmp`。导出后读 `qa-*.png` + `qa.json`。这一段画面不对，只改这一段再导，最多 3 轮。总时长、章节、字幕或 `gbar.json` 变了，烧进画面的段都要重导。画面互不依赖、且这些全局量已定的段可以同时导出。
+9. 时间轴定了再写 `part-01.html`（单段可叫 `scene.html`）。画面里的时刻优先写 `reel.cue(n, d)`（第 n 句起点 + d 秒，sidecar 注入），不要写死秒数；旧页面改配音后用 `tools/retime-html.py` 重映射。数字用字面量数组。后段抄 knowledge 的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
+10. 导出前先自检：`python3 tools/check-parts.py --root reel-out` 一次对齐各段 `REEL.duration` / `offset` 与 timeline、srt 条数。再探针后全量：`capture.mjs "$PWD/reel-out/part-01.html" --probe --qa-dir "$PWD/reel-out/part-01-probe"`，读图 + `probe.json`。只看某一秒用 `--at 20.5`，抽帧也写进 `reel-out/`。
+11. 全量导出。`--jobs` 就是并行窗口数，不要超过核数；`--browsers` 默认 `ceil(jobs / WINDOWS_PER_BROWSER)`，
+    而 `WINDOWS_PER_BROWSER = 2`（见 `tools/capture.mjs`，那里有实测：4 窗/浏览器 305s、2 窗 218.7s、1 窗 219.9s 但内存翻倍，故取 2）。
+    所以 **8 核 = 8 窗口 = 4 个浏览器进程 / 约 48 个 chromium 子进程**。多浏览器是刻意的：每个浏览器一个 CDP endpoint、
+    一个 GPU 进程、一套 renderer 配额，`slices` 按 `started[i % started.length]` 分派，一个浏览器挂了只丢它那几片。
+    **调并行度请只动 `--jobs`，让 `--browsers` 保持默认比例；不要为了省内存把 8 个窗口塞进 1 个浏览器。**
+    但 `--jobs` 要按内存定，不能无脑满核（实测 1080×1920 / 30fps）：
+    chromium 8 窗口 ≈ 1.6 GB，ffmpeg（`libx264 -crf 14`，默认 medium + 8 线程）≈ 0.53 GB，`capture.mjs` ≈ 44 MB。
+    内存 ≥ 8 GB 用 `--jobs $(nproc)`；~4 GB 用 `--jobs 4`（2 浏览器 / 4 窗口）；≤ 2 GB 用 `--jobs 2`。
+    `SwapFree` 在掉就说明已经过头了——换页打到磁盘比少开几个窗口慢得多。
+    帧写在 `--out` 所在目录的 `.frames-*`（1080×1920 单段约 1.0 GB），不在 `/tmp`。
+    注意：**即使 `REEL_STREAM=1`（默认，边截边编码进 ffmpeg stdin），`captureRange()` 仍逐帧 `writeFileSync` 落盘**。
+    那份 PNG 序列兼任"跨 worker 的共享计数器"（进度条数的是它，`reel-out/.reel-progress.json` 也是它），
+    所以它同时吃磁盘写带宽和约 1 GB 的 page cache；但 `idx` 本来就是全局的，
+    换成内存计数器即可，磁盘那份只在 `have < total` 校验和 `--keep-frames` 时才需要。导出后读 `qa-*.png` + `qa.json`。这一段画面不对，只改这一段再导，最多 3 轮。总时长、章节、字幕或 `gbar.json` 变了，烧进画面的段都要重导。画面互不依赖、且这些全局量已定的段可以同时导出。
+    **GPU 加速（`--gpu`，可选）**：`capture.mjs` 默认 `--headless=new --disable-gpu`（纯 CPU 渲染）。
+    `--gpu` 改走 ANGLE-GL 硬件渲染，**前提是已有 Wayland 合成器**（`WAYLAND_DISPLAY` 可用）——
+    Linux 上 ANGLE 的 GL 后端不接受 headless ozone，只去掉 `--disable-gpu` 会直接起不来。
+    实测（1920×1080 真实渲染页 / 30 帧 / GPU 锁最高频）：
+
+    | 指标 | GPU | 软件 | 差异 |
+    |---|---|---|---|
+    | 渲染（`__reelSeek` + 2×rAF） | 48.9 ms | 91.4 ms | GPU 快 **46%** |
+    | 截图（回读 + PNG 编码） | 462.7 ms | 362.6 ms | GPU 慢 **28%** |
+    | 每帧总计 | 509.8 ms | 446.7 ms | **GPU 慢 14%** |
+
+    **reel 是「每帧都要截图」的负载**，而 GPU 合成下每次截图有一笔**与像素量无关的
+    ~150 ms 固定同步握手**（截 1×1 像素也要 ~190 ms；软件合成下只有 ~42 ms）。
+    GPU 渲染省下的 42 ms 被它吃掉还倒亏 ⇒ **单段串行导出时 `--gpu` 反而更慢**。
+
+    **多窗口并发时结论相反**（4 窗口同时截帧）：GPU（4 浏览器 × 1 窗口）加速 **3.76×**、
+    单帧只慢 3%；软件（1 浏览器 × 4 窗口）只加速 **1.85×**、单帧慢 77%。
+    原因是软件模式的多窗口在**抢 CPU**，GPU 模式在**抢同步通道（等待，可重叠）**。
+    ⇒ `WINDOWS_PER_BROWSER = 2` 是**纯 CPU 场景标定**的；走 `--gpu` 时应重新标定，
+    倾向「每浏览器 1 窗口 × 更多浏览器」。
+
+    **建议**：只在渲染极重（复杂 WebGL / 大量滤镜 / 高分辨率粒子）且截图占比低时才用 `--gpu`；
+    普通 DOM/CSS 动画维持默认软件路径。**`--gpu` 不是「一开就更快」的开关。**
 12. 多段 concat，再 `mux.mjs` 混音（不要 `--burn`）。配音在这一步收成单声道、48 kHz，并归一到 -18.7 LUFS、真峰值 -1.5 dBTP。不要把单声道复制成左右声道后再交付。真立体声才加 `--keep-stereo`。
 13. 成片抽帧终检（不可省，含各段衔接点）：接缝、gbar 是否连续、字幕、末帧。
 14. 封面两张，和成片同一套皮，各自重排，不要把 16:9 裁成 3:4。

@@ -53,7 +53,7 @@
 
 - 底字要有对比；不要纯黑配纯灰、浅灰配浅灰。
 - 同一时刻 ≤ 3 个信息点；主标题 ≤ 一行。
-- 安全边距 ≥ 64px。口播默认贴 `#gbar` 上方一行、无底。有进度条时 kit 会把字幕抬到条的上面，不用手写底边距；没有进度条时底边距仍是 40px。要自己定位置再用 `--reel-caption-bottom`。没写 `--reel-caption-size` 时，字号按画面高度同比：720 高是 20px，1080 高是 30px。颜色用 `--reel-caption-fg`。底、圆角、内边距默认不用；题材确实要托底时才用 `--reel-caption-bg` / `--reel-caption-radius` / `--reel-caption-pad`。不要自造第二套字幕。
+- 安全边距 ≥ 64px。口播默认贴 `#gbar` 上方一行、无底。有进度条时 kit 会把字幕抬到条的上面，不用手写底边距；没有进度条时底边距仍是 40px。要自己定位置再用 `--reel-caption-bottom`。没写 `--reel-caption-size` 时，字号按画面高度同比：720 高是 20px，1080 高是 30px。颜色用 `--reel-caption-fg`。底、圆角、内边距默认不用；题材确实要托底时才用 `--reel-caption-bg` / `--reel-caption-radius` / `--reel-caption-pad`。不要自造第二套字幕。**竖屏（9:16）例外**：抖音/TikTok 的底部信息区（用户名、文案、音乐、右侧按钮）大约占画面下方 20%，贴 `#gbar` 的字幕会被平台 UI 压住。竖屏片把 `--reel-caption-bottom` 放到 380–520px（约画面高度的 20–27%），并把这个数写进 `knowledge.md` 的版式段，别每段重猜。中文长句：字号 42px 时 1080 宽约 22 字一行，默认 30px 时约 31 字一行；字幕盒默认只给 2.07 行，超出就被 `max-height` 裁掉且不报错。口播句尽量压到 ≤ 40 字，切不动再把 `--reel-caption-maxlines` 调到 3。
 - 不要 emoji 当主视觉；不要外链字体 / `<video>`。
 - 配色、字号、装饰按题材由你定。`examples/` 与 `mechanics/` 里的都是各自的一套搭配 —— 合用就沿用，不合用就整套换掉，机制不受影响。
 
@@ -101,7 +101,36 @@ window.REEL = { duration: 22, fps: 30, width: 1280, height: 720, offset: 52.1 };
 
 颜色可换，布局不要改：`--reel-gbar-fill` / `--reel-gbar-track` / `--reel-gbar-fg` / `--reel-gbar-fg-on`。条高默认是画面高度的 5%（`--reel-gbar-h`），字号默认是条高的一半（`--reel-gbar-fs`），换分辨率同比缩放。填充改成浅色时必须同时设 `--reel-gbar-fg-on`，盖住的字才会看得见。不要自动配色。
 
+## 写页面时的两个静默坑
+
+- **SVG 元素不能用 `.className = "x"`**：`SVGElement.className` 是只读的 `SVGAnimatedString`，赋值会抛
+  `TypeError: Cannot set property className of #<SVGElement> which has only a getter`。
+  给 `<line>` / `<circle>` / `<g>` 换样式一律用 `setAttribute("class", "…")`。
+- **`reel` 不保证在页面脚本执行时已存在**：截帧是页面 `load` 之后才注入 kit，面板是把脚本插在 `</body>` 前面，仍晚于页面里更早的脚本。不要在脚本顶层写 `var R = reel`，那样整个脚本会抛
+  `ReferenceError`，`reelDraw` 定义不了，导出却可能只剩一张静图。取 `reel` 一律放到 `reelDraw(t)` 里，并用
+  `typeof reel !== "undefined"` 兜底（首帧可能早于 kit），例如
+  `var R = (typeof reel !== "undefined" && reel) ? reel : FALLBACK;`。
+  DOM 在脚本顶层建好，不要在 `reelDraw` 里反复创建节点。页面抛了未捕获异常时，截帧会直接退出；
+  确实要带着错误出图才加 `--allow-page-errors`。
+
 ## 时间怎么写
+
+**画面里的"时刻"不要写字面量。** 写成第几句 + 偏移：
+
+```js
+window.reelDraw = function (t) {
+  var R = (typeof reel !== "undefined" && reel) ? reel : FALLBACK;
+  var T = { pill: R.cue(2), name: R.cue(2, 2.2), doc: R.cue(3), end: R.cue(4) };
+  ...
+};
+```
+
+`reel.cue(n, d)` = 第 n 句口播的起点 + d 秒（1-based，由 sidecar 注入，和字幕同一份）。
+写 `14.776` 的话，只要改一句台词、改一次句间间隙、或者换一次 TTS 语速，
+这个数就错了，而且**不报错**——只是话说到第三句、画面还在第二句。
+用 `reel.cue` 就没有这个问题，重跑 TTS 之后画面自动对齐。
+
+需要"某句念到一半"的时刻就写 `R.cue(3, 1.8)`；需要句内比例就用 `R.line(3)` 拿 `[a, b]`。
 
 把片子想成一条 0→duration 的轴；有配音时轴来自 timeline，每一镜头只做一件视觉事。有配音时 `REEL.duration` 等于该段 `timeline.json` 的 `duration`，不要按末句再加 0.4 秒。段首第 0 拍不要写成 `Math.max(0, t - LEAD)`；要 `t = 0` 时这一拍已经到位，起点用负数。内容不要顶死上沿，也不要压进字幕和进度条，安全区自己留。
 
@@ -118,8 +147,6 @@ window.REEL = { duration: 22, fps: 30, width: 1280, height: 720, offset: 52.1 };
 **结构**：看起来在卡片/窗口里的内容，必须是该容器的 DOM 子节点，不要在 `.stage` 上绝对定位叠上去。
 
 `reelDraw` 里可用（kit 注入后存在）：`reel.span(t,t0,t1)`、`reel.lerp`、`reel.clamp`、`reel.easeOut` / `reel.easeInOut`、`reel.captionAt(t)`。
-
-**kit 注入时机**：页面自己的 `<script>` 执行时，`reel` 还不存在。截帧是页面 `load` 之后才注入；面板是把脚本插在 `</body>` 前面，仍晚于页面里更早的脚本。不要在脚本顶层写 `var R = reel`，那样整个脚本会抛 `ReferenceError`，`reelDraw` 定义不了，导出却可能只剩一张静图。放到 `reelDraw(t)` 里面再读 `window.reel`。DOM 在脚本顶层建好，不要在 `reelDraw` 里反复创建节点。页面抛了未捕获异常时，截帧会直接退出；确实要带着错误出图才加 `--allow-page-errors`。
 
 复杂运动（拖尾、余辉、扫描、排名插值、粒子轨迹、转场遮罩）的 seekable 写法见 [../mechanics/INDEX.md](../mechanics/INDEX.md)。
 
@@ -181,3 +208,13 @@ window.REEL = { duration: 22, fps: 30, width: 1280, height: 720, offset: 52.1 };
 - 封面是 1920×1080 与 1080×1440 两张 PNG，无进度条、字幕、时长
 - 有配音时 duration 等于 timeline.json 的 duration；第 0 拍在 t=0 已经到位
 - 内容不顶死上沿，不压进字幕和进度条
+
+## 派子代理时的硬约束
+
+查资料、复核可以派子代理，但要在 prompt 里写死目录边界：
+
+> 只读 <本任务工作区> 下的文件；**禁止读取同一父目录下的其他项目目录**。
+
+子代理为了"帮上忙"，会顺手推荐 `../另一个项目/` 里的配置、脚本、素材。这类建议看着无害，
+但会破坏"每个片子自成一套"的约定（也可能把别人的素材带进这一片）。父代理收到这类建议时直接丢弃，
+不要执行。生成结束后把这条写进 `suggestions/readme.md`。
