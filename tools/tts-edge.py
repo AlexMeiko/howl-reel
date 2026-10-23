@@ -13,11 +13,17 @@ reel-out/part-NN.voice.wav，并写 reel-out/part-NN.timeline.json。
 
 时间轴是"顺序拼接"的：LEAD 静音 → 句1 → GAP → 句2 → ... → 句N → TAIL 静音。
 所以 timeline 里的 t 和整轨配音的采样点是同一件事，不存在两套算法。
+三个留白都是导演参数，用 --lead / --gap / --tail 调（默认 0.32 / 0.26 / 0.72）。
+
+`--reuse` 按内容哈希复用：缓存键是 `sha1(voice\0rate\0pitch\0text)`，
+存在 `tts/.cache/<hash>.wav`。改一个字才重合成，没改的句子直接命中；
+换音色/语速/音调也会自然失效，不会拿旧音频冒充。
 
 用法：
   python3 tools/tts-edge.py --root reel-out                 # 全部 part-NN
   python3 tools/tts-edge.py --root reel-out part-01         # 只做指定段
   python3 tools/tts-edge.py --root reel-out --voice zh-CN-YunxiNeural --rate +8%
+  python3 tools/tts-edge.py --root reel-out --gap 0.08 --reuse
 
 降级会显眼报出：合成失败的句子用静音占位、文件名带 .FALLBACK，
 结束汇总 "本次 N 句降级"，并以非零码退出。
@@ -27,6 +33,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import glob
+import hashlib
 import json
 import os
 import re
@@ -88,16 +95,29 @@ async def synth_one(edge_tts, text, voice, rate, pitch, out_mp3, retries=6):
     return last
 
 
+def content_hash(voice: str, rate: str, pitch: str, text: str) -> str:
+    """缓存键：音色/语速/音调/文本任一变了就失效。"""
+    return hashlib.sha1(f"{voice}\0{rate}\0{pitch}\0{text}".encode("utf-8")).hexdigest()
+
+
 async def synth_part(part: str, lines: list[str], voice: str, rate: str, pitch: str,
-                     tts_dir: str) -> tuple[list[dict], list[str]]:
+                     tts_dir: str, reuse: bool) -> tuple[list[dict], list[str], int]:
     import edge_tts
 
     os.makedirs(tts_dir, exist_ok=True)
-    entries, degraded = [], []
+    cache_dir = os.path.join(tts_dir, ".cache")
+    os.makedirs(cache_dir, exist_ok=True)
+    entries, degraded, reused = [], [], 0
     for i, text in enumerate(lines, 1):
         key = f"{part}-{i:02d}"
         mp3 = os.path.join(tts_dir, key + ".mp3")
         wav = os.path.join(tts_dir, key + ".wav")
+        cached = os.path.join(cache_dir, content_hash(voice, rate, pitch, text) + ".wav")
+        if reuse and os.path.exists(cached) and os.path.getsize(cached) > 1200:
+            shutil.copyfile(cached, wav)
+            reused += 1
+            entries.append({"i": i, "text": text, "wav": wav, "dur": probe_dur(wav)})
+            continue
         err = await synth_one(edge_tts, text, voice, rate, pitch, mp3)
         if err:
             degraded.append(f"{key} ({err})")
@@ -111,8 +131,10 @@ async def synth_part(part: str, lines: list[str], voice: str, rate: str, pitch: 
         else:
             run(["ffmpeg", "-y", "-v", "error", "-i", mp3, "-ac", "1", "-ar", str(SR),
                  "-c:a", "pcm_s16le", wav])
+            # 只缓存成功合成；降级静音不写缓存，下次还会重试。
+            shutil.copyfile(wav, cached)
         entries.append({"i": i, "text": text, "wav": wav, "dur": probe_dur(wav)})
-    return entries, degraded
+    return entries, degraded, reused
 
 
 def sanity_check(part: str, entries: list[dict], degraded: list[str]) -> list[str]:
@@ -132,19 +154,20 @@ def sanity_check(part: str, entries: list[dict], degraded: list[str]) -> list[st
     return bad
 
 
-def build_track(part: str, entries: list[dict]) -> tuple[list[dict], float, str]:
-    """按 LEAD/clip/GAP/.../TAIL 顺序拼整轨，返回 (lines, duration, voice_wav)。"""
+def build_track(part: str, entries: list[dict], lead: float, gap: float,
+                tail: float) -> tuple[list[dict], float, str]:
+    """按 lead/clip/gap/.../tail 顺序拼整轨，返回 (lines, duration, voice_wav)。"""
     tts_dir = os.path.join(ROOT, "tts")
     sil_lead = os.path.join(tts_dir, f"_{part}-lead.wav")
     sil_gap = os.path.join(tts_dir, f"_{part}-gap.wav")
     sil_tail = os.path.join(tts_dir, f"_{part}-tail.wav")
-    for p, d in ((sil_lead, LEAD), (sil_gap, GAP), (sil_tail, TAIL)):
+    for p, d in ((sil_lead, lead), (sil_gap, gap), (sil_tail, tail)):
         run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
              f"anullsrc=r={SR}:cl=mono", "-t", f"{d:.4f}", "-c:a", "pcm_s16le", p])
 
     seq, lines, t = [], [], 0.0
     seq.append(sil_lead)
-    t += LEAD
+    t += lead
     for k, e in enumerate(entries):
         a = t
         b = t + e["dur"]
@@ -154,9 +177,9 @@ def build_track(part: str, entries: list[dict]) -> tuple[list[dict], float, str]
         t = b
         if k != len(entries) - 1:
             seq.append(sil_gap)
-            t += GAP
+            t += gap
     seq.append(sil_tail)
-    t += TAIL
+    t += tail
 
     listfile = os.path.join(tts_dir, f"_{part}-list.txt")
     with open(listfile, "w", encoding="utf-8") as f:
@@ -179,7 +202,16 @@ def main():
     ap.add_argument("--voice", default="zh-CN-YunxiNeural")
     ap.add_argument("--rate", default="+8%")
     ap.add_argument("--pitch", default="+0Hz")
+    ap.add_argument("--lead", type=float, default=LEAD, help="段首留白秒数，默认 0.32")
+    ap.add_argument("--gap", type=float, default=GAP, help="句间固定间隙秒数，默认 0.26")
+    ap.add_argument("--tail", type=float, default=TAIL, help="段末留白秒数，默认 0.72")
+    ap.add_argument("--reuse", action="store_true",
+                    help="按内容哈希复用 tts/.cache/：改一句只重合成一句")
     args = ap.parse_args()
+    for name in ("lead", "gap", "tail"):
+        v = getattr(args, name)
+        if not (0 <= v <= 10):
+            die(f"--{name} 必须在 0–10 秒之间，收到 {v}")
     ROOT = os.path.abspath(args.root)
     if not os.path.isdir(ROOT):
         die(f"产出目录不存在：{ROOT}\n  用 --root 指定，例如 --root reel-out")
@@ -198,20 +230,20 @@ def main():
         lines = read_script(path)
         if not lines:
             die(f"{path} has no spoken lines")
-        entries, degraded = asyncio.run(
+        entries, degraded, reused = asyncio.run(
             synth_part(part, lines, args.voice, args.rate, args.pitch,
-                       os.path.join(ROOT, "tts")))
+                       os.path.join(ROOT, "tts"), args.reuse))
         suspect = sanity_check(part, entries, degraded)
-        tl_lines, duration, voice = build_track(part, entries)
+        tl_lines, duration, voice = build_track(part, entries, args.lead, args.gap, args.tail)
         tl_path = os.path.join(ROOT, f"{part}.timeline.json")
         with open(tl_path, "w", encoding="utf-8") as f:
             json.dump({"duration": round(duration, 3), "voice": os.path.basename(voice),
                        "voice_name": args.voice, "rate": args.rate,
-                       "lead": LEAD, "gap": GAP, "tail": TAIL,
+                       "lead": args.lead, "gap": args.gap, "tail": args.tail,
                        "lines": tl_lines}, f, ensure_ascii=False, indent=1)
         all_degraded += degraded
         all_suspect += suspect
-        summary.append({"part": part, "lines": len(tl_lines),
+        summary.append({"part": part, "lines": len(tl_lines), "reused": reused,
                         "spoken": round(sum(e["dur"] for e in entries), 2),
                         "duration": round(duration, 3),
                         "voice": os.path.basename(voice)})

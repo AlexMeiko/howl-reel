@@ -71,7 +71,23 @@ function listScenes() {
   const out = [];
   if (existsSync(OUT_DIR)) {
     for (const name of readdirSync(OUT_DIR).sort()) {
-      if (name.endsWith(".html") && !name.startsWith(".")) out.push(name);
+      if (name.startsWith(".")) continue;
+      const full = join(OUT_DIR, name);
+      if (name.endsWith(".html")) {
+        out.push(name);
+        continue;
+      }
+      let isDir = false;
+      try {
+        isDir = statSync(full).isDirectory();
+      } catch {
+        isDir = false;
+      }
+      if (!isDir) continue;
+      // 按段聚合：reel-out/part-01/part-01.html。只扫一层，避免把 build/ 里的中间件也列出来。
+      for (const sub of readdirSync(full).sort()) {
+        if (sub.endsWith(".html") && !sub.startsWith(".")) out.push(name + "/" + sub);
+      }
     }
   }
   const examples = join(ROOT, "examples");

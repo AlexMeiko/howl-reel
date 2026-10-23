@@ -56,7 +56,7 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
 7. 写台词稿：先跟用户确认口吻（娱乐 / 科普 / 记录），再写能念的句子（按镜头/意群，不要一条一个标语）。冻结后才 TTS。冻结后再改一句，从那句起按后续全片重建估，不要按「改一句」估。
 8. 有配音：TTS → `ffprobe` 量时长 → 排该段 `timeline.json` → 生成 `part-NN.srt` → 再画。禁止按字数÷语速估时先画再套配音。
    - 环境里没有 TTS：问用户要音频/命令，或改无配音，不要默默估时。
-   - 没有百炼 Key 时用 `python3 tools/tts-edge.py`（Edge TTS，`pip install edge-tts`）：读 `reel-out/script-part-NN.txt`（一行一句，`#` 开头是注释），产物契约相同（`part-NN.voice.wav` + `part-NN.timeline.json`），`subs.mjs` / `captions.mjs` / `capture.mjs` 不用改。
+   - 没有百炼 Key 时用 `python3 tools/tts-edge.py`（Edge TTS，`pip install edge-tts`）：读 `reel-out/script-part-NN.txt`（一行一句，`#` 开头是注释），产物契约相同（`part-NN.voice.wav` + `part-NN.timeline.json`），`subs.mjs` / `captions.mjs` / `capture.mjs` 不用改。留白用 `--lead/--gap/--tail` 调；改稿加 `--reuse`，按内容哈希只重合成改过的句子。
    - 降级必须显眼：某句换音色/合成失败，不能只在 stderr 打一行就算成功——文件名要标出、结束汇总「本次 N 句降级」、必要时非零退出。
    - 句间用全片同一固定间隙。`REEL.duration` 与画面 delay 抄 timeline，不要另算。
    - 字幕用 `subs.mjs` 生成该段 `part-NN.srt`，且必须早于该段 MP4。不要写进 HTML，不要 libass 另烧一套字。没有该段 srt 时不要拿全片 `captions.srt` 充数（时基不同，后段会显示前段台词）。
