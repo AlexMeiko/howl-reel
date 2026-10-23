@@ -140,6 +140,7 @@ function parseArgs(argv) {
     gpuBackend: null,
     ozone: null,
     workDir: null,
+    softwareComposite: false,
     allowPageErrors: false,
   };
   const rest = [];
@@ -170,6 +171,7 @@ function parseArgs(argv) {
     else if (a === "--gpu-backend") args.gpuBackend = next();
     else if (a === "--ozone") args.ozone = next();
     else if (a === "--work-dir") args.workDir = next();
+    else if (a === "--software-composite") args.softwareComposite = true;
     else if (a === "--allow-page-errors") args.allowPageErrors = true;
     else if (a === "--jobs") args.jobs = Math.max(1, Number(next()) || 1);
     else if (a === "--browsers") args.browsers = Math.max(1, Number(next()) || 1);
@@ -536,6 +538,7 @@ function chromeFlags(args) {
     flags.push("--use-gl=angle", "--use-angle=" + args.gpuBackend);
   }
   if (args.ozone) flags.push("--ozone-platform=" + args.ozone);
+  if (args.softwareComposite) flags.push("--disable-gpu-compositing");
   if (args.noSandbox || process.env.REEL_NO_SANDBOX === "1" || isRoot || container) {
     flags.push("--no-sandbox", "--disable-setuid-sandbox");
   }
@@ -1476,6 +1479,7 @@ async function main() {
   --out must be a .mp4 path
   --browser PATH  --no-sandbox  --frames-dir DIR  --keep-frames
   --work-dir DIR  browser profile/work dir (default: POSIX out dir, else ~/.cache/reel; not /tmp)
+  --software-composite  add --disable-gpu-compositing (software composite; WebGL stays on GPU)
   --gpu        headful: drop the default --headless=new --disable-gpu; backend left to Chromium
   --gpu-backend B  ANGLE backend: gl|vulkan|swiftshader|default (implies --gpu)
   --ozone P    ozone platform: wayland|x11 (implies --gpu)

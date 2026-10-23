@@ -84,12 +84,19 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
     | `--gpu` | 有头启动，不再强制软件渲染 | 关 | 需要可用显示，否则浏览器起不来 |
     | `--gpu-backend` | 设 ANGLE 后端：`gl` / `vulkan` / `swiftshader` / `default`；隐含 `--gpu` | 不设 | 后端不可用则起不来 |
     | `--ozone` | 设窗口平台：`wayland` / `x11`；隐含 `--gpu` | 不设 | 平台不可用则起不来 |
+    | `--software-composite` | 最终合成走 CPU（`--disable-gpu-compositing`），WebGL/Canvas 仍在 GPU；配合 `--gpu` | 关 | 截图从 CPU bitmap 取；并行导出不一定更快 |
     | `--no-sandbox` | 关沙箱 | 按 root/容器自动 | 降低隔离性 |
 
     `--gpu` 是有头启动；本工具不提供 headless GPU 路径（默认 headless 固定走软件渲染）。
     用了 `--gpu` / `--gpu-backend` / `--ozone` 时，stderr 会打 `[reel] browser flags: ...` 和
     `[reel] gpu: <deviceString>`；用实际值判断，不要照搬经验。`--gpu` 等价于 `REEL_GPU=1`。
 
+    GPU 截图的瓶颈是每帧固定的同步等待（GPU 合成下 1×1 也要 ~190 ms），
+    `Page.captureScreenshot` 已默认 `optimizeForSpeed: true`（像素不变，编码更快）。
+    `--software-composite` 让最终合成走 CPU：v30 实测普通 DOM 页 4/2 导出 20s→22s（更慢）、
+    单浏览器 37s→36s；重渲染页 53s→47s（与 CPU 持平）。普通页别开；重渲染/WebGL 页可以试，按页面实测。
+    页面不依赖 WebGL 时，默认软件模式通常更快（v30 4/2：CPU 19s vs GPU 20s）。
+    JPEG/缩放只适合 QA 静帧，不适合成片帧。
     实测数据（某设备，供判断、不是规则）：GPU 渲染快 46%、截图慢 28%、单帧总计慢 14%；
     4 窗口并发时 GPU 3.76×、软件 1.85×。换机器/驱动/浏览器版本都要重测。
 12. 多段 concat，再 `mux.mjs` 混音（不要 `--burn`）。配音在这一步收成单声道、48 kHz，并归一到 -18.7 LUFS、真峰值 -1.5 dBTP。不要把单声道复制成左右声道后再交付。真立体声才加 `--keep-stereo`。响度/峰值/时长只认文件：用 `ffmpeg -af ebur128`（或 ffprobe）量成片，不要拿浏览器预览的听感做 A/B；要给用户对比就导出两个文件让他下载听。
