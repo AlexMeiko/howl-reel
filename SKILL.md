@@ -87,6 +87,7 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
     | `--gpu-backend` | 设 ANGLE 后端：`gl` / `vulkan` / `swiftshader` / `default`；隐含 `--gpu` | 不设 | 后端不可用则起不来 |
     | `--ozone` | 设窗口平台：`wayland` / `x11`；隐含 `--gpu` | 不设 | 平台不可用则起不来 |
     | `--software-composite` | 最终合成走 CPU（`--disable-gpu-compositing`），WebGL/Canvas 仍在 GPU；配合 `--gpu` | 关 | 截图从 CPU bitmap 取；并行导出不一定更快 |
+    | `--screencast` | 用 `Page.startScreencast` + ack 取无损 PNG；静态帧超时回退；仅 CPU，`--gpu` 下自动禁用 | 关 | v30 CPU 4/2 300 帧 27→25s；GPU 下 22→25s 且 SSIM 0.999892 |
     | `--no-sandbox` | 关沙箱 | 按 root/容器自动 | 降低隔离性 |
 
     `--gpu` 是有头启动；本工具不提供 headless GPU 路径（默认 headless 固定走软件渲染）。
@@ -99,6 +100,8 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
     单浏览器 37s→36s；重渲染页 53s→47s（与 CPU 持平）。它只改合成路径；成片用前先抽一帧和默认路径做像素对比
     （v30 上 DOM/Canvas 抽帧逐字节一致，但不保证所有页面）。普通页别开；重渲染/WebGL 页可以试，按页面实测。
     页面不依赖 WebGL 时，默认软件模式通常更快（v30 4/2：CPU 19s vs GPU 20s）。
+    `--screencast` 默认关：v30 CPU 4/2 300 帧 27→25s（−7%），PNG 与默认路径 SSIM 1.0；
+    GPU 下反而 22→25s 且 SSIM 0.999892，所以 `--gpu` 时自动回退默认路径；静态帧会超时回退 captureScreenshot。
     JPEG/缩放只适合 QA 静帧，不适合成片帧。
     实测数据（某设备，供判断、不是规则）：GPU 渲染快 46%、截图慢 28%、单帧总计慢 14%；
     4 窗口并发时 GPU 3.76×、软件 1.85×。换机器/驱动/浏览器版本都要重测。

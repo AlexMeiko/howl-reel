@@ -130,6 +130,7 @@ function parseArgs(argv) {
     timeout: 20000,
     crf: 14,
     preset: "medium",
+    screencast: false,
     probe: false,
     jobs: defaultJobs(),
     browsers: null,
@@ -164,6 +165,7 @@ function parseArgs(argv) {
     else if (a === "--timeout") args.timeout = Number(next());
     else if (a === "--crf") args.crf = Number(next());
     else if (a === "--preset") args.preset = next();
+    else if (a === "--screencast") args.screencast = true;
     else if (a === "--probe") args.probe = true;
     else if (a === "--at") args.at = (args.at || []).concat(parseTimes(next()));
     else if (a === "--qa-at") args.qaAt = (args.qaAt || []).concat(parseTimes(next()));
@@ -566,6 +568,10 @@ async function openPage(root, htmlPath, args) {
   const page = {
     send: (method, params) => root.send(method, params, { session: sessionId }),
     wait: (method, timeout) => root.wait(method, timeout, sessionId),
+    on: (method, fn) =>
+      root.on(method, (p, sid) => {
+        if (sid === sessionId) fn(p);
+      }),
   };
   await page.send("Page.enable");
   await page.send("Runtime.enable");
@@ -589,6 +595,17 @@ async function openPage(root, htmlPath, args) {
   await page.send("Page.navigate", { url: pathToFileURL(htmlPath).href });
   await loaded;
   await evaluate(page, "document.fonts && document.fonts.ready ? document.fonts.ready.then(()=>true) : true");
+  page.stopScreencast = async () => {
+    if (!page.screencast) return;
+    page.screencast = false;
+    try {
+      await page.send("Page.stopScreencast");
+    } catch {}
+    if (page.screencastFallbacks) {
+      console.error("[reel] screencast 退回 captureScreenshot " + page.screencastFallbacks + " 帧（静态帧/超时）");
+    }
+  };
+  if (args.screencast) await initScreencast(page, args);
   return page;
 }
 
@@ -717,9 +734,12 @@ async function startBrowser(args) {
 
 async function withBrowser(htmlPath, args, fn) {
   const browser = await startBrowser(args);
+  let page;
   try {
-    return await fn(await openPage(browser.cdp, htmlPath, args));
+    page = await openPage(browser.cdp, htmlPath, args);
+    return await fn(page);
   } finally {
+    if (page && page.stopScreencast) await page.stopScreencast().catch(() => {});
     await browser.close();
   }
 }
@@ -838,16 +858,18 @@ function assertNoPageErrors(cdp, args) {
   );
 }
 
-async function screenshotAt(cdp, t) {
+function seekExpr(t) {
   // seek 和"等双 rAF"合成一次 CDP 往返；evaluate() 默认 awaitPromise，
   // 单页 / --probe / --at 这类串行路径实测快约 9%，--jobs 8 下测不出差别。
-  await evaluate(
-    cdp,
+  return (
     "(function () { window.__reelSeek(" +
-      JSON.stringify(t) +
-      "); return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }); })()"
+    JSON.stringify(t) +
+    "); return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }); })()"
   );
-  const shot = await cdp.send("Page.captureScreenshot", {
+}
+
+async function captureScreenshotBuffer(page, t) {
+  const shot = await page.send("Page.captureScreenshot", {
     format: "png",
     captureBeyondViewport: false,
     fromSurface: true,
@@ -855,6 +877,96 @@ async function screenshotAt(cdp, t) {
   });
   if (!shot.data) throw new Error("empty screenshot at t=" + t);
   return Buffer.from(shot.data, "base64");
+}
+
+async function defaultShot(page, t) {
+  await evaluate(page, seekExpr(t));
+  return await captureScreenshotBuffer(page, t);
+}
+
+/* --screencast：Page.startScreencast + ack，帧仍是无损 PNG。
+   默认路径不变；只在显式 --screencast 时启用。静态帧（seek 后没有新 damage）
+   会在 screencastTimeout 后自动退回 captureScreenshot，保证每一帧都有正确输出。 */
+function takeScreencastFrame(page, timeout) {
+  if (page.frameQueue.length) return Promise.resolve(page.frameQueue.shift());
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      page.frameWaiter = null;
+      reject(new Error("screencast frame timeout"));
+    }, timeout);
+    page.frameWaiter = (item) => {
+      clearTimeout(timer);
+      resolve(item);
+    };
+  });
+}
+
+async function initScreencast(page, args) {
+  page.screencast = true;
+  page.screencastChecked = false;
+  page.screencastFrames = 0;
+  page.screencastFallbacks = 0;
+  page.screencastMismatch = 0;
+  page.screencastTimeout = Math.max(500, Number(args.screencastTimeout) || 1500);
+  page.frameQueue = [];
+  page.frameWaiter = null;
+  page.on("Page.screencastFrame", (p) => {
+    page.screencastFrames++;
+    // 先 ack，避免浏览器因为未 ack 停流。
+    page.send("Page.screencastFrameAck", { sessionId: p.sessionId }).catch(() => {});
+    const item = { data: p.data, metadata: p.metadata || {} };
+    if (page.frameWaiter) {
+      const w = page.frameWaiter;
+      page.frameWaiter = null;
+      w(item);
+    } else {
+      page.frameQueue.push(item);
+      if (page.frameQueue.length > 8) page.frameQueue.shift();
+    }
+  });
+  try {
+    await page.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+    await takeScreencastFrame(page, page.screencastTimeout).catch(() => {});
+    page.frameQueue.length = 0; // 丢掉启动时的初始帧
+  } catch (e) {
+    page.screencast = false;
+    console.error(
+      "[reel] --screencast 启动失败，回退 Page.captureScreenshot：" + (e && e.message ? e.message : e)
+    );
+  }
+}
+
+async function screencastShot(page, t) {
+  page.frameQueue.length = 0; // 丢掉上一次 seek 之后可能排队的旧帧
+  await evaluate(page, seekExpr(t));
+  let frame;
+  try {
+    frame = await takeScreencastFrame(page, page.screencastTimeout);
+  } catch {
+    page.screencastFallbacks++;
+    return await defaultShot(page, t);
+  }
+  const buf = Buffer.from(frame.data, "base64");
+  // 首帧和 captureScreenshot 逐字节对一次；不一致说明帧可能是旧的，退回默认路径。
+  if (!page.screencastChecked) {
+    const ref = await captureScreenshotBuffer(page, t);
+    if (ref.equals(buf)) {
+      page.screencastChecked = true;
+    } else {
+      page.screencastMismatch++;
+      if (page.screencastMismatch >= 2) {
+        page.screencast = false;
+        console.error("[reel] --screencast 连续两帧与 captureScreenshot 不一致，回退默认路径");
+      }
+      return ref;
+    }
+  }
+  return buf;
+}
+
+async function screenshotAt(cdp, t) {
+  if (cdp && cdp.screencast) return await screencastShot(cdp, t);
+  return await defaultShot(cdp, t);
 }
 
 function keyNodes(reel) {
@@ -1466,6 +1578,10 @@ async function exportScene(htmlPath, args) {
 async function main() {
   installStop();
   const args = parseArgs(process.argv.slice(2));
+  if (!args.help && args.screencast && (args.gpu || process.env.REEL_GPU === "1")) {
+    console.error("[reel] --screencast 在 GPU 下实测更慢且帧不保证逐字节一致，已回退默认 captureScreenshot");
+    args.screencast = false;
+  }
   if (args.help || (!args.input && !args.fromMp4)) {
     console.log(`Usage:
   node capture.mjs <scene.html> --out out.mp4 [--qa-dir dir] [--jobs N]
@@ -1481,6 +1597,7 @@ async function main() {
   --browsers N browser processes (default = ceil(jobs/2), at least 1, not more than jobs)
   --crf N      x264 quality, lower is better (default 14)
   --preset P   x264 preset: ultrafast..veryslow (default medium; faster = less CPU heat, bigger file)
+  --screencast  CPU only: Page.startScreencast (lossless PNG) instead of per-frame captureScreenshot; ignored with --gpu
   --fps overrides window.REEL.fps
   --width --height change the viewport only; they do not scale .stage
   --timeout N  page-load timeout in ms (default 20000)
