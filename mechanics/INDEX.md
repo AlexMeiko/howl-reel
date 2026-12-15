@@ -8,7 +8,7 @@
 > - 要借的是**机制**（怎么写才能精确 seek），直接拿去用即可。
 > - 每个 `index.html` 顶部标了「硬编码了多少个颜色、属于哪一类」；
 >   哪些换色时不用动、哪些会随明度/色相关系走，见 [THEMING.md](THEMING.md)。
-> - 与 `SKILL.md`、`prompt/generation.md` 的「风格由内容自选」是同一条：配色定完写进 `knowledge.md`。
+> - 与 `SKILL.md`、`prompt/generation.md` 的「风格由内容自选」是同一条：配色定完写进 `knowledge.md`（宣传片写进 `brief.md`）。
 
 ## 怎么用
 

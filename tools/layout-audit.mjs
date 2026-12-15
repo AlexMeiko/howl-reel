@@ -15,9 +15,9 @@
  * 用 --safe=top,bottom 覆盖。--strict 时有越界或重叠就 exit 1。
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -34,19 +34,53 @@ function die(msg, code = 2) {
 /* ---------- 浏览器 ---------- */
 function which(cmd) {
   if (!cmd) return null;
-  if (cmd.includes("/")) return existsSync(cmd) ? cmd : null;
-  for (const dir of (process.env.PATH || "").split(":")) {
+  const isWin = process.platform === "win32";
+  const exts = isWin && !/\.(exe|cmd|bat)$/i.test(cmd) ? ["", ".exe", ".cmd"] : [""];
+  if (isAbsolute(cmd) || cmd.includes("/") || cmd.includes("\\")) {
+    for (const ext of exts) {
+      if (existsSync(cmd + ext)) return cmd + ext;
+    }
+    return null;
+  }
+  for (const dir of (process.env.PATH || "").split(delimiter)) {
     if (!dir) continue;
-    const p = join(dir, cmd);
-    if (existsSync(p)) return p;
+    for (const ext of exts) {
+      const p = join(dir, cmd + ext);
+      if (existsSync(p)) return p;
+    }
   }
   return null;
 }
 
 function findBrowser(explicit) {
+  const isWin = process.platform === "win32";
+  const isMac = process.platform === "darwin";
+  const pf = process.env.ProgramFiles || "C:\\Program Files";
+  const pf86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  const localApp = process.env.LOCALAPPDATA || "";
   const cands = [
     explicit,
     process.env.REEL_BROWSER,
+    process.env.REEL_EDGE,
+    ...(isWin
+      ? [
+          join(pf, "Google", "Chrome", "Application", "chrome.exe"),
+          join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
+          localApp ? join(localApp, "Google", "Chrome", "Application", "chrome.exe") : null,
+          join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
+          join(pf, "Microsoft", "Edge", "Application", "msedge.exe"),
+          localApp ? join(localApp, "Microsoft", "Edge", "Application", "msedge.exe") : null,
+          "chrome",
+          "msedge",
+        ]
+      : []),
+    ...(isMac
+      ? [
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+          "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+          "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        ]
+      : []),
     "/usr/bin/chromium",
     "/usr/bin/chromium-browser",
     "/usr/bin/google-chrome",
@@ -57,15 +91,29 @@ function findBrowser(explicit) {
     "chromium-browser",
     "google-chrome",
     "microsoft-edge",
-  ];
+  ].filter(Boolean);
   for (const c of cands) {
     const p = which(c);
     if (p) return p;
   }
-  die("找不到 Chromium / Chrome / Edge。用 --browser=PATH 指定，或设 REEL_BROWSER。");
+  die("找不到 Chromium / Chrome / Edge。用 --browser PATH 指定，或设 REEL_BROWSER。");
 }
 
 function canSymlink(dir) {
+  // Windows Chromium 不需要 SingletonLock 符号链接；只需确认目录可写即可。
+  if (process.platform === "win32") {
+    const probe = join(dir, ".reel-w-" + process.pid + "-" + Math.random().toString(36).slice(2));
+    try {
+      writeFileSync(probe, "");
+      rmSync(probe, { force: true });
+      return true;
+    } catch {
+      try {
+        rmSync(probe, { force: true });
+      } catch {}
+      return false;
+    }
+  }
   const probe = join(dir, ".reel-link-" + process.pid + "-" + Math.random().toString(36).slice(2));
   try {
     symlinkSync("x", probe);
@@ -88,6 +136,7 @@ function layoutWorkParent(workDir) {
     if (!canSymlink(dir)) die("work dir 不支持符号链接: " + dir);
     return dir;
   }
+  if (process.platform === "win32") return tmpdir();
   const cache = process.env.XDG_CACHE_HOME || join(homedir(), ".cache");
   for (const dir of [process.cwd(), join(cache, "reel")]) {
     try {
@@ -258,6 +307,7 @@ const AUDIT_JS = `(function () {${EFF_OP}
       rec.text = ownText(el);
       rec.deco = decorated(el);
       rec.d3 = in3d(el);
+      rec.ovl = Boolean(el.closest && el.closest('[data-reel-overlay]'));
       all.push({ el: el, rec: rec });
       if (rec.text || rec.deco) items.push(rec);
     });
@@ -273,6 +323,7 @@ const AUDIT_JS = `(function () {${EFF_OP}
         if (A.el.contains(B.el) || B.el.contains(A.el)) continue;
         if (!(A.rec.text || A.rec.deco) || !(B.rec.text || B.rec.deco)) continue;
         if (A.rec.d3 || B.rec.d3) continue;   // 3D 上下文里 2D 盒模型重叠不代表真的压住
+        if (A.rec.ovl || B.rec.ovl) continue; // 显式标注 data-reel-overlay 的悬浮气泡/磨砂光斑豁免重叠告警
         var w = Math.min(A.rec.r, B.rec.r) - Math.max(A.rec.l, B.rec.l);
         var h = Math.min(A.rec.b, B.rec.b) - Math.max(A.rec.t, B.rec.t);
         if (w > 2 && h > 2) {
@@ -298,24 +349,40 @@ const AUDIT_JS = `(function () {${EFF_OP}
 
 function parseArgs(argv) {
   const opts = { step: 1, safe: null, dump: null, strict: false, browser: null, json: false, workDir: null, files: [] };
-  for (const a of argv) {
+  // 统一兼容 --flag=value 与 --flag value（与 capture.mjs 一致）
+  const flat = [];
+  for (const raw of argv) {
+    if (raw.startsWith("--") && raw.includes("=")) {
+      const idx = raw.indexOf("=");
+      flat.push(raw.slice(0, idx), raw.slice(idx + 1));
+    } else {
+      flat.push(raw);
+    }
+  }
+  for (let i = 0; i < flat.length; i++) {
+    const a = flat[i];
+    const next = () => {
+      const v = flat[++i];
+      if (v == null) die("missing value for " + a);
+      return v;
+    };
     if (a === "-h" || a === "--help") {
       console.log(
-        "用法: node tools/layout-audit.mjs [--step=1] [--safe=top,bottom] [--dump=scB] [--strict] [--json] [--work-dir=DIR] <html...>"
+        "用法: node tools/layout-audit.mjs [--step 1] [--safe top,bottom] [--dump scB] [--strict] [--json] [--browser PATH] [--work-dir DIR] <html...>"
       );
       process.exit(0);
-    } else if (a.startsWith("--step=")) opts.step = Math.max(0.1, Number(a.slice(7)) || 1);
-    else if (a.startsWith("--safe=")) opts.safe = a.slice(7).split(",").map(Number);
-    else if (a.startsWith("--dump=")) opts.dump = a.slice(7);
+    } else if (a === "--step") opts.step = Math.max(0.1, Number(next()) || 1);
+    else if (a === "--safe") opts.safe = next().split(",").map(Number);
+    else if (a === "--dump") opts.dump = next();
     else if (a === "--strict") opts.strict = true;
     else if (a === "--json") opts.json = true;
-    else if (a.startsWith("--browser=")) opts.browser = a.slice(10);
-    else if (a.startsWith("--work-dir=")) opts.workDir = a.slice(11);
+    else if (a === "--browser" || a === "--edge") opts.browser = next();
+    else if (a === "--work-dir") opts.workDir = next();
     else if (a.startsWith("-")) die("unknown flag " + a);
     else opts.files.push(a);
   }
   if (!opts.files.length) {
-    die("用法: node tools/layout-audit.mjs [--step=1] [--safe=top,bottom] [--dump=scB] [--strict] [--work-dir=DIR] <html...>");
+    die("用法: node tools/layout-audit.mjs [--step 1] [--safe top,bottom] [--dump scB] [--strict] [--json] [--browser PATH] [--work-dir DIR] <html...>");
   }
   return opts;
 }
@@ -346,7 +413,7 @@ async function auditOne(cdp, file, opts) {
   const safeTop = opts.safe ? opts.safe[0] : Math.round((R.height * 140) / 1080);
   const safeBot = opts.safe ? opts.safe[1] : Math.round((R.height * 944) / 1080);
   const imbalance = Math.round(R.height * 0.15);
-  const name = file.split("/").pop();
+  const name = basename(file);
   if (!opts.json) {
     console.log(`\n===== ${name}  ${R.width}x${R.height}  dur=${R.duration}s  安全区 y[${safeTop},${safeBot}]`);
   }
@@ -447,11 +514,11 @@ async function main() {
     if (opts.strict && bad.length) process.exitCode = 1;
   } finally {
     try {
-      proc.kill("SIGKILL");
+      proc.kill(process.platform === "win32" ? undefined : "SIGKILL");
     } catch {}
-    await sleep(100);
+    await sleep(150);
     try {
-      rmSync(work, { recursive: true, force: true });
+      rmSync(work, { recursive: true, force: true, maxRetries: 8, retryDelay: 120 });
     } catch {}
   }
 }

@@ -9,3 +9,7 @@ reel-out/
 .verify-a/
 .verify-b/
 .verify-c/
+.reel-layout-*/
+.reel-browser-*/
+.frames-*/
+.reel-tools/

@@ -109,10 +109,12 @@ reel-out/cover-3x4.png         3:4 封面（如抖音，1080×1440）
 
 ## 文档
 
-- `SKILL.md` — 工作流与契约（模型加载的入口）
-- `prompt/generation.md` — HTML / `window.REEL` / 时间写法
+- `SKILL.md` — 公共工作流、硬契约与片型路由入口（模型加载的入口）
+- `prompt/generation.md` — 公共技术与画面规范（HTML / `window.REEL` / 运动与多画幅）
+- `prompt/voiceover.md` — 公共可选口播模块（台词定稿 → TTS → 量时 → srt → `reel.cue` → 混音）
+- `prompt/profiles/` — 片型导演手册（`explainer.md` 科普讲解 / `promo-launch.md` 宣传发布，开工按需加载）
 - `runtime/` — seek 与 kit（字幕、进度条注入）
-- `tools/` — capture / concat / mux / subs / panel
+- `tools/` — preflight（环境与字体预检） / capture（含 `--probe` / `--check-determinism`） / layout-audit / concat / mux / subs / panel
 - `examples/` — 契约样例，只抄结构不抄皮肤
 - `presets/` — 现代视频预置套系（`modern-launch` 令牌、缓动原语、全片与封面模板）
 - `mechanics/` — 可 seek 的运动参考（7 个现代首选机制 + 19 个传统/特定题材机制）

@@ -5,13 +5,13 @@
    ============================================================================ */
 
 :root {
-  /* ---------- 字体栈（纯本机系统字体，禁止外链；优先避开 Windows monospace 回退宋体） ---------- */
+  /* ---------- 字体栈（纯本机系统字体，禁止外链；同时避开 Windows 宋体回退与 Linux ui-monospace 衬线回退） ---------- */
   --ml-font-sans: "SF Pro Display", "PingFang SC", "Segoe UI", "Microsoft YaHei UI",
-                  "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+                  "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --ml-font-num: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI",
-                 "Noto Sans CJK SC", sans-serif;
+                 "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
   --ml-font-mono: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono",
-                  "Noto Sans Mono CJK SC", ui-monospace, monospace;
+                  "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Microsoft YaHei UI", "Noto Sans CJK SC", monospace;
 
   /* ---------- Dark 暗场极性（专注、专业图表、品牌标版） ---------- */
   --ml-dark-bg: #0a0a0c;
