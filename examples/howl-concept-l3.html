@@ -1,0 +1,1657 @@
+<!doctype html>
+<!--
+  啸月 · Howl — L3 概念创意片《昼测月蚀 · 纯函数时间》
+  画幅与规格：1920×1080（原生 1080P）· 60 fps（支持 ?fps= / capture.mjs --fps 覆盖）· 19.60s
+  核心隐喻：温润月岩白精密测时工坊 → 3D 玻璃时间切片正逆向精确 Seek → 极坐标月相星盘与羽化扫光锁相
+           → 实时圆蚀极性翻转（昼→夜）与冰川银啸月声浪 → 银狼啸月矢量标徽与诗意落版
+  技术契约：100% 纯函数 f(t) 驱动、固定种子 PRNG、离线去色带微颗粒、零外链、零墙钟/infinite/transition
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>啸月 · Howl — L3 概念创意片（1920×1080 · 60fps）</title>
+<script>
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = {
+      duration: 19.6,
+      fps: (q > 0 && q <= 60) ? Math.round(q) : 60,
+      width: 1920,
+      height: 1080,
+      probeAt: [0, 1.4, 3.0, 4.5, 4.95, 5.8, 7.1, 8.6, 10.2, 11.78, 12.05, 12.7, 13.8, 15.1, 16.05, 16.85, 18.0, 19.58]
+    };
+  })();
+</script>
+<style>
+  :root {
+    --font-sans: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI",
+                 "Noto Sans CJK SC", "Source Han Sans SC", "Liberation Sans", "Nimbus Sans",
+                 "Droid Sans Fallback", system-ui, sans-serif;
+    --font-display: "SF Pro Display", "Segoe UI", "Nimbus Sans", "Liberation Sans",
+                    "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", "Droid Sans Fallback", sans-serif;
+    --font-mono: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono",
+                 "Noto Sans Mono", "Noto Mono", "Liberation Mono", "DejaVu Sans Mono",
+                 "Microsoft YaHei UI", "Noto Sans CJK SC", monospace;
+
+    /* 昼场：画廊纯白极性 */
+    --day-bg: #ffffff;
+    --day-ink: #0e1117;
+    --day-muted: #525b68;
+    --day-whisper: rgba(14, 17, 23, 0.52);
+    --day-accent: #0e8a8d;
+    --day-needle: #d94f38;
+
+    /* 夜场：真纯黑 OLED 月蚀极性 */
+    --night-bg: #000000;
+    --night-ink: #eef6fa;
+    --night-muted: rgba(218, 236, 246, 0.72);
+    --night-whisper: rgba(218, 236, 246, 0.54);
+    --night-cyan: #7fe3e8;
+    --night-coral: #ff6b4a;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--day-bg);
+  }
+
+  .stage {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: var(--day-bg);
+    color: var(--day-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+    font-variant-numeric: tabular-nums;
+    --reel-caption-size: 30px;
+    --reel-caption-fg: #eef6fa;
+  }
+
+  #world {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    display: block;
+    z-index: 1;
+  }
+
+  .scene {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  /* ==================== Movements I–IV 电影式上下留白排版 ==================== */
+  .mv-top {
+    position: absolute;
+    left: 112px;
+    right: 112px;
+    top: 148px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+  .mv-top-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .mv-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex: 0 0 6px;
+  }
+  .mv-top-right {
+    letter-spacing: 0.18em;
+  }
+
+  /* 昼场文字主题（Movements I–III） */
+  .theme-day .mv-top { color: var(--day-muted); }
+  .theme-day .mv-top-right { color: var(--day-whisper); }
+  .theme-day .mv-dot { background: var(--day-needle); }
+  .theme-day .mv-headline { color: rgba(19, 23, 32, 0.94); }
+  .theme-day .mv-sub { color: var(--day-muted); }
+
+  /* 夜场文字主题（Movement IV） */
+  .theme-night .mv-top { color: var(--night-muted); }
+  .theme-night .mv-top-right { color: var(--night-whisper); }
+  .theme-night .mv-dot { background: var(--night-cyan); }
+  .theme-night .mv-headline { color: rgba(240, 248, 252, 0.96); }
+  .theme-night .mv-sub { color: var(--night-muted); }
+
+  .mv-bottom {
+    position: absolute;
+    left: 112px;
+    right: 112px;
+    bottom: 142px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .mv-headline {
+    font-size: 48px;
+    font-weight: 400;
+    line-height: 70px;
+    letter-spacing: 0.14em;
+    white-space: nowrap;
+  }
+  .mv-sub {
+    margin-top: 12px;
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-weight: 500;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* ==================== Movement V：品牌终场电影落版 ==================== */
+  #m5 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+  }
+  .m5-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .m5-kicker {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.30em;
+    color: rgba(127, 227, 232, 0.86);
+    text-transform: uppercase;
+    margin-bottom: 58px;
+    white-space: nowrap;
+  }
+  .m5-lockup {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 36px;
+    height: 176px;
+  }
+  .m5-mark-wrap {
+    position: relative;
+    width: 188px;
+    height: 176px;
+    flex: 0 0 188px;
+  }
+  #c5Mark {
+    display: block;
+    overflow: hidden;
+    transform: translateZ(0);
+    will-change: transform;
+  }
+  #c5StarsSvg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .m5-word {
+    display: inline-flex;
+    align-items: center;
+    height: 132px;
+    white-space: nowrap;
+  }
+  .m5-zh {
+    display: inline-block;
+    font-family: var(--font-sans);
+    font-size: 80px;
+    font-weight: 600;
+    line-height: 120px;
+    letter-spacing: 0.08em;
+    color: #ffffff;
+  }
+  .m5-sep {
+    display: inline-block;
+    font-family: var(--font-display);
+    font-size: 68px;
+    font-weight: 700;
+    line-height: 120px;
+    color: #7fe3e8;
+    margin: 0 24px 0 18px;
+  }
+  .m5-en {
+    display: inline-block;
+    font-family: var(--font-display);
+    font-size: 86px;
+    font-weight: 600;
+    line-height: 120px;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+  }
+  .m5-qslot {
+    position: relative;
+    margin-top: 54px;
+    width: 1240px;
+    height: 66px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .m5-q {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    font-size: 42px;
+    font-weight: 400;
+    line-height: 66px;
+    letter-spacing: 0.16em;
+    color: rgba(240, 248, 252, 0.94);
+    white-space: nowrap;
+  }
+  .m5-rule-slot {
+    margin-top: 44px;
+    width: 120px;
+    height: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .m5-rule {
+    height: 2px;
+    width: 0px;
+    background: #7fe3e8;
+    border-radius: 1px;
+  }
+  .m5-sub {
+    margin-top: 40px;
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.24em;
+    color: rgba(218, 236, 246, 0.70);
+    white-space: nowrap;
+  }
+  .m5-credit {
+    margin-top: 16px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.20em;
+    color: rgba(230, 244, 252, 0.72);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="world" width="1920" height="1080" data-reel-overlay></canvas>
+
+  <!-- Movement I: 昼测起势 · 精密刻度与纯函数初波 (0.00 - 3.80s) -->
+  <div class="scene theme-day" id="m1">
+    <div class="mv-top" id="m1Top">
+      <div class="mv-top-left"><span class="mv-dot"></span><span>01 / ORIGIN</span></div>
+      <div class="mv-top-right">HOWL · PURE F(T) MANIFESTO</div>
+    </div>
+    <div class="mv-bottom">
+      <div class="mv-headline" id="m1H">时间并非流逝的雾。</div>
+      <div class="mv-sub" id="m1Sub">TIME IS NOT DRIFTING FOG · IT IS EXACT GEOMETRY</div>
+    </div>
+  </div>
+
+  <!-- Movement II: 玻璃时间切片 · 正向与逆向精确 Seek (3.80 - 7.80s) -->
+  <div class="scene theme-day" id="m2">
+    <div class="mv-top" id="m2Top">
+      <div class="mv-top-left"><span class="mv-dot"></span><span>02 / DETERMINISM</span></div>
+      <div class="mv-top-right">FORWARD = REVERSE · ZERO DRIFT</div>
+    </div>
+    <div class="mv-bottom">
+      <div class="mv-headline" id="m2H">向前与回溯，落点分毫不差。</div>
+      <div class="mv-sub" id="m2Sub">SCRUB ANY INSTANT · PIXEL-IDENTICAL IN BOTH DIRECTIONS</div>
+    </div>
+  </div>
+
+  <!-- Movement III: 笛卡尔至极坐标 · 月相星盘与羽化扫光锁相 (7.80 - 11.60s) -->
+  <div class="scene theme-day" id="m3">
+    <div class="mv-top" id="m3Top">
+      <div class="mv-top-left"><span class="mv-dot"></span><span>03 / LUNAR PHASE</span></div>
+      <div class="mv-top-right">CARTESIAN TO POLAR · HARMONIC LOCK</div>
+    </div>
+    <div class="mv-bottom">
+      <div class="mv-headline" id="m3H">把混沌运动，收束为纯函数节律。</div>
+      <div class="mv-sub" id="m3Sub">EVERY PIXEL DERIVED FROM A SINGLE EQUATION OF T</div>
+    </div>
+  </div>
+
+  <!-- Movement IV: 实时圆蚀极性翻转 · 冰川银啸月声浪 (11.60 - 15.55s) -->
+  <div class="scene theme-night" id="m4">
+    <div class="mv-top" id="m4Top">
+      <div class="mv-top-left"><span class="mv-dot"></span><span>04 / ECLIPSE</span></div>
+      <div class="mv-top-right">POLARITY INVERTED · ACOUSTIC CREST</div>
+    </div>
+    <div class="mv-bottom">
+      <div class="mv-headline" id="m4H">于静默深处，唤醒每一帧的光。</div>
+      <div class="mv-sub" id="m4Sub">SILENCE INTO MOTION · EVERY FRAME EXACT</div>
+    </div>
+  </div>
+
+  <!-- Movement V: 银狼啸月 · 终场电影落版 (15.55 - 19.60s) -->
+  <div class="scene" id="m5">
+    <div class="m5-wrap" id="m5Wrap">
+      <div class="m5-kicker" id="m5Kicker">CHRONO MANIFESTO · LUNAR RESONANCE</div>
+      <div class="m5-lockup" id="m5Lockup">
+        <div class="m5-mark-wrap">
+          <svg id="c5Mark" width="188" height="176" viewBox="36 54 428 396" fill="none">
+            <defs>
+              <linearGradient id="c5WolfGrad" x1="110" y1="190" x2="420" y2="290" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="52%" stop-color="#e9f8fd"/>
+                <stop offset="100%" stop-color="#b9eaf6"/>
+              </linearGradient>
+              <clipPath id="c5EclipseClip">
+                <path id="c5Wedge" d="M0 0 H512 V512 H0 Z"/>
+              </clipPath>
+            </defs>
+            <g id="c5WolfG" transform="translate(250,252) rotate(0) translate(-250,-252)">
+              <g id="c5ClipG">
+                <path fill="url(#c5WolfGrad)" d="M233.8 76.2 Q247.5 75.0 253.2 74.8 Q259.0 74.5 271.5 76.0 Q284.0 77.5 300.0 82.5 Q316.0 87.5 334.5 98.0 Q353.0 108.5 364.8 119.2 Q376.5 130.0 387.5 145.0 Q398.5 160.0 403.0 169.0 Q407.5 178.0 411.0 188.0 Q414.5 198.0 417.5 213.5 Q420.5 229.0 420.5 247.0 Q420.5 265.0 417.0 282.5 Q413.5 300.0 406.0 317.0 Q398.5 334.0 391.5 344.5 Q384.5 355.0 373.2 366.8 Q362.0 378.5 347.8 364.8 Q333.5 351.0 333.8 350.2 Q334.0 349.5 338.2 349.2 Q342.5 349.0 335.0 342.0 Q327.5 335.0 324.0 329.0 Q320.5 323.0 333.8 318.2 Q347.0 313.5 349.8 310.8 Q352.5 308.0 351.8 306.2 Q351.0 304.5 327.0 292.0 Q303.0 279.5 303.2 278.2 Q303.5 277.0 296.8 270.2 Q290.0 263.5 284.0 258.5 Q278.0 253.5 272.5 250.5 Q267.0 247.5 253.5 247.5 Q240.0 247.5 225.5 236.0 Q211.0 224.5 209.5 226.5 Q208.0 228.5 204.5 229.5 Q201.0 230.5 199.0 230.0 Q197.0 229.5 195.2 236.8 Q193.5 244.0 201.0 254.5 Q208.5 265.0 211.5 273.0 Q214.5 281.0 213.2 281.2 Q212.0 281.5 199.0 276.0 Q186.0 270.5 184.8 270.8 Q183.5 271.0 183.0 274.0 Q182.5 277.0 184.0 280.0 Q185.5 283.0 197.5 295.0 Q209.5 307.0 213.0 313.5 Q216.5 320.0 217.5 324.0 Q218.5 328.0 218.5 336.5 Q218.5 345.0 217.0 351.0 Q215.5 357.0 219.0 355.5 Q222.5 354.0 220.5 364.0 Q218.5 374.0 218.5 382.5 Q218.5 391.0 221.5 387.5 Q224.5 384.0 225.0 394.5 Q225.5 405.0 227.5 411.5 Q229.5 418.0 232.0 422.5 Q234.5 427.0 233.2 427.2 Q232.0 427.5 228.2 423.8 Q224.5 420.0 220.0 411.5 Q215.5 403.0 214.0 397.5 Q212.5 392.0 213.0 378.5 Q213.5 365.0 209.0 365.0 Q204.5 365.0 208.0 356.5 Q211.5 348.0 212.0 342.0 Q212.5 336.0 211.0 328.5 Q209.5 321.0 205.5 314.0 Q201.5 307.0 192.0 298.0 Q182.5 289.0 179.5 283.0 Q176.5 277.0 177.5 272.5 Q178.5 268.0 181.2 265.8 Q184.0 263.5 185.0 263.5 Q186.0 263.5 187.0 265.5 Q188.0 267.5 189.5 266.0 Q191.0 264.5 192.5 267.0 Q194.0 269.5 195.2 269.2 Q196.5 269.0 192.0 257.5 Q187.5 246.0 188.0 241.0 Q188.5 236.0 191.5 227.0 Q194.5 218.0 197.2 215.2 Q200.0 212.5 201.5 212.5 Q203.0 212.5 222.5 227.0 Q242.0 241.5 253.0 241.0 Q264.0 240.5 272.5 244.0 Q281.0 247.5 293.5 259.0 Q306.0 270.5 309.5 271.5 Q313.0 272.5 312.8 274.8 Q312.5 277.0 313.2 277.8 Q314.0 278.5 321.5 282.0 Q329.0 285.5 332.8 280.2 Q336.5 275.0 341.5 264.5 Q346.5 254.0 350.0 238.5 Q353.5 223.0 353.0 206.5 Q352.5 190.0 349.0 179.0 Q345.5 168.0 337.5 153.5 Q329.5 139.0 320.2 128.8 Q311.0 118.5 298.0 109.0 Q285.0 99.5 273.5 94.5 Q262.0 89.5 248.5 86.5 Q235.0 83.5 217.8 83.2 Q200.5 83.0 210.2 80.2 Q220.0 77.5 233.8 76.2 Z"/>
+                <path fill="url(#c5WolfGrad)" d="M84.5 277.0 Q83.5 263.0 87.5 276.5 Q91.5 290.0 95.5 298.5 Q99.5 307.0 105.5 316.0 Q111.5 325.0 119.2 333.2 Q127.0 341.5 135.5 348.0 Q144.0 354.5 152.0 359.0 Q160.0 363.5 172.5 368.0 Q185.0 372.5 194.2 373.8 Q203.5 375.0 203.5 383.0 Q203.5 391.0 204.5 396.0 Q205.5 401.0 210.8 412.8 Q216.0 424.5 205.0 421.5 Q194.0 418.5 180.0 412.0 Q166.0 405.5 152.5 395.5 Q139.0 385.5 129.2 375.2 Q119.5 365.0 112.0 354.0 Q104.5 343.0 98.5 330.0 Q92.5 317.0 89.0 304.0 Q85.5 291.0 84.5 277.0 Z"/>
+              </g>
+              <path id="c5Ear" fill="#ffffff" d="M305.8 301.8 Q302.5 291.0 303.8 290.8 Q305.0 290.5 315.0 295.0 Q325.0 299.5 328.5 301.5 Q332.0 303.5 333.8 305.8 Q335.5 308.0 322.2 310.2 Q309.0 312.5 305.8 301.8 Z"/>
+              <path id="c5Eye" fill="#ffffff" d="M252.8 260.2 Q250.5 257.0 255.2 257.2 Q260.0 257.5 262.2 261.8 Q264.5 266.0 259.8 264.8 Q255.0 263.5 252.8 260.2 Z"/>
+            </g>
+          </svg>
+          <svg id="c5StarsSvg" width="188" height="176" viewBox="36 54 428 396" fill="none" data-reel-overlay>
+            <g id="c5Stars"></g>
+          </svg>
+        </div>
+        <div class="m5-word" id="m5Word" aria-label="啸月 · Howl">
+          <span class="m5-zh" id="mc0">啸</span><span class="m5-zh" id="mc1">月</span><span class="m5-sep" id="mc2">·</span><span class="m5-en" id="mc3">H</span><span class="m5-en" id="mc4">o</span><span class="m5-en" id="mc5">w</span><span class="m5-en" id="mc6">l</span>
+        </div>
+      </div>
+      <div class="m5-qslot">
+        <div class="m5-q" id="m5Q1">每一帧，都是时间的精确解。</div>
+        <div class="m5-q" id="m5Q2">以纯函数，雕刻流动的影像。</div>
+      </div>
+      <div class="m5-rule-slot"><div class="m5-rule" id="m5Rule"></div></div>
+      <div class="m5-sub" id="m5Sub">PURE F(T) · DETERMINISTIC HTML TO MP4 ENGINE</div>
+      <div class="m5-credit" id="m5Credit">啸月 · HOWL  ·  BY GUWOLF</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ==================== 常量、集中式拍点表与纯函数数学原语 ==================== */
+  var W = 1920, H = 1080;
+  var CX = 960, CY = 488;
+  var FOV = 980;
+
+  var BEAT = {
+    m1Start: 0.00, m1End: 3.80,
+    m2Start: 3.80, m2End: 7.80,
+    scrubFwd0: 4.55, scrubFwd1: 6.02,
+    scrubHold1: 6.38,
+    scrubRev1: 7.62,
+    m3Start: 7.80, m3End: 11.60,
+    sweep0: 7.95, sweep1: 9.45,
+    m4Start: 11.60, m4End: 15.55,
+    eclipse0: 11.60, eclipse1: 12.95,
+    clear0: 14.55, clear1: 15.05,
+    m5Start: 15.55,
+    settle: 18.40,
+    end: 19.60
+  };
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) { return b > a ? clamp((t - a) / (b - a), 0, 1) : (t >= b ? 1 : 0); }
+  function cubicOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 3); }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function expoOut(u) { u = clamp(u, 0, 1); return u >= 1 ? 1 : 1 - Math.pow(2, -10 * u); }
+  function cubicInOut(u) { u = clamp(u, 0, 1); return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+  function quartInOut(u) { u = clamp(u, 0, 1); return u < 0.5 ? 8 * u * u * u * u : 1 - Math.pow(-2 * u + 2, 4) / 2; }
+  function springOut(u, omega, zeta) {
+    u = clamp(u, 0, 1);
+    if (u <= 0) return 0;
+    if (u >= 1) return 1;
+    omega = omega == null ? 9.6 : omega;
+    zeta = zeta == null ? 0.80 : zeta;
+    var wd = omega * Math.sqrt(Math.max(0.01, 1 - zeta * zeta));
+    var env = Math.exp(-zeta * omega * u);
+    var raw = 1 - env * (Math.cos(wd * u) + (zeta * omega / wd) * Math.sin(wd * u));
+    var endEnv = Math.exp(-zeta * omega);
+    var endRaw = 1 - endEnv * (Math.cos(wd) + (zeta * omega / wd) * Math.sin(wd));
+    return endRaw > 1e-6 ? raw / endRaw : u;
+  }
+
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var rand = mulberry32(20260815);
+
+  /* ==================== 离屏微颗粒与预生成几何数据集（零运行时随机） ==================== */
+  var grainCanvas = document.createElement("canvas");
+  grainCanvas.width = 256; grainCanvas.height = 256;
+  (function () {
+    var gctx = grainCanvas.getContext("2d");
+    var img = gctx.createImageData(256, 256);
+    var d = img.data;
+    var gr = mulberry32(771903);
+    for (var k = 0; k < d.length; k += 4) {
+      var v = Math.floor(gr() * 255);
+      d[k] = v; d[k + 1] = v; d[k + 2] = v; d[k + 3] = 255;
+    }
+    gctx.putImageData(img, 0, 0);
+  })();
+
+  /* 预烘焙紧致针尖银光精灵（拒绝大波点散景球） */
+  function makePinSprite(rgb) {
+    var c = document.createElement("canvas");
+    c.width = 40; c.height = 40;
+    var g = c.getContext("2d");
+    var rg = g.createRadialGradient(20, 20, 0, 20, 20, 20);
+    rg.addColorStop(0.00, "rgba(255,255,255,1)");
+    rg.addColorStop(0.14, "rgba(255,255,255,0.90)");
+    rg.addColorStop(0.32, "rgba(" + rgb + ",0.54)");
+    rg.addColorStop(0.65, "rgba(" + rgb + ",0.10)");
+    rg.addColorStop(1.00, "rgba(" + rgb + ",0)");
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 40, 40);
+    return c;
+  }
+  var SPR_CYAN = makePinSprite("127,227,232");
+  var SPR_SILVER = makePinSprite("225,244,252");
+  var SPR_CORAL = makePinSprite("255,107,74");
+
+  /* 夜场极细月尘点（130 枚微尘，避免廉价卡通星空） */
+  var NIGHT_DUST = [];
+  for (var nd = 0; nd < 130; nd++) {
+    NIGHT_DUST.push({
+      x: rand() * W,
+      y: rand() * H,
+      r: 0.55 + rand() * 0.95,
+      a: 0.14 + rand() * 0.36,
+      ph: rand() * Math.PI * 2,
+      sp: 0.9 + rand() * 1.4,
+      cyan: rand() < 0.28
+    });
+  }
+
+  /* 啸月声浪飞散的 60 枚精密银尘节点 */
+  var HOWL_SPARKS = [];
+  for (var hs = 0; hs < 60; hs++) {
+    HOWL_SPARKS.push({
+      u: 0.06 + (hs / 59) * 0.88 + (rand() - 0.5) * 0.015,
+      yOff: (rand() - 0.5) * 155,
+      drift: 16 + rand() * 38,
+      ph: rand() * Math.PI * 2,
+      rad: 2.2 + rand() * 3.6,
+      kind: hs % 7 === 0 ? 2 : (hs % 2 === 0 ? 0 : 1)
+    });
+  }
+
+  /* 24 片时间切片 / 极坐标月相环参数（收紧安全尺度，避免压顶或撞字） */
+  var N_SLICES = 24;
+  var SLICES = [];
+  for (var sk = 0; sk < N_SLICES; sk++) {
+    var norm = sk / (N_SLICES - 1);
+    var zPos = lerp(-340, 340, norm);
+    var plane = sk % 3;
+    SLICES.push({
+      idx: sk,
+      norm: norm,
+      zSlice: zPos,
+      tSample: 0.35 + norm * 3.45,
+      ringR: 102 + norm * 168,
+      tiltX: plane === 0 ? 0.40 : (plane === 1 ? -0.32 : 0.14),
+      tiltZ: plane === 0 ? -0.18 : (plane === 1 ? 0.24 : 0.06),
+      harmN: 2 + (sk % 4),
+      harmAmp: 8 + (sk % 5) * 3.6,
+      phase0: sk * 0.52,
+      spin: (sk % 2 === 0 ? 1 : -1) * (0.24 + (1 - norm) * 0.34),
+      isMajor: sk % 4 === 0 || sk === 10 || sk === 20
+    });
+  }
+
+  /* ==================== 3D 投影与几何辅助函数 ==================== */
+  function rot3D(x, y, z, rx, rz) {
+    var c1 = Math.cos(rx), s1 = Math.sin(rx);
+    var y1 = y * c1 - z * s1, z1 = y * s1 + z * c1;
+    var c2 = Math.cos(rz), s2 = Math.sin(rz);
+    return { x: x * c2 - y1 * s2, y: x * s2 + y1 * c2, z: z1 };
+  }
+
+  function project3D(x, y, z, yaw, pitch, camZ) {
+    var cy = Math.cos(yaw), sy = Math.sin(yaw);
+    var x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+    var cp = Math.cos(pitch), sp = Math.sin(pitch);
+    var y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+    var dz = Math.max(120, camZ - z2);
+    var s = FOV / dz;
+    return { sx: CX + x1 * s, sy: CY + y2 * s, s: s, z: z2 };
+  }
+
+  function waveValue(u, phase) {
+    var env = Math.pow(Math.sin(Math.PI * clamp(u, 0, 1)), 1.32);
+    var w = 0.62 * Math.sin(u * Math.PI * 3.0 - phase * 1.45)
+          + 0.25 * Math.sin(u * Math.PI * 6.0 + phase * 0.92)
+          + 0.13 * Math.cos(u * Math.PI * 9.0 - phase * 0.58);
+    return w * env;
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  /* 连续三通道渐变流光带（零断珠） */
+  function strokeContinuousRibbon(ctx, pts, tailRgb, headRgb, alpha, coreW) {
+    if (pts.length < 2 || alpha <= 0.004) return;
+    var p0 = pts[0], pN = pts[pts.length - 1];
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    var gOut = ctx.createLinearGradient(p0.x, p0.y, pN.x, pN.y);
+    gOut.addColorStop(0.00, "rgba(" + tailRgb + ",0)");
+    gOut.addColorStop(0.22, "rgba(" + tailRgb + "," + (0.20 * alpha).toFixed(4) + ")");
+    gOut.addColorStop(0.52, "rgba(" + headRgb + "," + (0.34 * alpha).toFixed(4) + ")");
+    gOut.addColorStop(0.82, "rgba(" + tailRgb + "," + (0.20 * alpha).toFixed(4) + ")");
+    gOut.addColorStop(1.00, "rgba(" + tailRgb + ",0)");
+    ctx.beginPath();
+    for (var i = 0; i < pts.length; i++) {
+      if (i === 0) ctx.moveTo(pts[i].x, pts[i].y); else ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.strokeStyle = gOut;
+    ctx.lineWidth = coreW * 5.2;
+    ctx.stroke();
+
+    var gMid = ctx.createLinearGradient(p0.x, p0.y, pN.x, pN.y);
+    gMid.addColorStop(0.00, "rgba(" + tailRgb + ",0)");
+    gMid.addColorStop(0.16, "rgba(" + tailRgb + "," + (0.58 * alpha).toFixed(4) + ")");
+    gMid.addColorStop(0.50, "rgba(" + headRgb + "," + (0.90 * alpha).toFixed(4) + ")");
+    gMid.addColorStop(0.84, "rgba(" + tailRgb + "," + (0.58 * alpha).toFixed(4) + ")");
+    gMid.addColorStop(1.00, "rgba(" + tailRgb + ",0)");
+    ctx.strokeStyle = gMid;
+    ctx.lineWidth = coreW * 2.0;
+    ctx.stroke();
+
+    var gCore = ctx.createLinearGradient(p0.x, p0.y, pN.x, pN.y);
+    gCore.addColorStop(0.00, "rgba(255,255,255,0)");
+    gCore.addColorStop(0.22, "rgba(235,252,255," + (0.72 * alpha).toFixed(4) + ")");
+    gCore.addColorStop(0.50, "rgba(255,255,255," + (0.98 * alpha).toFixed(4) + ")");
+    gCore.addColorStop(0.78, "rgba(235,252,255," + (0.72 * alpha).toFixed(4) + ")");
+    gCore.addColorStop(1.00, "rgba(255,255,255,0)");
+    ctx.strokeStyle = gCore;
+    ctx.lineWidth = coreW * 0.80;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 极坐标月蚀扇形裁切路径（终场银狼标徽揭示） */
+  function sectorPath(cx, cy, r, p) {
+    p = clamp(p, 0, 1);
+    if (p <= 0.001) return "";
+    if (p >= 0.999) return "M0 0 H512 V512 H0 Z";
+    var a0 = -Math.PI * 0.68;
+    var sweep = p * Math.PI * 2;
+    var steps = 28;
+    var d = ["M" + cx + " " + cy];
+    for (var i = 0; i <= steps; i++) {
+      var a = a0 + (sweep * i) / steps;
+      d.push("L" + (cx + Math.cos(a) * r).toFixed(1) + " " + (cy + Math.sin(a) * r).toFixed(1));
+    }
+    d.push("Z");
+    return d.join(" ");
+  }
+
+  /* 离屏辅助画布：用于 Movement IV 体积感银辉弦月（通过 destination-out 精准雕出柔和弦月，与流光声浪层次分明） */
+  var moonLayer = document.createElement("canvas");
+  moonLayer.width = 480; moonLayer.height = 480;
+  (function () {
+    var mctx = moonLayer.getContext("2d");
+    var cxm = 240, cym = 240, rm = 176;
+    var mg = mctx.createRadialGradient(cxm + 52, cym - 44, 18, cxm, cym, rm);
+    mg.addColorStop(0.00, "rgba(244,252,255,0.88)");
+    mg.addColorStop(0.45, "rgba(182,232,244,0.58)");
+    mg.addColorStop(0.82, "rgba(110,192,214,0.26)");
+    mg.addColorStop(1.00, "rgba(127,227,232,0.06)");
+    mctx.fillStyle = mg;
+    mctx.beginPath();
+    mctx.arc(cxm, cym, rm, 0, Math.PI * 2);
+    mctx.fill();
+
+    /* 细腻高光月缘 */
+    mctx.strokeStyle = "rgba(235,250,255,0.46)";
+    mctx.lineWidth = 1.6;
+    mctx.beginPath();
+    mctx.arc(cxm, cym, rm - 1, -Math.PI * 0.72, Math.PI * 0.44);
+    mctx.stroke();
+
+    /* 用偏心月影圆切出高洁优雅的弯月轮廓 */
+    mctx.globalCompositeOperation = "destination-out";
+    mctx.fillStyle = "#000000";
+    mctx.beginPath();
+    mctx.arc(cxm - 52, cym + 34, rm * 0.90, 0, Math.PI * 2);
+    mctx.fill();
+  })();
+
+  /* ==================== 主画布与 DOM 引用缓存 ==================== */
+  var canvas = document.getElementById("world");
+  var ctx = canvas.getContext("2d");
+  var grainPattern = ctx.createPattern(grainCanvas, "repeat");
+  var MONO_FONT = '"SF Mono", "Cascadia Mono", "Consolas", "Noto Sans Mono", "Noto Mono", "Liberation Mono", "DejaVu Sans Mono", monospace';
+
+  var WOLF_STARS = [
+    [159.0, 93.0, 9.0], [330.5, 76.5, 5.5], [437.0, 195.5, 8.8], [362.0, 417.0, 9.0],
+    [116.0, 387.0, 5.4], [60.0, 281.0, 7.2], [79.0, 226.0, 5.2], [179.0, 196.5, 5.0]
+  ];
+  var c5StarsHost = document.getElementById("c5Stars");
+  var c5StarEls = WOLF_STARS.map(function (st) {
+    var c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", String(st[0]));
+    c.setAttribute("cy", String(st[1]));
+    c.setAttribute("r", String(st[2]));
+    c.setAttribute("fill", "#d6f6fc");
+    c5StarsHost.appendChild(c);
+    return c;
+  });
+
+  var m5Chars = [0, 1, 2, 3, 4, 5, 6].map(function (idx) { return document.getElementById("mc" + idx); });
+
+  /* 四幕排版时序：严格零重叠，Movement IV 顶栏/主标/副标同步清晰登场 */
+  var SCENES = [
+    { el: document.getElementById("m1"), top: document.getElementById("m1Top"), h: document.getElementById("m1H"), sub: document.getElementById("m1Sub"),
+      t0: 0.20, tIn: 0.90, tOut0: 3.15, tOut1: 3.68 },
+    { el: document.getElementById("m2"), top: document.getElementById("m2Top"), h: document.getElementById("m2H"), sub: document.getElementById("m2Sub"),
+      t0: 4.10, tIn: 4.80, tOut0: 7.20, tOut1: 7.70 },
+    { el: document.getElementById("m3"), top: document.getElementById("m3Top"), h: document.getElementById("m3H"), sub: document.getElementById("m3Sub"),
+      t0: 8.15, tIn: 8.85, tOut0: 10.95, tOut1: 11.45 },
+    { el: document.getElementById("m4"), top: document.getElementById("m4Top"), h: document.getElementById("m4H"), sub: document.getElementById("m4Sub"),
+      t0: 12.22, tIn: 12.78, tOut0: 14.55, tOut1: 15.02 }
+  ];
+
+  var m5El = document.getElementById("m5");
+  var m5Kicker = document.getElementById("m5Kicker");
+  var m5Lockup = document.getElementById("m5Lockup");
+  var c5WolfG = document.getElementById("c5WolfG");
+  var c5ClipG = document.getElementById("c5ClipG");
+  var c5Wedge = document.getElementById("c5Wedge");
+  var c5Ear = document.getElementById("c5Ear");
+  var c5Eye = document.getElementById("c5Eye");
+  var m5Word = document.getElementById("m5Word");
+  m5Word.style.width = (Math.ceil(m5Word.offsetWidth / 2) * 2) + "px";
+  var m5Q1 = document.getElementById("m5Q1");
+  var m5Q2 = document.getElementById("m5Q2");
+  var m5Rule = document.getElementById("m5Rule");
+  var m5Sub = document.getElementById("m5Sub");
+  var m5Credit = document.getElementById("m5Credit");
+
+  /* ==================== 核心双极性渲染器 drawPolarityWorld(t, isDark) ==================== */
+  function drawPolarityWorld(t, isDark) {
+    /* 1. 底板：画廊纯白 #FFFFFF（昼）vs 真纯黑 #000000 OLED 剧场（夜） */
+    if (!isDark) {
+      var dayG = ctx.createRadialGradient(CX, CY - 30, 80, CX, CY + 40, 1280);
+      dayG.addColorStop(0.00, "#ffffff");
+      dayG.addColorStop(0.72, "#ffffff");
+      dayG.addColorStop(1.00, "#f5f7fa");
+      ctx.fillStyle = dayG;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      var nightG = ctx.createRadialGradient(CX, CY - 24, 24, CX, CY + 40, 1020);
+      var crestLift = span(t, 12.3, 13.9) * (1 - 0.65 * span(t, 14.6, 15.3));
+      nightG.addColorStop(0.00, crestLift > 0.02 ? "#0b1828" : "#060b14");
+      nightG.addColorStop(0.38, "#020408");
+      nightG.addColorStop(0.76, "#000000");
+      nightG.addColorStop(1.00, "#000000");
+      ctx.fillStyle = nightG;
+      ctx.fillRect(0, 0, W, H);
+
+      /* 夜场微弱冷月光晕 */
+      var haloA = 0.24 * span(t, 11.6, 13.4) * (1 - 0.45 * span(t, 14.55, 15.25));
+      var m5Halo = quintOut(span(t, 15.50, 17.50));
+      var totalHalo = Math.max(haloA, 0.24 * m5Halo);
+      if (totalHalo > 0.005) {
+        var hg = ctx.createRadialGradient(CX, 504, 18, CX, 504, 600);
+        hg.addColorStop(0.00, "rgba(184,236,248," + (totalHalo * 0.50).toFixed(4) + ")");
+        hg.addColorStop(0.38, "rgba(86,184,204," + (totalHalo * 0.24).toFixed(4) + ")");
+        hg.addColorStop(0.74, "rgba(24,52,84," + (totalHalo * 0.10).toFixed(4) + ")");
+        hg.addColorStop(1.00, "rgba(0,0,0,0)");
+        ctx.fillStyle = hg;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      /* 极克制的夜场月尘 */
+      var tDust = Math.min(t, BEAT.settle);
+      for (var dIdx = 0; dIdx < NIGHT_DUST.length; dIdx++) {
+        var du = NIGHT_DUST[dIdx];
+        var tw = 0.65 + 0.35 * Math.sin(tDust * du.sp + du.ph);
+        ctx.globalAlpha = du.a * tw;
+        ctx.fillStyle = du.cyan ? "#b8f1f6" : "#dde8f4";
+        ctx.beginPath();
+        ctx.arc(du.x, du.y, du.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    /* 2. 建筑测时基准线（精确限制在上下文字安全带之间 y[176, 800]，零侵入标题） */
+    var clearOut = 1 - quintOut(span(t, BEAT.clear0, BEAT.clear1));
+    var gridA = clearOut * (isDark ? 0.14 : 0.11);
+    if (gridA > 0.004) {
+      var inkRgb = isDark ? "198,232,246" : "19,23,32";
+      ctx.save();
+      ctx.strokeStyle = "rgba(" + inkRgb + "," + gridA.toFixed(4) + ")";
+      ctx.lineWidth = 1;
+
+      /* 中心精密圆规同心基准圈（最大半径 310px → y[178, 798]，距顶底标题均有充裕呼吸区） */
+      var baseR = [134, 224, 310];
+      for (var br = 0; br < baseR.length; br++) {
+        ctx.beginPath();
+        ctx.arc(CX, CY, baseR[br], 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      /* 水平与垂直建筑经纬发丝线 */
+      var merSpan = lerp(220, 740, quintOut(span(t, -0.08, 1.35)));
+      ctx.strokeStyle = "rgba(" + inkRgb + "," + (gridA * 1.45).toFixed(4) + ")";
+      ctx.beginPath();
+      ctx.moveTo(CX - merSpan, CY);
+      ctx.lineTo(CX + merSpan, CY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(" + inkRgb + "," + (gridA * 0.72).toFixed(4) + ")";
+      ctx.beginPath();
+      ctx.moveTo(CX, 206);
+      ctx.lineTo(CX, 770);
+      ctx.stroke();
+
+      /* 左右边缘精密瑞士标尺刻度（提高对比使其读起来像刻线而非噪点） */
+      ctx.strokeStyle = "rgba(" + inkRgb + "," + (gridA * 2.25).toFixed(4) + ")";
+      ctx.lineWidth = 1.1;
+      for (var tk = -4; tk <= 4; tk++) {
+        var ty = CY + tk * 52;
+        var tLen = tk === 0 ? 22 : (tk % 2 === 0 ? 13 : 7);
+        ctx.beginPath();
+        ctx.moveTo(148, ty); ctx.lineTo(148 + tLen, ty);
+        ctx.moveTo(1772 - tLen, ty); ctx.lineTo(1772, ty);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /* 3. 主连续形变剧场（Movements I–IV，于 15.05s 前严格清场至 0） */
+    if (clearOut > 0.004) {
+      var inkStr = isDark ? "232,246,252" : "19,23,32";
+      var mutedStr = isDark ? "142,172,196" : "92,102,116";
+      var cyanStr = isDark ? "127,227,232" : "14,138,141";
+      var needleStr = isDark ? "255,107,74" : "217,79,56";
+
+      /* 阶段形变权重 */
+      var sliceMorph = quartInOut(span(t, 3.80, 5.05));          // I → II：单波展开为 24 片 3D 时间切片
+      var polarMorph = quartInOut(span(t, 7.80, 9.55));          // II → III：切片包覆为极坐标月相星盘
+      var convergeP = quartInOut(span(t, 10.55, 11.62));         // III 末段：向中心月蚀光圈收束蓄势
+      var releaseP = cubicOut(span(t, 11.68, 12.70));            // IV 初段：释放后迅速让位给啸月声浪
+      var sweepP = cubicInOut(span(t, BEAT.sweep0, BEAT.sweep1));// III 光学扫幕空间触发
+      var sweepX = lerp(110, 1810, sweepP);
+
+      /* 经过严格透视验算的单镜头机位（全程绝对不越顶栏、不偏右、不裁边） */
+      var yaw = lerp(0, -0.32, sliceMorph)
+              + lerp(0, 0.12, span(t, 4.90, 7.80))
+              + lerp(0, 0.56, polarMorph)
+              + lerp(0, 0.36, span(t, 9.60, 14.50));
+      var pitch = lerp(0, 0.13, sliceMorph)
+                + lerp(0, 0.15, polarMorph)
+                - lerp(0, 0.08, releaseP);
+      var camZ = lerp(1160, 1280, sliceMorph)
+               - lerp(0, 120, polarMorph)
+               - lerp(0, 60, convergeP)
+               + lerp(0, 40, releaseP);
+
+      /* ---------- Movement I：游标精密标尺、主正弦波、7 层相位回声与朱砂时间针 ---------- */
+      var m1Vis = (1 - quintOut(span(t, 3.82, 4.55))) * clearOut;
+      if (m1Vis > 0.004) {
+        var rulerP = quintOut(span(t, -0.05, 1.45));
+        var halfW = lerp(180, 680, rulerP);
+
+        ctx.save();
+        var tickStep = 20;
+        var nHalfTicks = Math.floor(halfW / tickStep);
+        for (var ti = -nHalfTicks; ti <= nHalfTicks; ti++) {
+          var tx = CX + ti * tickStep;
+          var isMajor = ti % 5 === 0;
+          var th = isMajor ? 14 : 6;
+          ctx.strokeStyle = "rgba(" + inkStr + "," + ((isMajor ? 0.34 : 0.15) * m1Vis).toFixed(4) + ")";
+          ctx.lineWidth = isMajor ? 1.25 : 0.9;
+          ctx.beginPath();
+          ctx.moveTo(tx, CY - th * 0.5);
+          ctx.lineTo(tx, CY + th * 0.5);
+          ctx.stroke();
+        }
+
+        /* 中心弦月几何呼应 */
+        var cresA = 0.25 * m1Vis * (1 - 0.55 * sliceMorph);
+        ctx.strokeStyle = "rgba(" + cyanStr + "," + cresA.toFixed(4) + ")";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(CX, CY, 134, -Math.PI * 0.72, Math.PI * 0.32);
+        ctx.stroke();
+
+        var ampM1 = lerp(22, 124, quintOut(span(t, 0.10, 1.85)));
+        var waveSpanW = 1280;
+        var wx0 = CX - waveSpanW / 2;
+        var steps1 = 150;
+
+        for (var echo = 7; echo >= 0; echo--) {
+          var isMain = echo === 0;
+          var phaseShift = echo * 0.18;
+          var echoA = isMain ? (0.92 * m1Vis) : (lerp(0.28, 0.04, echo / 7) * m1Vis * clamp(span(t, 0.25, 1.35), 0.15, 1));
+          ctx.beginPath();
+          for (var si = 0; si <= steps1; si++) {
+            var u = si / steps1;
+            var px = wx0 + u * waveSpanW;
+            var py = CY - waveValue(u, t * 1.15 - phaseShift) * ampM1 * (1 - echo * 0.065);
+            if (si === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = isMain
+            ? "rgba(" + inkStr + "," + echoA.toFixed(4) + ")"
+            : (echo <= 2
+              ? "rgba(" + cyanStr + "," + echoA.toFixed(4) + ")"
+              : "rgba(" + mutedStr + "," + echoA.toFixed(4) + ")");
+          ctx.lineWidth = isMain ? 2.6 : (echo <= 2 ? 1.35 : 1.0);
+          ctx.stroke();
+        }
+
+        /* 朱砂时间游标针 t 与实时坐标交点 */
+        var needleU = lerp(0.20, 0.78, cubicInOut(span(t, 0.08, 3.62)));
+        var nx = wx0 + needleU * waveSpanW;
+        var ny = CY - waveValue(needleU, t * 1.15) * ampM1;
+
+        var ng = ctx.createLinearGradient(nx, CY - 190, nx, CY + 190);
+        ng.addColorStop(0.00, "rgba(" + needleStr + ",0)");
+        ng.addColorStop(0.18, "rgba(" + needleStr + "," + (0.68 * m1Vis).toFixed(4) + ")");
+        ng.addColorStop(0.82, "rgba(" + needleStr + "," + (0.68 * m1Vis).toFixed(4) + ")");
+        ng.addColorStop(1.00, "rgba(" + needleStr + ",0)");
+        ctx.strokeStyle = ng;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(nx, CY - 190);
+        ctx.lineTo(nx, CY + 190);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(" + needleStr + "," + (0.95 * m1Vis).toFixed(4) + ")";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(nx, CY);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+
+        var pulseR = 22 + 5 * Math.sin(t * 4.2);
+        ctx.strokeStyle = "rgba(" + needleStr + "," + (0.28 * m1Vis).toFixed(4) + ")";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(nx, ny, pulseR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(" + needleStr + "," + (0.96 * m1Vis).toFixed(4) + ")";
+        ctx.beginPath();
+        ctx.arc(nx, ny, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isDark ? "#000000" : "#ffffff";
+        ctx.beginPath();
+        ctx.arc(nx, ny, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = "500 13px " + MONO_FONT;
+        ctx.fillStyle = "rgba(" + needleStr + "," + (0.86 * m1Vis).toFixed(4) + ")";
+        ctx.textAlign = "left";
+        ctx.fillText("f(t)  t = " + t.toFixed(2) + "s", nx + 14, CY - 162);
+        ctx.restore();
+      }
+
+      /* ---------- Movement II–IV 核心连续实体：24 片通透玻璃时间切片 ↔ 极坐标月相星盘 ---------- */
+      var arrayVis = quintOut(span(t, 3.75, 4.45)) * clearOut;
+      /* 进夜场后星盘在 12.15–12.75s 迅速退让，避免与中心啸月声浪堆叠 */
+      var astroFadeIV = 1 - quintOut(span(t, 12.15, 12.78));
+      var arrayEffectiveVis = arrayVis * astroFadeIV;
+
+      if (arrayEffectiveVis > 0.004) {
+        var activeIdx;
+        var scrubDir = 1;
+        if (t < BEAT.scrubFwd1) {
+          activeIdx = lerp(3.0, 20.0, cubicInOut(span(t, BEAT.scrubFwd0, BEAT.scrubFwd1)));
+          scrubDir = 1;
+        } else if (t < BEAT.scrubHold1) {
+          activeIdx = 20.0;
+          scrubDir = 0;
+        } else {
+          activeIdx = lerp(20.0, 10.0, cubicInOut(span(t, BEAT.scrubHold1, BEAT.scrubRev1)));
+          scrubDir = -1;
+        }
+
+        var glassPlateA = (1 - quintOut(span(t, 7.75, 8.60))) * arrayEffectiveVis;
+        /* 收紧 Movement IV 释放时的最大半径膨胀（上限 ~1.06×），彻底杜绝压顶与撞字 */
+        var radialScale = 1 - 0.44 * convergeP + 0.50 * releaseP;
+
+        var sliceDrawOrder = [];
+        for (var oi = 0; oi < N_SLICES; oi++) {
+          var sl = SLICES[oi];
+          var cPr = project3D(0, 0, sl.zSlice * (1 - polarMorph), yaw, pitch, camZ);
+          sliceDrawOrder.push({ sl: sl, depth: cPr.z });
+        }
+        sliceDrawOrder.sort(function (a, b) { return a.depth - b.depth; });
+
+        var plateW = 420, plateH = 112;
+        var activeFocusPt = null;
+        var activeSlObj = null;
+        var activeMaxW = 0;
+        var segs = 80;
+
+        for (var di = 0; di < sliceDrawOrder.length; di++) {
+          var sl2 = sliceDrawOrder[di].sl;
+          var distToAct = Math.abs(sl2.idx - activeIdx);
+          /* 紧凑高斯聚焦：同一时刻只有 1 片主角玻璃切片高光点亮，拒绝多片重影 */
+          var focusW = Math.exp(-distToAct * distToAct * 1.15);
+
+          var lockLocal = 0;
+          if (sweepP > 0.002) {
+            var ringRefX = CX + sl2.ringR * 0.55 * (sl2.idx % 2 === 0 ? 1 : -0.6);
+            lockLocal = quintOut(clamp((sweepX - ringRefX + 260) / 360, 0, 1));
+            lockLocal = Math.max(lockLocal, quintOut(span(t, 9.05, 9.60)));
+          }
+          var sliceAlpha = arrayEffectiveVis;
+          if (sliceAlpha <= 0.004) continue;
+
+          /* 1) 通透光学玻璃切片（纯白底上用极清淡冷灰蓝玻璃 tint 衬出精致立面） */
+          var cp2 = null;
+          if (glassPlateA > 0.008) {
+            var corners3 = [
+              { x: -plateW, y: -plateH, z: sl2.zSlice },
+              { x:  plateW, y: -plateH, z: sl2.zSlice },
+              { x:  plateW, y:  plateH, z: sl2.zSlice },
+              { x: -plateW, y:  plateH, z: sl2.zSlice }
+            ];
+            cp2 = corners3.map(function (c3) { return project3D(c3.x, c3.y, c3.z, yaw, pitch, camZ); });
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cp2[0].sx, cp2[0].sy);
+            ctx.lineTo(cp2[1].sx, cp2[1].sy);
+            ctx.lineTo(cp2[2].sx, cp2[2].sy);
+            ctx.lineTo(cp2[3].sx, cp2[3].sy);
+            ctx.closePath();
+
+            var fillA = lerp(0.024, 0.24, focusW) * glassPlateA;
+            ctx.fillStyle = isDark
+              ? "rgba(24,42,64," + fillA.toFixed(4) + ")"
+              : (focusW > 0.35
+                ? "rgba(14,138,141," + (fillA * 0.28).toFixed(4) + ")"
+                : "rgba(18,24,38," + (fillA * 0.35).toFixed(4) + ")");
+            ctx.fill();
+
+            /* 仅对顶边与左右立边描出精致发丝框，非激活切片底边淡化避免视觉压黑条码 */
+            var topEdgeA = lerp(sl2.isMajor ? 0.20 : 0.085, 0.92, focusW) * glassPlateA;
+            var botEdgeA = lerp(0.032, 0.72, focusW) * glassPlateA;
+            var edgeColor = focusW > 0.35 ? cyanStr : inkStr;
+
+            ctx.strokeStyle = "rgba(" + edgeColor + "," + topEdgeA.toFixed(4) + ")";
+            ctx.lineWidth = lerp(0.85, 2.2, focusW);
+            ctx.beginPath();
+            ctx.moveTo(cp2[3].sx, cp2[3].sy);
+            ctx.lineTo(cp2[0].sx, cp2[0].sy);
+            ctx.lineTo(cp2[1].sx, cp2[1].sy);
+            ctx.lineTo(cp2[2].sx, cp2[2].sy);
+            ctx.stroke();
+
+            ctx.strokeStyle = "rgba(" + edgeColor + "," + botEdgeA.toFixed(4) + ")";
+            ctx.lineWidth = lerp(0.6, 1.6, focusW);
+            ctx.beginPath();
+            ctx.moveTo(cp2[3].sx, cp2[3].sy);
+            ctx.lineTo(cp2[2].sx, cp2[2].sy);
+            ctx.stroke();
+
+            /* 玻璃切片中轴发丝线 */
+            if (focusW > 0.25 || sl2.isMajor) {
+              var ml = project3D(-plateW + 18, 0, sl2.zSlice, yaw, pitch, camZ);
+              var mr = project3D( plateW - 18, 0, sl2.zSlice, yaw, pitch, camZ);
+              ctx.strokeStyle = "rgba(" + inkStr + "," + (lerp(0.06, 0.22, focusW) * glassPlateA).toFixed(4) + ")";
+              ctx.lineWidth = 0.85;
+              ctx.beginPath();
+              ctx.moveTo(ml.sx, ml.sy);
+              ctx.lineTo(mr.sx, mr.sy);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          /* 2) 连续形变曲线：笛卡尔切片波 ↔ 极坐标月相星盘（切片态严格裁切在当前玻璃框内，杜绝波线越界溢边） */
+          ctx.save();
+          if (cp2 && polarMorph < 0.015) {
+            ctx.beginPath();
+            ctx.moveTo(cp2[0].sx, cp2[0].sy);
+            ctx.lineTo(cp2[1].sx, cp2[1].sy);
+            ctx.lineTo(cp2[2].sx, cp2[2].sy);
+            ctx.lineTo(cp2[3].sx, cp2[3].sy);
+            ctx.closePath();
+            ctx.clip();
+          }
+          ctx.beginPath();
+          var curvePts = [];
+          var localMorph = polarMorph > 0.001
+            ? cubicInOut(clamp(polarMorph * (0.68 + 0.32 * lockLocal) + 0.15 * span(t, 9.15, 9.55), 0, 1))
+            : 0;
+
+          for (var ki = 0; ki <= segs; ki++) {
+            var u2 = ki / segs;
+            var cx3 = lerp(-376, 376, u2);
+            var cy3 = -waveValue(u2, sl2.tSample + 0.16 * Math.sin(t * 0.9)) * 76;
+            var cz3 = sl2.zSlice;
+
+            var ang = u2 * Math.PI * 2 + t * sl2.spin + sl2.phase0;
+            var standing = Math.sin(u2 * Math.PI * 2 * sl2.harmN + t * 1.65 + sl2.phase0) * sl2.harmAmp * (0.45 + 0.55 * lockLocal);
+            var rCur = (sl2.ringR + standing) * radialScale;
+            var pRaw = rot3D(Math.cos(ang) * rCur, 0, Math.sin(ang) * rCur, sl2.tiltX, sl2.tiltZ);
+
+            var fx = lerp(cx3, pRaw.x, localMorph);
+            var fy = lerp(cy3, pRaw.y, localMorph);
+            var fz = lerp(cz3, pRaw.z, localMorph);
+
+            var pt2 = project3D(fx, fy, fz, yaw, pitch, camZ);
+            curvePts.push(pt2);
+            if (ki === 0) ctx.moveTo(pt2.sx, pt2.sy); else ctx.lineTo(pt2.sx, pt2.sy);
+          }
+
+          var isCyanRing = (focusW > 0.35 && polarMorph < 0.5) || (polarMorph >= 0.3 && (sl2.isMajor || (lockLocal > 0.5 && sl2.idx % 3 === 0)));
+          var strokeA;
+          if (polarMorph < 0.5) {
+            strokeA = lerp(sl2.isMajor ? 0.38 : 0.18, 0.98, focusW) * sliceAlpha;
+          } else {
+            var baseRingA = sl2.isMajor ? 0.72 : 0.25;
+            strokeA = lerp(0.22, baseRingA, lockLocal) * sliceAlpha;
+          }
+          ctx.strokeStyle = isCyanRing
+            ? "rgba(" + cyanStr + "," + strokeA.toFixed(4) + ")"
+            : "rgba(" + inkStr + "," + (strokeA * 0.85).toFixed(4) + ")";
+          ctx.lineWidth = (focusW > 0.35 && polarMorph < 0.5)
+            ? lerp(1.1, 3.0, focusW)
+            : (sl2.isMajor ? (isDark ? 1.9 : 1.65) : 0.95);
+          ctx.stroke();
+
+          if (glassPlateA > 0.05 && focusW > activeMaxW) {
+            activeMaxW = focusW;
+            activeSlObj = sl2;
+            activeFocusPt = curvePts[Math.floor(segs * 0.52)];
+          }
+          ctx.restore();
+        }
+
+        /* 3) Movement II 顶部 3D 朱砂时间轴轨道（精准铆接首尾切片角点）+ 顶层无遮挡清晰读数徽章 */
+        if (glassPlateA > 0.01) {
+          var railY = -plateH - 14;
+          var railX = -plateW + 6;
+          var railStart = project3D(railX, railY, -340, yaw, pitch, camZ);
+          var railEnd   = project3D(railX, railY,  340, yaw, pitch, camZ);
+          var cornerFirst = project3D(railX, -plateH, -340, yaw, pitch, camZ);
+          var cornerLast  = project3D(railX, -plateH,  340, yaw, pitch, camZ);
+          var activeZ   = lerp(-340, 340, activeIdx / (N_SLICES - 1));
+          var railCur   = project3D(railX, railY, activeZ, yaw, pitch, camZ);
+          var sliceTopL = project3D(railX, -plateH, activeZ, yaw, pitch, camZ);
+
+          ctx.save();
+          /* 首尾锚定支架短线（将轨道精确锁在 0 号与 23 号切片上，杜绝悬空感） */
+          ctx.strokeStyle = "rgba(" + inkStr + "," + (0.28 * glassPlateA).toFixed(4) + ")";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(railStart.sx, railStart.sy); ctx.lineTo(cornerFirst.sx, cornerFirst.sy);
+          ctx.moveTo(railEnd.sx, railEnd.sy);     ctx.lineTo(cornerLast.sx, cornerLast.sy);
+          ctx.stroke();
+
+          /* 轨道底层与已走朱砂进度 */
+          ctx.strokeStyle = "rgba(" + inkStr + "," + (0.28 * glassPlateA).toFixed(4) + ")";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(railStart.sx, railStart.sy);
+          ctx.lineTo(railEnd.sx, railEnd.sy);
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(" + needleStr + "," + (0.90 * glassPlateA).toFixed(4) + ")";
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(railStart.sx, railStart.sy);
+          ctx.lineTo(railCur.sx, railCur.sy);
+          ctx.stroke();
+
+          /* 游标到激活切片左上角的精密连线（消除红点孤立感） */
+          ctx.strokeStyle = "rgba(" + needleStr + "," + (0.68 * glassPlateA).toFixed(4) + ")";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(railCur.sx, railCur.sy);
+          ctx.lineTo(sliceTopL.sx, sliceTopL.sy);
+          ctx.stroke();
+
+          /* 激活切片波形上的朱砂实时采样点（同样绘于栈顶，绝不被前景雾化） */
+          if (activeFocusPt) {
+            ctx.strokeStyle = "rgba(" + needleStr + "," + (0.34 * glassPlateA).toFixed(4) + ")";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(activeFocusPt.sx, activeFocusPt.sy, 13, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = "rgba(" + needleStr + "," + glassPlateA.toFixed(4) + ")";
+            ctx.beginPath();
+            ctx.arc(activeFocusPt.sx, activeFocusPt.sy, 4.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          /* 轨道朱砂游标头 */
+          ctx.fillStyle = "rgba(" + needleStr + "," + glassPlateA.toFixed(4) + ")";
+          ctx.beginPath();
+          ctx.arc(railCur.sx, railCur.sy, 5.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          /* 顶层高对比读数胶囊（直指激活切片波峰朱砂采样点，杜绝交叉边框与左上角杂线） */
+          if (activeSlObj && activeFocusPt) {
+            var dirGlyph = scrubDir > 0 ? "FWD →" : (scrubDir < 0 ? "← REV" : "LOCK ·");
+            var idxDisp = Math.round(activeIdx);
+            var tDisp = 0.35 + (activeIdx / (N_SLICES - 1)) * 3.45;
+            var labelTxt = "SLICE " + (idxDisp < 10 ? "0" : "") + idxDisp + " / 24  ·  t = " + tDisp.toFixed(2) + "s  ·  " + dirGlyph;
+            ctx.font = "600 13px " + MONO_FONT;
+            var twPx = Math.ceil(ctx.measureText(labelTxt).width);
+            var pillW = twPx + 26;
+            var pillH = 28;
+            var pillX = clamp(activeFocusPt.sx - pillW * 0.5, 220, 1700 - pillW);
+            var pillY = clamp(railCur.sy - 56, 206, 256);
+
+            /* 垂直引线直落波形朱砂采样点 */
+            ctx.strokeStyle = "rgba(" + needleStr + "," + (0.62 * glassPlateA).toFixed(4) + ")";
+            ctx.lineWidth = 1.15;
+            ctx.beginPath();
+            ctx.moveTo(activeFocusPt.sx, pillY + pillH);
+            ctx.lineTo(activeFocusPt.sx, activeFocusPt.sy - 13);
+            ctx.stroke();
+
+            roundRectPath(ctx, pillX, pillY, pillW, pillH, 14);
+            ctx.fillStyle = "rgba(255,255,255," + (0.96 * glassPlateA).toFixed(4) + ")";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(" + needleStr + "," + (0.56 * glassPlateA).toFixed(4) + ")";
+            ctx.lineWidth = 1.15;
+            ctx.stroke();
+
+            ctx.fillStyle = "rgba(14,17,23," + (0.94 * glassPlateA).toFixed(4) + ")";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            ctx.fillText(labelTxt, pillX + 13, pillY + pillH * 0.5 + 0.5);
+            ctx.textBaseline = "alphabetic";
+          }
+          ctx.restore();
+        }
+
+        /* 4) Movement III 精密星盘度盘与四象限月相弦弧（最大半径 262px，与上下标题留足 50px+ 呼吸区） */
+        var astroA = quintOut(span(t, 8.60, 9.55)) * astroFadeIV * clearOut;
+        if (astroA > 0.005) {
+          var dialR = 262 * radialScale;
+          ctx.save();
+          ctx.strokeStyle = "rgba(" + inkStr + "," + (0.24 * astroA).toFixed(4) + ")";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(CX, CY, dialR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          for (var dg = 0; dg < 72; dg++) {
+            var da = (dg / 72) * Math.PI * 2 + t * 0.05;
+            var isCard = dg % 18 === 0;
+            var isMajD = dg % 6 === 0;
+            var dIn = dialR - (isCard ? 15 : (isMajD ? 9 : 4.5));
+            ctx.strokeStyle = isCard
+              ? "rgba(" + needleStr + "," + (0.82 * astroA).toFixed(4) + ")"
+              : "rgba(" + inkStr + "," + ((isMajD ? 0.34 : 0.16) * astroA).toFixed(4) + ")";
+            ctx.lineWidth = isCard ? 1.8 : 1.0;
+            ctx.beginPath();
+            ctx.moveTo(CX + Math.cos(da) * dIn, CY + Math.sin(da) * dIn);
+            ctx.lineTo(CX + Math.cos(da) * dialR, CY + Math.sin(da) * dialR);
+            ctx.stroke();
+          }
+
+          /* 四象限微雕月相节点（轨道半径 dialR + 22 ≈ 284px → y[204, 772]，绝不撞字！） */
+          for (var mp = 0; mp < 4; mp++) {
+            var ma = mp * Math.PI * 0.5 + t * 0.14 - 0.35;
+            var mx = CX + Math.cos(ma) * (dialR + 22);
+            var my = CY + Math.sin(ma) * (dialR + 22);
+            ctx.strokeStyle = "rgba(" + cyanStr + "," + (0.76 * astroA).toFixed(4) + ")";
+            ctx.lineWidth = 1.35;
+            ctx.beginPath();
+            ctx.arc(mx, my, 8.5, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = "rgba(" + cyanStr + "," + (0.82 * astroA).toFixed(4) + ")";
+            ctx.beginPath();
+            if (mp === 0) {
+              ctx.arc(mx, my, 4.6, 0, Math.PI * 2);
+            } else if (mp === 1) {
+              ctx.arc(mx, my, 7.2, -Math.PI * 0.5, Math.PI * 0.5);
+              ctx.closePath();
+            } else if (mp === 2) {
+              ctx.arc(mx, my, 7.2, 0, Math.PI * 2);
+            } else {
+              ctx.arc(mx, my, 7.2, Math.PI * 0.5, Math.PI * 1.5);
+              ctx.closePath();
+            }
+            ctx.fill();
+          }
+
+          /* 中心月蚀蓄势核心环 */
+          var corePulse = 1 + 0.05 * Math.sin(t * 4.0);
+          var apR = lerp(104, 62, convergeP) * corePulse;
+          ctx.strokeStyle = "rgba(" + needleStr + "," + (lerp(0.26, 0.90, convergeP) * astroA).toFixed(4) + ")";
+          ctx.lineWidth = lerp(1.2, 2.2, convergeP);
+          ctx.beginPath();
+          ctx.arc(CX, CY, apR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        /* 5) Movement III 四周羽化光学扫幕（收束在 y[198, 782]，绝不掠过上下标题！） */
+        if (sweepP > 0.002 && sweepP < 0.998) {
+          var swEnv = Math.sin(sweepP * Math.PI);
+          ctx.save();
+          if (isDark) ctx.globalCompositeOperation = "lighter";
+          for (var sl3 = -14; sl3 <= 4; sl3++) {
+            var sdx = sl3 * 12;
+            var hFall = sl3 <= 0 ? Math.exp(sl3 * 0.24) : Math.exp(-sl3 * 0.78);
+            var sAlpha = hFall * (isDark ? 0.16 : 0.20) * swEnv;
+            if (sAlpha < 0.002) continue;
+            var vx = sweepX + sdx;
+            var vg = ctx.createLinearGradient(vx, 198, vx, 782);
+            vg.addColorStop(0.00, "rgba(" + cyanStr + ",0)");
+            vg.addColorStop(0.24, "rgba(" + cyanStr + "," + (sAlpha * 0.55).toFixed(4) + ")");
+            vg.addColorStop(0.50, "rgba(" + cyanStr + "," + sAlpha.toFixed(4) + ")");
+            vg.addColorStop(0.76, "rgba(" + cyanStr + "," + (sAlpha * 0.50).toFixed(4) + ")");
+            vg.addColorStop(1.00, "rgba(" + cyanStr + ",0)");
+            ctx.strokeStyle = vg;
+            ctx.lineWidth = 14;
+            ctx.beginPath();
+            ctx.moveTo(vx, 198);
+            ctx.lineTo(vx, 782);
+            ctx.stroke();
+          }
+          var coreSw = ctx.createLinearGradient(sweepX, 206, sweepX, 774);
+          coreSw.addColorStop(0.00, "rgba(" + needleStr + ",0)");
+          coreSw.addColorStop(0.25, "rgba(" + needleStr + "," + (0.46 * swEnv).toFixed(4) + ")");
+          coreSw.addColorStop(0.50, "rgba(" + needleStr + "," + (0.88 * swEnv).toFixed(4) + ")");
+          coreSw.addColorStop(0.75, "rgba(" + needleStr + "," + (0.44 * swEnv).toFixed(4) + ")");
+          coreSw.addColorStop(1.00, "rgba(" + needleStr + ",0)");
+          ctx.strokeStyle = coreSw;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(sweepX, 206);
+          ctx.lineTo(sweepX, 774);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      /* ---------- Movement IV 高潮：大气银辉弦月 + 冰川银啸月声浪 + 持续月晕声波环 ---------- */
+      if (isDark && t >= BEAT.eclipse0 + 0.35) {
+        var howlIn = quintOut(span(t, 12.20, 13.40));
+        var howlA = howlIn * clearOut;
+        if (howlA > 0.004) {
+          var shrinkH = 1 - 0.72 * quintOut(span(t, BEAT.clear0, BEAT.clear1));
+
+          /* A. 背景体积感银辉弦月（柔和大气材质，与前景锐利流光声浪形成明确纵深分离，零线条缠结！） */
+          ctx.save();
+          var moonScale = lerp(0.84, 1.0, howlIn) * shrinkH;
+          var moonSz = 420 * moonScale;
+          ctx.globalAlpha = 0.42 * howlA;
+          ctx.drawImage(moonLayer, CX - moonSz * 0.5, (CY - 22) - moonSz * 0.5, moonSz, moonSz);
+          ctx.restore();
+
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+
+          /* B. 四重错峰月晕声波震荡环（覆盖至 14.5s，高潮帧 13.8s 可清晰见波纹向外震荡） */
+          for (var rw = 0; rw < 4; rw++) {
+            var rwU = expoOut(span(t, 12.25 + rw * 0.48, 14.35 + rw * 0.42));
+            if (rwU > 0.005 && rwU < 0.995) {
+              var rwRad = lerp(52, 560 - rw * 45, rwU) * shrinkH;
+              var rwA = (1 - rwU) * 0.62 * howlA;
+              ctx.strokeStyle = "rgba(127,227,232," + (rwA * 0.42).toFixed(4) + ")";
+              ctx.lineWidth = lerp(11, 2.0, rwU);
+              ctx.beginPath();
+              ctx.arc(CX, CY, rwRad, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.strokeStyle = "rgba(235,252,255," + rwA.toFixed(4) + ")";
+              ctx.lineWidth = lerp(2.2, 0.9, rwU);
+              ctx.beginPath();
+              ctx.arc(CX, CY, rwRad, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+
+          /* C. 三道啸月声波连续三通道流光带 + 主副波之间半透明冰青干涉纱幕 */
+          var hSpan = 1580 * lerp(0.58, 1.0, howlIn) * shrinkH;
+          var hx0 = CX - hSpan / 2;
+          var hSteps = 128;
+          var rbSets = [];
+
+          for (var rb = 0; rb < 3; rb++) {
+            var rbPts = [];
+            var ampScale = (rb === 0 ? 168 : (rb === 1 ? 116 : 74)) * howlIn * shrinkH;
+            var freqM = rb === 0 ? 1.0 : (rb === 1 ? 1.42 : 2.05);
+            var phShift = rb * 1.12;
+            for (var hi = 0; hi <= hSteps; hi++) {
+              var hu = hi / hSteps;
+              var envH = Math.pow(Math.sin(Math.PI * hu), 1.25);
+              var crest = Math.exp(-Math.pow((hu - 0.5) / 0.28, 2));
+              var yVal = (
+                0.58 * Math.sin(hu * Math.PI * 4.0 * freqM - t * 3.1 + phShift) +
+                0.28 * Math.cos(hu * Math.PI * 8.0 * freqM + t * 2.2 - phShift) +
+                0.14 * Math.sin(hu * Math.PI * 13.0 - t * 4.2)
+              ) * envH * (0.55 + 0.68 * crest);
+              rbPts.push({ x: hx0 + hu * hSpan, y: CY + 10 - yVal * ampScale });
+            }
+            rbSets.push(rbPts);
+          }
+
+          /* 主副谐波之间的柔和干涉光幕（增强高潮体量感） */
+          ctx.beginPath();
+          for (var vi = 0; vi <= hSteps; vi++) {
+            if (vi === 0) ctx.moveTo(rbSets[0][vi].x, rbSets[0][vi].y);
+            else ctx.lineTo(rbSets[0][vi].x, rbSets[0][vi].y);
+          }
+          for (var vj = hSteps; vj >= 0; vj--) {
+            ctx.lineTo(rbSets[1][vj].x, rbSets[1][vj].y);
+          }
+          ctx.closePath();
+          var veilG = ctx.createLinearGradient(hx0, CY, hx0 + hSpan, CY);
+          veilG.addColorStop(0.00, "rgba(127,227,232,0)");
+          veilG.addColorStop(0.28, "rgba(127,227,232," + (0.09 * howlA).toFixed(4) + ")");
+          veilG.addColorStop(0.50, "rgba(210,248,255," + (0.14 * howlA).toFixed(4) + ")");
+          veilG.addColorStop(0.72, "rgba(127,227,232," + (0.09 * howlA).toFixed(4) + ")");
+          veilG.addColorStop(1.00, "rgba(127,227,232,0)");
+          ctx.fillStyle = veilG;
+          ctx.fill();
+
+          strokeContinuousRibbon(ctx, rbSets[0], "92,194,226", "238,253,255", howlA * 0.98, 2.7);
+          strokeContinuousRibbon(ctx, rbSets[1], "127,227,232", "214,248,255", howlA * 0.68, 1.7);
+          strokeContinuousRibbon(ctx, rbSets[2], "255,107,74", "255,214,186", howlA * 0.48, 1.25);
+
+          /* 紧致针尖银尘沿声波谐振漂浮 */
+          for (var spi = 0; spi < HOWL_SPARKS.length; spi++) {
+            var spk = HOWL_SPARKS[spi];
+            var su2 = spk.u;
+            var sx = hx0 + su2 * hSpan;
+            var envS = Math.pow(Math.sin(Math.PI * su2), 1.15);
+            var sy = CY + 10 + spk.yOff * envS * shrinkH + Math.sin(t * 2.4 + spk.ph) * spk.drift * 0.35;
+            var sRad = spk.rad * (0.82 + 0.18 * Math.sin(t * 3.5 + spk.ph)) * shrinkH;
+            var spr = spk.kind === 2 ? SPR_CORAL : (spk.kind === 0 ? SPR_CYAN : SPR_SILVER);
+            ctx.globalAlpha = howlA * 0.80 * envS;
+            ctx.drawImage(spr, sx - sRad * 2, sy - sRad * 2, sRad * 4, sRad * 4);
+          }
+
+          /* 中心极细水平光学穿刺线 */
+          var rayW = lerp(180, 1600, howlIn) * shrinkH;
+          var rayG = ctx.createLinearGradient(CX - rayW / 2, CY + 10, CX + rayW / 2, CY + 10);
+          rayG.addColorStop(0.00, "rgba(127,227,232,0)");
+          rayG.addColorStop(0.28, "rgba(127,227,232," + (0.28 * howlA).toFixed(4) + ")");
+          rayG.addColorStop(0.50, "rgba(255,255,255," + (0.84 * howlA).toFixed(4) + ")");
+          rayG.addColorStop(0.72, "rgba(127,227,232," + (0.28 * howlA).toFixed(4) + ")");
+          rayG.addColorStop(1.00, "rgba(127,227,232,0)");
+          ctx.strokeStyle = rayG;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(CX - rayW / 2, CY + 10);
+          ctx.lineTo(CX + rayW / 2, CY + 10);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+      }
+    }
+
+    /* 4. Movement V 终场天文勋章大环（半径 446px 居中于 (960, 540)，完整包覆全套终场落版，零切字！） */
+    if (isDark && t >= BEAT.m5Start - 0.10) {
+      var finIn = quintOut(span(t, BEAT.m5Start - 0.05, BEAT.m5Start + 1.45));
+      var finT = Math.min(t, BEAT.settle);
+      var ringR5 = lerp(404, 446, finIn);
+      var finCy = 540;
+      ctx.save();
+      ctx.strokeStyle = "rgba(184,230,244," + (0.11 * finIn).toFixed(4) + ")";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(CX, finCy, ringR5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      var arcRot = lerp(-0.32, 0, quintOut(span(finT, BEAT.m5Start, BEAT.settle)));
+      ctx.strokeStyle = "rgba(127,227,232," + (0.34 * finIn).toFixed(4) + ")";
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.arc(CX, finCy, ringR5, -Math.PI * 0.72 + arcRot, -Math.PI * 0.28 + arcRot);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(CX, finCy, ringR5, Math.PI * 0.28 + arcRot, Math.PI * 0.72 + arcRot);
+      ctx.stroke();
+
+      /* 左右极简对称基准刻度 */
+      ctx.strokeStyle = "rgba(184,230,244," + (0.22 * finIn).toFixed(4) + ")";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(148, finCy); ctx.lineTo(186, finCy);
+      ctx.moveTo(1734, finCy); ctx.lineTo(1772, finCy);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* ==================== 主画布入口 drawCanvas(t)：实时圆蚀极性翻转 ==================== */
+  function drawCanvas(t) {
+    /* cubicOut 舒展圆蚀扩张，让 11.78s（r≈320px）与 12.05s（r≈760px）完整展现跨界活态反相 */
+    var ecP = cubicOut(span(t, BEAT.eclipse0, BEAT.eclipse1));
+
+    if (ecP <= 0.001) {
+      drawPolarityWorld(t, false);
+    } else if (ecP >= 0.999) {
+      drawPolarityWorld(t, true);
+    } else {
+      var ecR = lerp(0, 1260, ecP);
+      drawPolarityWorld(t, false);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(CX, CY, ecR, 0, Math.PI * 2);
+      ctx.clip();
+      drawPolarityWorld(t, true);
+      ctx.restore();
+
+      /* 丝滑径向羽化天体月蚀日冕（内外平滑衰减至 0%，杜绝亮底 lighter 过曝白贴纸硬边） */
+      var rimEnv = Math.sin(ecP * Math.PI);
+      if (rimEnv > 0.01 && ecR > 6) {
+        ctx.save();
+        var rIn = Math.max(0, ecR - 54);
+        var rOut = ecR + 34;
+        var spanR = Math.max(1, rOut - rIn);
+        var tEdge = clamp((ecR - rIn) / spanR, 0.05, 0.95);
+        var corG = ctx.createRadialGradient(CX, CY, rIn, CX, CY, rOut);
+        corG.addColorStop(0.00, "rgba(127,227,232,0)");
+        corG.addColorStop(clamp(tEdge - 0.24, 0.01, tEdge - 0.02), "rgba(127,227,232," + (0.14 * rimEnv).toFixed(4) + ")");
+        corG.addColorStop(clamp(tEdge - 0.03, 0.02, tEdge), "rgba(196,244,252," + (0.42 * rimEnv).toFixed(4) + ")");
+        corG.addColorStop(tEdge, "rgba(14,138,141," + (0.22 * rimEnv).toFixed(4) + ")");
+        corG.addColorStop(clamp(tEdge + 0.14, tEdge + 0.01, 0.99), "rgba(14,138,141," + (0.08 * rimEnv).toFixed(4) + ")");
+        corG.addColorStop(1.00, "rgba(14,138,141,0)");
+        ctx.fillStyle = corG;
+        ctx.beginPath();
+        ctx.arc(CX, CY, rOut, 0, Math.PI * 2);
+        if (rIn > 0) ctx.arc(CX, CY, rIn, 0, Math.PI * 2, true);
+        ctx.fill();
+
+        /* 精雕 1.8px 冰银日冕高光发丝线 + 极细朱砂折射外缘 */
+        ctx.strokeStyle = "rgba(244,252,255," + (0.90 * rimEnv).toFixed(4) + ")";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(CX, CY, ecR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(217,79,56," + (0.34 * rimEnv).toFixed(4) + ")";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(CX, CY, ecR + 2.0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    /* 暗场采用 overlay 混合模式微颗粒（外围纯黑 #000000 零发灰、中央月晕去色带；纯白昼场 #FFFFFF 保持绝对通透纯净） */
+    if (grainPattern && ecP > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "overlay";
+      ctx.globalAlpha = 0.052 * clamp(ecP, 0, 1);
+      ctx.fillStyle = grainPattern;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+  }
+
+  /* ==================== Movements I–IV 诗意排版驱动 ==================== */
+  function renderMovements(t) {
+    for (var i = 0; i < SCENES.length; i++) {
+      var s = SCENES[i];
+      var inA = quintOut(span(t, s.t0, s.tIn));
+      var outA = 1 - cubicInOut(span(t, s.tOut0, s.tOut1));
+      var sceneOp = clamp(span(t, s.t0 - 0.08, s.t0 + 0.30), 0, 1) * outA;
+      s.el.style.opacity = sceneOp.toFixed(4);
+      if (sceneOp <= 0.002) continue;
+
+      s.top.style.opacity = (clamp(span(t, s.t0, s.t0 + 0.34), 0, 1) * outA).toFixed(4);
+      var dyH = Math.round(lerp(18, 0, inA) - lerp(0, 10, 1 - outA));
+      s.h.style.transform = dyH === 0 ? "none" : ("translateY(" + dyH + "px)");
+      s.h.style.opacity = (inA * outA).toFixed(4);
+
+      var subIn = quintOut(span(t, s.t0 + 0.08, s.tIn + 0.08));
+      var dyS = Math.round(lerp(12, 0, subIn));
+      s.sub.style.opacity = (subIn * outA).toFixed(4);
+      s.sub.style.transform = dyS === 0 ? "none" : ("translateY(" + dyS + "px)");
+    }
+  }
+
+  /* ==================== Movement V：银狼啸月终场电影落版 ==================== */
+  function renderFinale(t) {
+    var vis = t >= BEAT.m5Start - 0.12;
+    var baseOp = vis ? clamp(span(t, BEAT.m5Start - 0.08, BEAT.m5Start + 0.42), 0, 1) : 0;
+    m5El.style.opacity = baseOp.toFixed(4);
+    if (!vis) return;
+
+    var lt = t - BEAT.m5Start;
+    var tLock = Math.min(t, BEAT.settle);
+
+    var kIn = quintOut(span(lt, 0.12, 0.72));
+    var kDy = Math.round(lerp(14, 0, kIn));
+    m5Kicker.style.opacity = kIn.toFixed(4);
+    m5Kicker.style.transform = kDy === 0 ? "none" : ("translateY(" + kDy + "px)");
+
+    var wolfSweep = quintOut(span(lt, 0.02, 0.96));
+    c5ClipG.removeAttribute("clip-path");
+    c5ClipG.setAttribute("opacity", clamp(span(lt, 0.02, 0.56), 0, 1).toFixed(4));
+    var wolfRot = lerp(-12, 0, wolfSweep);
+    c5WolfG.setAttribute("transform", "translate(250,252) rotate(" + wolfRot.toFixed(2) + ") translate(-250,-252)");
+
+    var earP = springOut(span(lt, 0.40, 0.95));
+    var eyeP = springOut(span(lt, 0.52, 1.05));
+    c5Ear.setAttribute("opacity", clamp(span(lt, 0.40, 0.66), 0, 1).toFixed(4));
+    c5Ear.setAttribute("transform", "translate(319,301) scale(" + Math.max(0.01, earP).toFixed(4) + ") translate(-319,-301)");
+    c5Eye.setAttribute("opacity", clamp(span(lt, 0.52, 0.76), 0, 1).toFixed(4));
+    c5Eye.setAttribute("transform", "translate(258,261) scale(" + Math.max(0.01, eyeP).toFixed(4) + ") translate(-258,-261)");
+
+    var lockIn = quintOut(span(lt, 0.0, 0.85));
+    var lockDy = Math.round(lerp(12, 0, lockIn));
+    m5Lockup.style.transform = lockDy === 0 ? "none" : ("translateY(" + lockDy + "px)");
+
+    for (var si = 0; si < c5StarEls.length; si++) {
+      var su = quintOut(span(lt, 0.22 + si * 0.065, 0.68 + si * 0.065));
+      var tw = 0.74 + 0.26 * Math.sin(tLock * 2.5 + si * 1.1);
+      c5StarEls[si].setAttribute("opacity", (clamp(su, 0, 1) * tw).toFixed(4));
+    }
+
+    for (var ci = 0; ci < m5Chars.length; ci++) {
+      var cu = quintOut(span(lt, 0.22 + ci * 0.075, 0.68 + ci * 0.075));
+      var cdy = Math.round(lerp(14, 0, cu));
+      m5Chars[ci].style.opacity = cu.toFixed(4);
+      m5Chars[ci].style.transform = cdy === 0 ? "none" : ("translateY(" + cdy + "px)");
+    }
+
+    var q1In = quintOut(span(t, 16.22, 16.72));
+    var q1Out = cubicInOut(span(t, 17.18, 17.50));
+    var q1Dy = Math.round(lerp(16, 0, q1In) - lerp(0, 12, q1Out));
+    m5Q1.style.opacity = clamp(q1In * (1 - q1Out), 0, 1).toFixed(4);
+    m5Q1.style.transform = q1Dy === 0 ? "none" : ("translateY(" + q1Dy + "px)");
+
+    var q2In = quintOut(span(t, 17.55, 18.28));
+    var q2Dy = Math.round(lerp(16, 0, q2In));
+    m5Q2.style.opacity = q2In.toFixed(4);
+    m5Q2.style.transform = q2Dy === 0 ? "none" : ("translateY(" + q2Dy + "px)");
+
+    var ruleP = quintOut(span(lt, 0.95, 1.75));
+    m5Rule.style.width = Math.round(96 * ruleP) + "px";
+    m5Rule.style.opacity = clamp(ruleP * 1.35, 0, 0.90).toFixed(4);
+
+    var subIn = quintOut(span(lt, 1.15, 1.92));
+    var subDy = Math.round(lerp(12, 0, subIn));
+    m5Sub.style.opacity = subIn.toFixed(4);
+    m5Sub.style.transform = subDy === 0 ? "none" : ("translateY(" + subDy + "px)");
+
+    var crIn = quintOut(span(lt, 1.38, 2.15));
+    var crDy = Math.round(lerp(10, 0, crIn));
+    m5Credit.style.opacity = crIn.toFixed(4);
+    m5Credit.style.transform = crDy === 0 ? "none" : ("translateY(" + crDy + "px)");
+  }
+
+  window.reelDraw = function (t) {
+    t = clamp(Number(t) || 0, 0, BEAT.end);
+    drawCanvas(t);
+    renderMovements(t);
+    renderFinale(t);
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

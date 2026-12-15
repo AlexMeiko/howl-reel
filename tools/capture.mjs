@@ -127,6 +127,7 @@ function parseArgs(argv) {
     duration: null,
     width: null,
     height: null,
+    scale: 1,
     edge: null,
     timeout: 20000,
     crf: 14,
@@ -173,6 +174,7 @@ function parseArgs(argv) {
     else if (a === "--duration") args.duration = Number(next());
     else if (a === "--width") args.width = Number(next());
     else if (a === "--height") args.height = Number(next());
+    else if (a === "--scale" || a === "--dpr") args.scale = Number(next());
     else if (a === "--edge" || a === "--browser") args.edge = next();
     else if (a === "--timeout") args.timeout = Number(next());
     else if (a === "--crf") args.crf = Number(next());
@@ -635,7 +637,7 @@ function chromeFlags(args) {
     "--disable-background-timer-throttling",
     "--disable-renderer-backgrounding",
     "--disable-backgrounding-occluded-windows",
-    "--force-device-scale-factor=1",
+    "--force-device-scale-factor=" + (Number.isFinite(args.scale) && args.scale > 0 ? args.scale : 1),
     "--remote-debugging-port=0",
   ];
   const isRoot = typeof process.getuid === "function" && process.getuid() === 0;
@@ -903,12 +905,16 @@ async function readReel(cdp, args) {
   }
   const duration = meta.duration;
   const fps = args.fps || meta.fps || 30;
-  const width = args.width || meta.width || 1280;
-  const height = args.height || meta.height || 720;
+  const cssWidth = args.width || meta.width || 1920;
+  const cssHeight = args.height || meta.height || 1080;
+  const scale = args.scale == null ? 1 : Number(args.scale);
+  if (!Number.isFinite(scale) || scale <= 0 || scale > 4) die("bad --scale " + args.scale + " (expected 0 < scale <= 4)");
+  const width = Math.round(cssWidth * scale);
+  const height = Math.round(cssHeight * scale);
   if (width % 2 || height % 2) die("width/height must be even for yuv420p, got " + width + "x" + height);
   if (!(fps > 0 && fps <= 60)) die("bad fps " + fps);
   if (!(duration > 0)) die("duration must be > 0, got " + duration);
-  return { ...meta, duration, fps, width, height };
+  return { ...meta, duration, fps, width, height, cssWidth, cssHeight, scale };
 }
 
 async function settleSeek(cdp) {
@@ -921,9 +927,9 @@ async function settleSeek(cdp) {
 
 async function preparePage(cdp, reel, htmlPath, args) {
   await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: reel.width,
-    height: reel.height,
-    deviceScaleFactor: 1,
+    width: reel.cssWidth || reel.width,
+    height: reel.cssHeight || reel.height,
+    deviceScaleFactor: reel.scale || 1,
     mobile: false,
   });
   const injected = await evaluate(cdp, SEEK_HELPER + "\n" + KIT_HELPER);
@@ -1773,6 +1779,7 @@ async function main() {
   --screencast  CPU only: Page.startScreencast (lossless PNG) instead of per-frame captureScreenshot; ignored with --gpu
   --fps overrides window.REEL.fps
   --width --height change the viewport only; they do not scale .stage
+  --scale N    HiDPI deviceScaleFactor (e.g. 1.5 renders a 1280x720 scene natively at 1920x1080)
   --timeout N  page-load timeout in ms (default 20000)
   --duration must match window.REEL.duration; a mismatch is an error, not a trim
   --out must be a .mp4 path

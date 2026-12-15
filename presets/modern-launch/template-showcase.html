@@ -3,7 +3,7 @@
   全库总览快节奏成片：presets/modern-launch/template-showcase.html
   60 fps · 22.00s · 1280×720 · 混合版式（横屏四宫格 2×2 × 4 屏 + 双屏大卡 1×2 × 5 屏）
   全部 26 套可 Seek 动效按最佳画幅比（16:9 宽屏 / 1:1 大画幅）与明暗极性精准排布，100% Pure f(t)：
-    Intro  (0.00–1.55s, Dark) : 啸月银狼月蚀揭示 + Lucky Reel Library · 26 套 60fps 全览
+    Intro  (0.00–1.55s, Dark) : 啸月银狼月蚀揭示 + 啸月 · Howl · 26 套 60fps 全览
     Beat 1 (1.55–3.75s, Lgt)  : [2×2 横屏四宫格] 01 标题裁切揭示 · 02 分段时序折线 · 03 胶囊变形浮层 · 05 指标图表切换
     Beat 2 (3.75–5.50s, Drk)  : [1×2 双屏大卡]   04 极性匹配转场 · 07 几何品牌演绎
     Beat 3 (5.50–7.70s, Lgt)  : [2×2 横屏四宫格] 06 Bento数据看板 · 09 条形竞赛 · 10 节点图连线 · 17 终端回放
@@ -13,12 +13,12 @@
     Beat 7 (13.40–15.15s,Lgt) : [1×2 双屏大卡]   11 描边自绘 · 19 马赛克揭示
     Beat 8 (15.15–16.90s,Drk) : [1×2 双屏大卡]   20 粒子聚合 · 22 全息投影
     Beat 9 (16.90–19.10s,Drk) : [2×2 横屏四宫格] 23 玻璃拟态 · 24 霓虹灯管 · 25 故障文字 · 26 VHS失真
-    Outro  (19.10–22.00s,Drk) : 啸月银狼 + Lucky 常驻 + 生活就像海洋 / 只有意志坚强的人 / 才能到达彼岸
+    Outro  (19.10–22.00s,Drk) : 啸月银狼 + Howl 常驻 + 生活就像海洋 / 只有意志坚强的人 / 才能到达彼岸
 -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<title>Lucky Reel Library · 26 套动效 60fps 混合快剪全览</title>
+<title>啸月 · Howl · 26 套动效 60fps 混合快剪全览</title>
 <script>
   (function () {
     var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
@@ -233,7 +233,7 @@
           <g id="inStars"></g>
         </g>
       </svg>
-      <div class="intro-word">Lucky Reel Library</div>
+      <div class="intro-word">啸月 · Howl</div>
     </div>
     <div class="intro-meta" id="introMeta">
       <div class="intro-sub-mask"><div class="intro-sub" id="introSub">26 套 60fps 动效快剪全览 · 全部实时 Pure f(t) 渲染</div></div>
@@ -464,7 +464,7 @@
     </div>
   </div>
 
-  <!-- ==================== OUTRO (19.10–22.00s): Lucky 常驻 + 三句 ==================== -->
+  <!-- ==================== OUTRO (19.10–22.00s): Howl 常驻 + 三句 ==================== -->
   <div class="scene" id="scOutro">
     <div class="out-halo" id="outHalo"></div>
     <div class="out-lockup" id="outLockup">
@@ -482,7 +482,7 @@
           <g id="outStars"></g>
         </g>
       </svg>
-      <div style="padding-left:18px;font-size:68px;font-weight:700;letter-spacing:-0.03em;color:#ffffff;">Lucky</div>
+      <div style="padding-left:18px;font-size:68px;font-weight:700;letter-spacing:-0.03em;color:#ffffff;">Howl</div>
     </div>
     <div class="out-meta">
       <div class="out-qslot">
@@ -1012,7 +1012,7 @@
     c.fillStyle = "#f7f5ef"; c.beginPath(); c.roundRect(62, 108, W - 124, 360, 18); c.fill();
     c.strokeStyle = "rgba(15,17,21,0.06)"; c.lineWidth = 1; c.stroke();
     c.fillStyle = "#9da3ac"; c.font = "600 13px " + MONO_FONT; c.textAlign = "left";
-    c.fillText("DOC #2026-LUCKY-REEL", 92, 150);
+    c.fillText("DOC #2026-HOWL-REEL", 92, 150);
     c.fillStyle = "#e6e4dc"; c.fillRect(92, 174, 240, 8); c.fillRect(92, 194, 180, 8);
     c.fillRect(92, 392, 280, 8); c.fillRect(92, 412, 210, 8);
     if (lt > T_IMP) {
@@ -1427,7 +1427,7 @@
     scB9.style.opacity = b9Op.toFixed(3);
     if (b9Op > 0.001) renderB9(Math.max(0, t - 16.94));
 
-    /* ===== OUTRO (19.10–22.00s): 啸月银狼 + Lucky 常驻 + 三句 ===== */
+    /* ===== OUTRO (19.10–22.00s): 啸月银狼 + Howl 常驻 + 三句 ===== */
     scOutro.style.opacity = outIn.toFixed(3);
     if (outIn > 0.001) {
       var oIn = quintOut(span(t, 19.06, 19.56));

@@ -1,9 +1,9 @@
 ---
 name: reel
-description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己写页面、截帧、看抽帧、改。开工先按片型路由（科普/讲解/数据叙事 vs 宣传片/产品发布/品牌片）；有配音时严格先定稿文案 → TTS → 量时长排时间轴 → 再画，无配音/BGM 卡点片按拍点直画。风格与任意偶数画幅由内容自选。产物写当前工作区 reel-out/，不要写进技能目录。不要用于写实影视，也不要只出一张静图。出片本身不要外包给外部代理；查资料可用子代理。"
+description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己写页面、截帧、看抽帧、改。开工前先做环境/字体预检，并与用户确认画幅比例、分辨率（默认 1920×1080）、帧率（默认推荐 60fps）、片型（科普讲解 / 宣传发布 / 概念创意）与视觉写实度；有配音时严格先定稿文案 → TTS → 量时长排时间轴 → 再画，无配音/BGM 卡点片按拍点直画。产物写当前工作区 reel-out/，不要写进技能目录。不要用于写实影视，也不要只出一张静图。出片本身不要外包给外部代理；查资料可用子代理。"
 ---
 
-# Reel — 视觉模型出片
+# 啸月 · Howl（Reel — 视觉模型出片）
 
 **你就是生成器**：自己写 HTML、自己截帧、自己看抽帧、自己改，不要把出片整个交给别的 agent。查资料、找数字可以用子代理。
 
@@ -24,8 +24,9 @@ description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己
 | 视频类型 | 加载片型手册 | 典型特征 |
 |---|---|---|
 | 科普 / 讲解 / 原理架构 / 数据叙事 | [prompt/profiles/explainer.md](prompt/profiles/explainer.md) | 需事实调研与口径核查、口吻确认（科普/娱乐/记录）、图解优先、长片常配 `gbar.json` |
-| 宣传片 / 产品发布 / 品牌片 / 特效展示 | [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) | 无需外部调研、允许标语大字与快节奏切屏、默认关闭 `gbar.json`、优先 `presets/modern-launch/` + 60fps |
-| **公共可选模块：只要本片需要配音/口播** | [prompt/voiceover.md](prompt/voiceover.md) | 无论科普还是带旁白宣传片，有口播就必须读（定稿 → TTS → 量时 → srt → `reel.cue` → 混音）；纯视觉/BGM 片跳过 |
+| 宣传片 / 产品发布 / 品牌片 / 特效展示 | [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) | 无需外部调研、标语大字与快节奏切屏、默认关闭 `gbar.json`、须先对齐界面写实度分级、默认 1080P + 60fps |
+| 概念片 / 品牌愿景 / 创意艺术短片 | [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md) | 不受现有界面束缚，允许无限视觉隐喻、抽象几何与创意世界观表达，默认关闭 `gbar.json`、1080P + 60fps |
+| **公共可选模块：只要本片需要配音/口播** | [prompt/voiceover.md](prompt/voiceover.md) | 无论科普、宣传还是概念片，有口播就必须读（定稿 → TTS → 量时 → srt → `reel.cue` → 混音）；纯视觉/BGM 片跳过 |
 
 > 未来新增其他片型（如教程演示、电商卖点卡等），只需在 `prompt/profiles/` 新增一份小文档并挂入上表即可，公共闭环与技术契约不变。
 
@@ -55,13 +56,22 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
    ```bash
    node <技能目录>/tools/preflight.mjs
    ```
-   - 自动检测 `Node`、浏览器（Windows/macOS/Linux 自动探测，不再要求手动猜路径）、`ffmpeg`/`ffprobe`（支持 `$PWD/.reel-tools/bin/` 与系统 `PATH`）及当前系统的中文字体/无衬线等宽字体。
+   - 自动检测 `Node`、浏览器（Windows/macOS/Linux 自动探测，不再要求手动猜路径）、`ffmpeg`/`ffprobe`（支持 `$PWD/.reel-tools/bin/` 与系统 `PATH`）及当前系统的中文字体/无衬线等宽字体。**跨机渲染提醒**：若在 A 机写页面、B 机（如 Linux 渲染机）导 MP4，应在**实际导出机**也跑一次 `preflight.mjs`，确认中文字体与字重支持一致。
    - **安装征询铁律**：若检测到**缺少必要环境工具**（如导出 MP4 所需的 `ffmpeg`/`ffprobe`、浏览器），或检测到**缺少优质字体 / 有效果更佳的 SIL OFL 1.1 开源字体**（如 Linux 缺 `Noto Sans CJK SC` / 无衬线等宽字体，或可引入 `Inter` / `JetBrains Mono` / 思源黑体提升观感），**必须先询问用户二选一**：
      - **选项 A（系统安装）**：安装到操作系统（并在必要时配置系统环境变量 `PATH` 或系统字体库），全机通用；
      - **选项 B（仅留工作目录）**：仅下载/解压留在当前工作目录（例如 `$PWD/.reel-tools/bin/` 或 `$PWD/.reel-tools/fonts/`），不污染系统环境与环境变量（`capture.mjs` 会自动发现 `$PWD/.reel-tools/bin/ffmpeg`）。
    - 严禁未经用户同意擅自安装系统软件、修改环境变量，也严禁将商业系统字体（如微软雅黑、苹方、Consolas）拷贝进技能或项目 git 仓库。
 
-2. **开面板（可选；无头/批处理子代理加 `--no-open` 或跳过）**：
+2. **开工规格与写实度确认（写 HTML 前必确认，若用户未在首句给全则一次问齐）**：
+   - **画幅比例与分辨率**：默认推荐 **`16:9 · 1920×1080`（1080P）**（竖屏默认 `9:16 · 1080×1920`、信息流 `3:4 · 1080×1440`、方屏 `1:1 · 1080×1080`、超宽 `21:9 · 2560×1080`，支持任意偶数宽高；除非用户明确要求轻量草稿，否则不要默认落到 720P）。
+   - **帧率（FPS）**：**默认推荐 `60 fps`**（丝滑物理缓动与快节奏切屏表现最佳；仅在用户受限于算力、导出耗时或平台约束时选用 `30 fps`）。
+   - **片型、声音与封面**：确认片型（科普讲解 / 产品宣传 / 概念创意）、声音模式（有配音口播 vs 纯视觉/BGM 卡点，以及目标时长）、是否需要额外出平台静帧封面。
+   - **视觉写实度分级（涉及真实软件 / 产品界面时必确认）**：
+     - **L1 真机写实（True-to-UI）**：严格还原真实产品界面（依赖用户提供的真实截图、录屏或界面布局），**严禁凭空捏造长得像真软件但实际不同的 UI**；
+     - **L2 风格化抽象（Stylized / Abstracted）**：真实架构、功能、数据与文案 + 抽象动效卡片 / 图表 / 概念化微件表达，不伪装成真实软件截图；
+     - **L3 概念创意（Concept / Creative）**：不受现有产品 UI 约束，允许无限视觉隐喻与创意发挥（加载 [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md)）。
+
+3. **开面板（可选；无头/批处理子代理加 `--no-open` 或跳过）**：
    - **macOS / Linux (bash)**：
      ```bash
      OUT="$PWD/reel-out"; mkdir -p "$OUT"
@@ -94,31 +104,33 @@ node <技能目录>/tools/capture.mjs reel-out/scene.html --at 0,3.4,7.7,15.4 --
 # 4) 正/倒序 Seek 逐像素 SHA-256 确定性校验（无需 ffmpeg；未传 --at 时自动用 probeAt 或五分位）
 node <技能目录>/tools/capture.mjs reel-out/scene.html --check-determinism [--at 0,3.4,7.7,15.4]
 
-# 5) 真实 DOM 盒模型版面审计（悬浮气泡/装饰光斑加 data-reel-overlay 豁免重叠告警）
+# 5) 真实 DOM 盒模型版面审计（1080P 默认安全区 y[140,944]，--strict 同时要求下空档 <= 15%*height 即 162px；悬浮气泡/装饰光斑加 data-reel-overlay 豁免重叠告警）
 node <技能目录>/tools/layout-audit.mjs --step 0.5 --strict reel-out/scene.html
 
 # 6) 全量导出 MP4（需要 ffmpeg/ffprobe；缺 ffmpeg 会立即失败报错，不白截帧）
-node <技能目录>/tools/capture.mjs reel-out/scene.html --out reel-out/scene.mp4 --qa-dir reel-out/qa --jobs 4
+#    注：若页面采用 1280×720 逻辑画布 + 2× Retina Canvas，可加 --scale 1.5 原生矢量光栅化导出 1920×1080
+node <技能目录>/tools/capture.mjs reel-out/scene.html --out reel-out/scene.mp4 --qa-dir reel-out/qa --jobs 4 [--scale 1.5]
 
 # 7) 成片 MP4 终检抽帧（自动将末帧压到 dur - 0.02s 避免 EOF 空帧）
 node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --qa-dir reel-out/scene-mp4-qa
 ```
 
-3. **加载规范与参考**：
+4. **加载规范与参考**：
    - 必读公共技术规范 [prompt/generation.md](prompt/generation.md) + 上表对应的 **1 份片型手册**。
    - 若本片有配音/口播，同时读 [prompt/voiceover.md](prompt/voiceover.md)（**有口播就还不能画**）。
    - 需要现代极简产品/发布/科普视觉基线时，优先参考 [presets/README.md](presets/README.md)（`presets/modern-launch/` 令牌、缓动与全片/封面模板）与 [mechanics/INDEX.md](mechanics/INDEX.md) 顶部 7 个现代首选机制；配色由你定，合用就沿用。
-4. **前期筹备与时间轴锁定**：
+5. **前期筹备与时间轴锁定**：
    - 科普/讲解片：按 [prompt/profiles/explainer.md](prompt/profiles/explainer.md) 完成调研、大纲、分点资料与口径核查。
-   - 宣传/发布片：按 [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) 对齐卖点、品牌标识、画幅帧率与分幕拍点写进 `brief.md`。
+   - 宣传/发布片：按 [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) 对齐卖点、写实度等级、品牌标识、画幅帧率与分幕拍点写进 `brief.md`。
+   - 概念/创意片：按 [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md) 对齐核心意象、情绪弧线、关键金句与拍点表写进 `brief.md`。
    - 有配音时：严格按 [prompt/voiceover.md](prompt/voiceover.md) 定稿台词 → TTS → 量时 `timeline.json` → 生成 `part-NN.srt` 后再画；无配音/BGM 卡点片直接定拍点表。
-5. **写自包含 HTML**：写 `reel-out/part-01.html`（单段可叫 `scene.html`）。有配音时画面时刻优先用 `reel.cue(n, d)`；无配音时用集中式拍点常量，并在 `window.REEL.probeAt` 列出各幕与转场关键秒数供 `--probe` / `--check-determinism` 自动覆盖。数字用字面量数组；后段抄索引里的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
-6. **导出前自检**：
+6. **写自包含 HTML**：写 `reel-out/part-01.html`（单段可叫 `scene.html`）。有配音时画面时刻优先用 `reel.cue(n, d)`；无配音时用集中式拍点常量，并在 `window.REEL.probeAt` 列出各幕与转场关键秒数供 `--probe` / `--check-determinism` 自动覆盖。数字用字面量数组；后段抄索引里的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
+7. **导出前自检**：
    - 多段时写 `reel-out/parts.json`（`{"parts":[{"id":"part-01","chapter":"开场"}]}`），跑 `python3 tools/check-parts.py --root reel-out` 一次对齐各段 `REEL.duration` / `offset` 与 timeline、srt 条数。
    - 依次跑 `--probe`（或 `--at`）看图、`--check-determinism` 验正/倒序 SHA-256、以及 `layout-audit.mjs --strict` 审盒模型。
-7. **全量导出**：`--jobs` 就是并行窗口数，不要超过核数；`--browsers` 默认 `ceil(jobs / WINDOWS_PER_BROWSER)`，而 `WINDOWS_PER_BROWSER = 2`（见 `tools/capture.mjs`，那里有实测：4 窗/浏览器 305s、2 窗 218.7s、1 窗 219.9s 但内存翻倍，故取 2）。所以 **8 核 = 8 窗口 = 4 个浏览器进程 / 约 48 个 chromium 子进程**。多浏览器是刻意的：每个浏览器一个 CDP endpoint、一个 GPU 进程、一套 renderer 配额，`slices` 按 `started[i % started.length]` 分派，一个浏览器挂了只丢它那几片。
+8. **全量导出**：`--jobs` 就是并行窗口数，不要超过核数；`--browsers` 默认 `ceil(jobs / WINDOWS_PER_BROWSER)`，而 `WINDOWS_PER_BROWSER = 2`（见 `tools/capture.mjs`，那里有实测：4 窗/浏览器 305s、2 窗 218.7s、1 窗 219.9s 但内存翻倍，故取 2）。所以 **8 核 = 8 窗口 = 4 个浏览器进程 / 约 48 个 chromium 子进程**。多浏览器是刻意的：每个浏览器一个 CDP endpoint、一个 GPU 进程、一套 renderer 配额，`slices` 按 `started[i % started.length]` 分派，一个浏览器挂了只丢它那几片。
    **调并行度请只动 `--jobs`，让 `--browsers` 保持默认比例；不要为了省内存把 8 个窗口塞进 1 个浏览器。**
-   但 `--jobs` 要按内存定，不能无脑满核（实测 1080×1920 / 30fps）：chromium 8 窗口 ≈ 1.6 GB，ffmpeg（`libx264 -crf 14`，默认 medium + 8 线程）≈ 0.53 GB，`capture.mjs` ≈ 44 MB。内存 ≥ 8 GB 用 `--jobs $(nproc)`；~4 GB 用 `--jobs 4`（2 浏览器 / 4 窗口）；≤ 2 GB 用 `--jobs 2`。`SwapFree` 在掉就说明已经过头了——换页打到磁盘比少开几个窗口慢得多。
+   但 `--jobs` 要按内存定，不能无脑满核（实测 1080×1920 / 30fps）：chromium 8 窗口 ≈ 1.6 GB，ffmpeg（`libx264 -crf 14`，默认 medium + 8 线程）≈ 0.53 GB，`capture.mjs` ≈ 44 MB。内存 ≥ 8 GB 用 `--jobs $(nproc)`（Linux 上建议用 `LC_ALL=C free -m` 探测内存，避免中文 locale 下 `awk '/Mem:/'` 漏匹配）；~4 GB 用 `--jobs 4`（2 浏览器 / 4 窗口）；≤ 2 GB 用 `--jobs 2`。`SwapFree` 在掉就说明已经过头了——换页打到磁盘比少开几个窗口慢得多。
    `--preset` 是 x264 preset（默认 `medium`）；更快 preset 不一定更快或更凉。同 CRF 下画面差异通常很小（v30 上 ultrafast vs medium SSIM 0.999996 / PSNR 74 dB），但文件约 3×，成片仍用 medium。
    帧目录是 `--out` 旁的 `.frames-*`，不在 `/tmp`。流式导出（`REEL_STREAM=1`，默认，边截边编码进 ffmpeg stdin）时磁盘只留 QA 抽帧那几张；`--keep-frames` / `--frames-dir` 才全量落盘（1080×1920 单段约 1.0 GB）。进度和完整性校验用内存计数器，不再数目录文件。非流式（`REEL_STREAM=0`）仍全量写帧再编码。浏览器 profile 默认优先放 `--out` / `--qa-dir` 旁（仅当该盘支持符号链接；NTFS/FAT 会自动退到 `~/.cache/reel`），用完即删；可用 `--work-dir DIR` / `REEL_WORK_DIR` 指定（如 `/data/tmp`），`layout-audit` 用 `--work-dir=DIR`。不要放 `/tmp`（小内存机器上常是 tmpfs，直接吃 RAM）。导出后读 `qa-*.png` + `qa.json`。这一段画面不对，只改这一段再导，最多 3 轮。总时长、章节、字幕或 `gbar.json` 变了，烧进画面的段都要重导。画面互不依赖、且这些全局量已定的段可以同时导出。
 
@@ -135,26 +147,26 @@ node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --qa-dir ree
 
    `--gpu` 是有头启动；本工具不提供 headless GPU 路径（默认 headless 固定走软件渲染）。用了 `--gpu` / `--gpu-backend` / `--ozone` 时，stderr 会打 `[reel] browser flags: ...` 和 `[reel] gpu: <deviceString>`；用实际值判断，不要照搬经验。`--gpu` 等价于 `REEL_GPU=1`。
    GPU 截图的瓶颈是每帧固定的同步等待（GPU 合成下 1×1 也要 ~190 ms），`Page.captureScreenshot` 已默认 `optimizeForSpeed: true`（像素不变，编码更快）。`--software-composite` 让最终合成走 CPU：v30 实测普通 DOM 页 4/2 导出 20s→22s（更慢）、单浏览器 37s→36s；重渲染页 53s→47s（与 CPU 持平）。它只改合成路径；成片用前先抽一帧和默认路径做像素对比（v30 上 DOM/Canvas 抽帧逐字节一致，但不保证所有页面）。普通页别开；重渲染/WebGL 页可以试，按页面实测。页面不依赖 WebGL 时，默认软件模式通常更快（v30 4/2：CPU 19s vs GPU 20s）。`--screencast` 默认关：v30 CPU 4/2 300 帧 27→25s（−7%），PNG 与默认路径 SSIM 1.0；GPU 下反而 22→25s 且 SSIM 0.999892，所以 `--gpu` 时自动回退默认路径；静态帧会超时回退 captureScreenshot。JPEG/缩放只适合 QA 静帧，不适合成片帧。实测数据（某设备，供判断、不是规则）：GPU 渲染快 46%、截图慢 28%、单帧总计慢 14%；4 窗口并发时 GPU 3.76×、软件 1.85×。换机器/驱动/浏览器版本都要重测。
-8. **拼接与混音**：多段时 `concat.mjs` 拼接；有配音或 BGM 时再 `mux.mjs` 混音（响度与单/双声道规范见 [prompt/voiceover.md](prompt/voiceover.md)）。
-9. **成片抽帧终检（不可省，含各段衔接点）**：查接缝、字幕、`gbar` 连续性（若启用）、首末帧。
-10. **封面（按需）**：投放内容平台时出两张，和成片同一套皮，各自重排，不要把 16:9 裁成 3:4：
+9. **拼接与混音**：多段时 `concat.mjs` 拼接；有配音或 BGM 时再 `mux.mjs` 混音（响度与单/双声道规范见 [prompt/voiceover.md](prompt/voiceover.md)）。
+10. **成片抽帧终检（不可省，含各段衔接点）**：查接缝、字幕、`gbar` 连续性（若启用）、首末帧。
+11. **封面（按需）**：投放内容平台时出两张，和成片同一套皮，各自重排，不要把 16:9 裁成 3:4：
     - `cover-16x9.html`（1920×1080）与 `cover-3x4.html`（1080×1440）；静帧 `REEL.duration = 1`，`reelDraw(0)` 即完整封面，不放进度条、字幕、时长。
     - 两张分开截：`--at 0 --qa-dir reel-out/cover-16x9` 与 `--qa-dir reel-out/cover-3x4`，把 `at-00-0_00s.png` 交付成 `cover-16x9.png` / `cover-3x4.png`，不要导成片。
-11. **交付**：成片路径、封面路径（若有）、分段/拍点摘要、口径说明（若有）与成片抽帧结论。
+12. **交付**：成片路径、封面路径（若有）、规格参数（分辨率/帧率/时长）、分段/拍点摘要、口径说明（若有）与成片抽帧结论。
 
 ## 契约
 
 输出**一个**自包含 HTML：
 
-1. `window.REEL = { duration, fps, width, height, offset?, probeAt? }`。有配音时 `duration` 等于该段 `timeline.json` 的 `duration`，末句留白已含在内，不要再加 0.4 秒；宽高偶数；`fps` 推荐 `60`（可被 `capture.mjs --fps` 覆盖；仅当画面本身需要展示帧率指标时才动态读 `window.REEL.fps`，真实业务宣传片不要把 `1280×720 · 60fps` 这类渲染元数据硬印进产品 UI）。`probeAt` 为可选非视觉秒数数组，供无口播宣传片的 `--probe` 与 `--check-determinism` 自动覆盖关键拍点。`offset` 是写进页面的字面量，等于前面各段时长之和；前面变了，后面的 HTML 和 MP4 一起过期。
-2. 画面在 `.stage`，尺寸 = width×height，不用 `vw/vh`。`width/height` 就是成片像素（任意偶数宽高均可，不限于 16:9 或 9:16，支持 1:1 / 3:4 / 4:5 / 4:3 / 21:9 等自定义比例，自适应写法见 `presets/modern-launch/template-adaptive.html`），没有倍率；`.stage` 必须等于它。模板里的 1280×720 只是默认画布。文件名不影响分辨率。`--width` / `--height` 只改视口，不会把舞台放大。
+1. `window.REEL = { duration, fps, width, height, offset?, probeAt? }`。有配音时 `duration` 等于该段 `timeline.json` 的 `duration`，末句留白已含在内，不要再加 0.4 秒；宽高偶数且**横屏默认 1080P（`1920×1080`）**；`fps` **默认推荐 `60`**（可被 `capture.mjs --fps` 覆盖；仅当画面本身需要展示帧率指标时才动态读 `window.REEL.fps`，真实业务宣传片不要把 `1920×1080 · 60fps` 这类渲染元数据硬印进产品 UI）。`probeAt` 为可选非视觉秒数数组，供无口播宣传片的 `--probe` 与 `--check-determinism` 自动覆盖关键拍点。`offset` 是写进页面的字面量，等于前面各段时长之和；前面变了，后面的 HTML 和 MP4 一起过期。
+2. 画面在 `.stage`，尺寸 = width×height，不用 `vw/vh`。`width/height` 是逻辑舞台像素（默认 `1920×1080`，任意偶数宽高均可，不限于 16:9 或 9:16，支持 1:1 / 3:4 / 4:5 / 4:3 / 21:9 等自定义比例，自适应写法见 `presets/modern-launch/template-adaptive.html`）；`.stage` 必须等于它。文件名不影响分辨率。`--width` / `--height` 只改视口，不会把舞台放大；若需把旧的 720p 逻辑画布原生 HiDPI 光栅化输出 1080p，请用 `capture.mjs --scale 1.5`。
 3. 运动只能来自 CSS/WAAPI（`fill: both`，禁 `infinite`）、`reelDraw(t)`、`reelSeek(t)`。口播走 srt；底部章节进度条走 `gbar.json` + `REEL.offset`（要么不用，不要手画，不要 `REEL.chapters`）。
 4. 禁 `Date.now()` / `performance.now()` / 无时钟 rAF。rAF 只读 `window.__reelTime`。
 5. 系统字体；不要外链字体 / `<video>` / 随机数当主运动。
 6. 不要把技能目录（含 `examples/`、`mechanics/`）、`scratch/` 当输出路径。产物写 `$PWD/reel-out/`。
 
 样例只抄契约：[examples/contract.html](examples/contract.html)。不要抄它的样子。
-现代成片视觉与模板预置：[presets/README.md](presets/README.md)（含 `modern-launch` 设计令牌、缓动库、产品发布/科普/全览模板与 16:9 / 3:4 封面模板）。
+现代成片视觉与模板预置：[presets/README.md](presets/README.md)（含 `modern-launch` 设计令牌、缓动库、产品发布/科普/自适应/L3 概念/全览模板与 16:9 / 3:4 封面模板）。
 
 **某种运动不知道怎么写才 seekable**：[mechanics/INDEX.md](mechanics/INDEX.md) 有 26 个可精确 seek 的特效参考实现（优先看前 7 个现代视频首选机制；后 19 个传统/特定题材机制按需选用）。
 机制直接拿去用；**配色按题材由你定** —— 合用就沿用，不合用再换，机制不受影响。
@@ -181,8 +193,8 @@ node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --qa-dir ree
 
 ## 路由
 
-- 默认本技能：科普/流程/架构讲解、产品发布/品牌宣传片、数据/UI 演示做成会动的片。
-- 具体片型细则 → [prompt/profiles/explainer.md](prompt/profiles/explainer.md) / [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md)；有配音/口播 → [prompt/voiceover.md](prompt/voiceover.md)。
+- 默认本技能：科普/流程/架构讲解、产品发布/品牌宣传片、概念创意短片、数据/UI 演示做成会动的片。
+- 具体片型细则 → [prompt/profiles/explainer.md](prompt/profiles/explainer.md) / [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) / [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md)；有配音/口播 → [prompt/voiceover.md](prompt/voiceover.md)。
 - 某种运动不知道怎么写才 seekable → [mechanics/INDEX.md](mechanics/INDEX.md)；不确定写法会不会坏先看 `mechanics/_shared/anti-patterns/`。
 - 只要一张静态流程图/架构图：不要用本技能出 MP4。
 - 数学证明逐步变换：Manim。
