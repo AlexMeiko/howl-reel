@@ -784,31 +784,95 @@
 
   /* ==================== BEAT 2 (1×2 双屏大卡 · 1.75s): 04 07 ==================== */
   function renderB2(lt) {
-    /* 04 极性匹配转场 (565×564 大画幅) */
+    /* 04 极性匹配转场 (565×564 大画幅：真实浅场界面按钮胶囊扩张 → 暗场承接 → 垂幕翻白) */
     var g = CV["04"], c = begin(g), W = g.w, H = g.h;
-    var f1 = quartInOut(span(lt, 0.22, 0.76)), f2 = quartInOut(span(lt, 1.02, 1.48));
+    var f1 = quartInOut(span(lt, 0.36, 0.90));
+    var f2 = quartInOut(span(lt, 1.04, 1.54));
     var bx = 28, by = 68, bw = W - 56, bh = H - 96;
+    var cx4 = bx + bw / 2, cy4 = by + bh / 2;
+
     c.save(); c.beginPath(); c.roundRect(bx, by, bw, bh, 18); c.clip();
-    c.fillStyle = "#f2f2ee"; c.fillRect(bx, by, bw, bh);
-    var pw4 = lerp(164, bw, f1), ph4 = lerp(52, bh, f1), pr4 = lerp(26, 0, span(f1, 0.65, 1.0));
-    c.fillStyle = "#0a0a0d";
-    c.beginPath(); c.roundRect(bx + (bw - pw4)/2, by + (bh - ph4)/2, pw4, ph4, pr4); c.fill();
-    if (f2 > 0.005) {
-      c.fillStyle = "#f2f2ee";
-      var topY = by + bh * (1 - f2);
-      c.fillRect(bx, topY, bw, bh * f2);
+
+    /* 阶段 1：浅场真实微缩界面 + 居中交互按钮胶囊（明确交代黑色胶囊的 UI 来源，零叠字） */
+    c.fillStyle = "#f7f8fa"; c.fillRect(bx, by, bw, bh);
+    /* 顶部极简窗口状态栏 */
+    c.fillStyle = "rgba(17,18,20,0.045)"; c.fillRect(bx, by, bw, 40);
+    c.strokeStyle = "rgba(17,18,20,0.07)"; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(bx, by + 40); c.lineTo(bx + bw, by + 40); c.stroke();
+    for (var di4 = 0; di4 < 3; di4++) {
+      c.fillStyle = "rgba(17,18,20,0.16)";
+      c.beginPath(); c.arc(bx + 22 + di4 * 14, by + 20, 3.6, 0, Math.PI * 2); c.fill();
     }
-    var darkMid = f1 > 0.48 && f2 < 0.48;
+    c.textAlign = "right"; c.fillStyle = "#6b7078"; c.font = "600 11px " + MONO_FONT;
+    c.fillText("LIGHT UI · SCENE A", bx + bw - 18, by + 24);
+
+    /* 浅场主标题与说明（稳定位于按钮胶囊上方，绝不被胶囊遮挡） */
+    var s1Fade = 1 - span(f1, 0.04, 0.36);
+    c.save(); c.globalAlpha = s1Fade;
     c.textAlign = "center";
-    c.fillStyle = darkMid ? "#2fd496" : "#0fa968";
-    c.font = "700 13px " + MONO_FONT;
-    c.fillText(f2 > 0.48 ? "CURTAIN WIPE · LIGHT" : (darkMid ? "PILL FLOOD · DARK" : "MATCH-CUT SEED"), W/2, by + bh/2 - 34);
-    c.fillStyle = darkMid ? "#f5f5f7" : "#111214";
-    c.font = "700 32px " + UI_FONT;
-    c.fillText(f2 > 0.48 ? "垂幕翻白 · 浅场" : (darkMid ? "胶囊铺屏 · 暗场" : "同源极性锚点"), W/2, by + bh/2 + 12);
-    c.fillStyle = darkMid ? "rgba(245,245,247,0.55)" : "#6b7078";
-    c.font = "500 14px " + UI_FONT;
-    c.fillText(FPS + "fps 无黑场硬切 · 视觉焦点连续锁死", W/2, by + bh/2 + 52);
+    c.fillStyle = "#0fa968"; c.font = "700 12px " + MONO_FONT;
+    c.fillText("MATCH-CUT · UI TRIGGER", cx4, cy4 - 72);
+    c.fillStyle = "#111214"; c.font = "700 30px " + UI_FONT;
+    c.fillText("浅场交互按钮", cx4, cy4 - 30);
+    c.fillStyle = "#6b7078"; c.font = "500 14px " + UI_FONT;
+    c.fillText("点击胶囊直接延展为暗场底色", cx4, cy4 + 4);
+    c.restore();
+
+    /* 阶段 2：按钮胶囊从原位 (cy4 + 62, 188×46) 平滑扩张铺满整卡并裁切揭示暗场内容 */
+    var btnW = 188, btnH = 46, btnCy = cy4 + 62;
+    var pw4 = lerp(btnW, bw, f1), ph4 = lerp(btnH, bh, f1);
+    var pcy4 = lerp(btnCy, cy4, f1);
+    var pr4 = lerp(23, 0, span(f1, 0.62, 1.0));
+    var px4 = cx4 - pw4 / 2, py4 = pcy4 - ph4 / 2;
+
+    c.save();
+    c.beginPath(); c.roundRect(px4, py4, pw4, ph4, pr4);
+    c.fillStyle = "#090b10"; c.fill();
+    c.clip();
+
+    /* 胶囊收缩态内部按钮文字（扩张初期平滑隐去） */
+    var btnLblA = 1 - span(f1, 0.0, 0.24);
+    if (btnLblA > 0.01) {
+      c.save(); c.globalAlpha = btnLblA;
+      c.fillStyle = "#2fd496";
+      c.beginPath(); c.arc(cx4 - 52, pcy4, 4.2, 0, Math.PI * 2); c.fill();
+      c.textAlign = "center"; c.fillStyle = "#f5f5f7"; c.font = "600 14px " + UI_FONT;
+      c.fillText("切换暗场  →", cx4 + 8, pcy4 + 5);
+      c.restore();
+    }
+
+    /* 暗场承接内容（严格裁切在扩张胶囊内，展开过半后柔和浮现） */
+    var darkIn = quintOut(span(f1, 0.42, 0.96));
+    if (darkIn > 0.01) {
+      c.save(); c.globalAlpha = darkIn;
+      var dy4 = lerp(18, 0, darkIn);
+      c.textAlign = "center";
+      c.fillStyle = "#2fd496"; c.font = "700 13px " + MONO_FONT;
+      c.fillText("PILL FLOOD · DARK STAGE", cx4, cy4 - 38 + dy4);
+      c.fillStyle = "#ffffff"; c.font = "700 32px " + UI_FONT;
+      c.fillText("胶囊扩张 · 暗场", cx4, cy4 + 8 + dy4);
+      c.fillStyle = "rgba(245,245,247,0.58)"; c.font = "500 14px " + UI_FONT;
+      c.fillText("同一交互元素无缝转为下幕画布", cx4, cy4 + 46 + dy4);
+      c.restore();
+    }
+    c.restore();
+
+    /* 阶段 3：底边垂幕向上翻白（独立裁切浅场文案，真正物理揭幕零跳变） */
+    if (f2 > 0.005) {
+      var topY = by + bh * (1 - f2);
+      c.save();
+      c.beginPath(); c.rect(bx, topY, bw, bh * f2 + 2); c.clip();
+      c.fillStyle = "#ffffff"; c.fillRect(bx, by, bw, bh);
+      c.fillStyle = "rgba(15,169,104,0.16)"; c.fillRect(bx, topY, bw, 2.5);
+      c.textAlign = "center";
+      c.fillStyle = "#0fa968"; c.font = "700 13px " + MONO_FONT;
+      c.fillText("CURTAIN WIPE · LIGHT STAGE", cx4, cy4 - 38);
+      c.fillStyle = "#111214"; c.font = "700 32px " + UI_FONT;
+      c.fillText("垂幕翻白 · 浅场", cx4, cy4 + 8);
+      c.fillStyle = "#6b7078"; c.font = "500 14px " + UI_FONT;
+      c.fillText(FPS + "fps 无黑场硬切 · 视觉焦点连续锁死", cx4, cy4 + 46);
+      c.restore();
+    }
     c.restore();
     c.restore();
 
@@ -1336,17 +1400,6 @@
   var flood6 = document.getElementById("flood6"), flood8 = document.getElementById("flood8");
   var progFill = document.getElementById("progFill");
 
-  function setFlood(el, u) {
-    if (u <= 0.001 || u >= 0.999) {
-      el.style.opacity = "0"; el.style.width = "0px"; el.style.height = "0px";
-    } else {
-      el.style.opacity = "1";
-      el.style.width = lerp(180, 1560, u).toFixed(1) + "px";
-      el.style.height = lerp(64, 1020, u).toFixed(1) + "px";
-      el.style.borderRadius = lerp(32, 0, span(u, 0.55, 1.0)).toFixed(1) + "px";
-    }
-  }
-
   function setCurtain(el, wIn, outDone) {
     var vis = wIn > 0.001 && outDone < 0.999;
     el.style.clipPath = wIn >= 0.999 ? "none" : "inset(" + ((1 - wIn)*100).toFixed(2) + "% 0 0 0)";
@@ -1354,6 +1407,17 @@
     el.style.visibility = vis ? "visible" : "hidden";
     return vis;
   }
+
+  function setDarkCurtain(el, fIn, outDone) {
+    var vis = fIn > 0.001 && outDone < 0.999;
+    el.style.clipPath = fIn >= 0.999 ? "none" : "inset(0 0 " + ((1 - fIn)*100).toFixed(2) + "% 0)";
+    el.style.opacity = vis ? "1" : "0";
+    el.style.visibility = vis ? "visible" : "hidden";
+    return vis;
+  }
+
+  flood2.style.opacity = "0"; flood4.style.opacity = "0";
+  flood6.style.opacity = "0"; flood8.style.opacity = "0";
 
   window.reelDraw = function (t) {
     progFill.style.width = (clamp(t / 21.85, 0, 1) * 100).toFixed(2) + "%";
@@ -1383,45 +1447,33 @@
     var f2 = quartInOut(span(t, 3.65, 3.97));
     if (setCurtain(scB1, w1, f2)) renderB1(Math.max(0, t - 1.62));
 
-    /* ===== BEAT 2 (3.75–5.50s, Dark 1×2) ===== */
-    setFlood(flood2, f2);
+    /* ===== BEAT 2 (3.75–5.50s, Dark 1×2 · 顶部暗幕利落下卷，避免无端弹出黑胶囊) ===== */
     var w3 = quartInOut(span(t, 5.40, 5.70));
-    var b2Op = clamp(span(t, 3.84, 4.00), 0, 1) * (w3 >= 0.999 ? 0 : 1);
-    scB2.style.opacity = b2Op.toFixed(3);
-    if (b2Op > 0.001) renderB2(Math.max(0, t - 3.88));
+    if (setDarkCurtain(scB2, f2, w3)) renderB2(Math.max(0, t - 3.88));
 
     /* ===== BEAT 3 (5.50–7.70s, Light 2×2) ===== */
     var f4 = quartInOut(span(t, 7.60, 7.92));
     if (setCurtain(scB3, w3, f4)) renderB3(Math.max(0, t - 5.56));
 
     /* ===== BEAT 4 (7.70–9.45s, Dark 1×2) ===== */
-    setFlood(flood4, f4);
     var w5 = quartInOut(span(t, 9.35, 9.65));
-    var b4Op = clamp(span(t, 7.79, 7.95), 0, 1) * (w5 >= 0.999 ? 0 : 1);
-    scB4.style.opacity = b4Op.toFixed(3);
-    if (b4Op > 0.001) renderB4(Math.max(0, t - 7.82));
+    if (setDarkCurtain(scB4, f4, w5)) renderB4(Math.max(0, t - 7.82));
 
     /* ===== BEAT 5 (9.45–11.20s, Light 1×2) ===== */
     var f6 = quartInOut(span(t, 11.10, 11.42));
     if (setCurtain(scB5, w5, f6)) renderB5(Math.max(0, t - 9.52));
 
     /* ===== BEAT 6 (11.20–13.40s, Dark 2×2) ===== */
-    setFlood(flood6, f6);
     var w7 = quartInOut(span(t, 13.30, 13.60));
-    var b6Op = clamp(span(t, 11.29, 11.45), 0, 1) * (w7 >= 0.999 ? 0 : 1);
-    scB6.style.opacity = b6Op.toFixed(3);
-    if (b6Op > 0.001) renderB6(Math.max(0, t - 11.32));
+    if (setDarkCurtain(scB6, f6, w7)) renderB6(Math.max(0, t - 11.32));
 
     /* ===== BEAT 7 (13.40–15.15s, Light 1×2) ===== */
     var f8 = quartInOut(span(t, 15.05, 15.37));
     if (setCurtain(scB7, w7, f8)) renderB7(Math.max(0, t - 13.46));
 
     /* ===== BEAT 8 (15.15–16.90s, Dark 1×2) ===== */
-    setFlood(flood8, f8);
     var c9 = cubicInOut(span(t, 16.80, 17.08));
-    var b8Op = clamp(span(t, 15.24, 15.40), 0, 1) * (1 - c9);
-    scB8.style.opacity = b8Op.toFixed(3);
-    if (b8Op > 0.001) renderB8(Math.max(0, t - 15.28));
+    if (setDarkCurtain(scB8, f8, c9)) renderB8(Math.max(0, t - 15.28));
 
     /* ===== BEAT 9 (16.90–19.10s, Deep Dark 2×2) ===== */
     var outIn = cubicInOut(span(t, 19.00, 19.28));

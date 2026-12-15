@@ -44,7 +44,7 @@
     font-size: 18px; color: #6b7078;
   }
 
-  /* 匹配切核心：居中黑胶囊扩张成整个暗场 */
+  /* 匹配切核心：浅场居中交互按钮胶囊扩张成整个暗场 */
   .pill-flood {
     position: absolute;
     left: 640px;
@@ -52,6 +52,23 @@
     background: #0a0a0c;
     transform: translate(-50%, -50%);
     z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .pill-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: #f5f5f7;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .pill-cta i {
+    width: 8px; height: 8px; border-radius: 50%; background: #2fd496; display: inline-block;
   }
 
   /* 场景 2：暗场内容（在胶囊铺满后居中呈现） */
@@ -153,8 +170,8 @@
     <div class="s1-sub" id="s1Sub">上一个画面的主体直接成为下一个画面的底色</div>
   </div>
 
-  <!-- 匹配切黑胶囊 -->
-  <div class="pill-flood" id="pillFlood"></div>
+  <!-- 匹配切黑胶囊（真实按钮触发态） -->
+  <div class="pill-flood" id="pillFlood"><span class="pill-cta" id="pillCta"><i></i>切换暗场 →</span></div>
 
   <!-- 场景 2 -->
   <div class="scene s2" id="s2">
@@ -223,6 +240,7 @@
   var elS1Title = document.getElementById("s1Title");
   var elS1Sub = document.getElementById("s1Sub");
   var elPillFlood = document.getElementById("pillFlood");
+  var elPillCta = document.getElementById("pillCta");
   var elS2Wrap = document.getElementById("s2Wrap");
   var elS3 = document.getElementById("s3");
   var elS3Left = document.getElementById("s3Left");
@@ -245,6 +263,7 @@
     elPillFlood.style.width = p1W.toFixed(2) + "px";
     elPillFlood.style.height = p1H.toFixed(2) + "px";
     elPillFlood.style.borderRadius = p1R.toFixed(2) + "px";
+    elPillCta.style.opacity = (1 - span(flood1, 0.0, 0.22)).toFixed(4);
 
     /* ===== 阶段 2 (1.28-2.90s)：暗场标题浮现 ===== */
     var s2In  = quintOut(span(t, 1.24, 1.82));
