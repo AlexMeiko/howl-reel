@@ -13,9 +13,10 @@
   --ml-font-mono: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono",
                   "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Microsoft YaHei UI", "Noto Sans CJK SC", monospace;
 
-  /* ---------- Dark 暗场极性（也支持直接使用纯黑 #000000 打造 OLED 极致对比） ---------- */
-  --ml-dark-bg: #0a0a0c;
+  /* ---------- Dark 暗场极性（默认纯黑 #000000 极致 OLED 对比；需柔和炭黑时可选 --ml-dark-soft） ---------- */
+  --ml-dark-bg: #000000;
   --ml-dark-pure: #000000;
+  --ml-dark-soft: #0a0a0c;
   --ml-dark-surface: #121317;
   --ml-dark-surface-2: #191b21;
   --ml-dark-border: rgba(255, 255, 255, 0.085);

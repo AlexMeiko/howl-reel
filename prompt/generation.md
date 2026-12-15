@@ -53,7 +53,7 @@
 
 样例只抄契约：[contract.html](../examples/contract.html)。不要抄它的样子。
 
-**现代成片预置（推荐首选）**：[../presets/README.md](../presets/README.md)（`presets/modern-launch/`）提供一套可直接套用的现代双极性视觉令牌（`tokens.css`）、纯函数缓动原语（`motion.js`）、产品发布/科普/26 特效快剪全览模板以及 16:9 / 3:4 封面模板。
+**现代成片预置（推荐首选）**：[../presets/README.md](../presets/README.md)（`presets/modern-launch/`）提供一套可直接套用的现代双极性视觉令牌（`tokens.css`）、纯函数缓动原语（`motion.js`）、通用自适应发布/科普/L3 概念/27 特效快剪全览模板以及 16:9 / 3:4 封面模板。
 
 需要某种运动的参考实现：[../mechanics/INDEX.md](../mechanics/INDEX.md)（27 个可精确 seek 的特效：优先选用顶部 11 个现代视频首选机制；VHS / 故障等传统强风格特效仅在对应复古或科幻题材时使用）。机制可以直接用，配色按题材由你定——合用就沿用，不合用整套换掉都行。
 
@@ -63,9 +63,10 @@
 
 视觉由内容和所选片型决定，公共硬约束只有可读性与确定性：
 
-- **底色与极性完全自由**：不要被 `modern-launch` 的 `#0A0A0C / #F5F5F3` 锁死——**纯黑 `#000000`**（OLED 极致对比）、**纯白 `#FFFFFF`**（画廊/苹果极简高光）、暖米白/炭黑，或克制的高饱和纯色底（克莱因蓝、正红、森绿等）均可按片子气质自由选择；唯一底线是底字保持高对比可读（避免纯黑配暗灰、浅灰配浅灰）。
-- 同一时刻信息密度克制（一般 ≤ 3 个焦点）；主标题简洁不溢出。
-- 安全边距：`layout-audit.mjs` 默认安全区为垂直 `13%`（1080P 下精确为 **`y[140, 944]`**，720P 下 `y[94, 629]`），且 `--strict` 同时校验底部留白 **`下空档 ≤ 15% × height`**（1080P 下 `≤ 162px`）；水平安全边距建议 `≥ 96px`（1080P）/ `≥ 64px`（720P），内容不要顶死上沿，不要压进字幕和进度条。
+- **底色与极性完全自由（警惕灰蓝光晕色带）**：不要被旧样片的 `#0A0A0C / #0F141B / #F5F5F3` 锁死——**纯黑 `#000000`**（OLED 极致对比）、**纯白 `#FFFFFF`**（画廊/苹果极简高光）、暖纸白或高定纯色底（克莱因蓝、正红、森绿等）均可自由选择；唯一底线是底字保持高对比可读。
+- **暗场 8-bit `yuv420p` 去色带规范（全片型通用，不仅限 L3）**：在深暗底色（如 `#0f141b` / `#0a0a0c` / `#000000`）上叠大半径、低透明度的平滑 `radial-gradient` 辉光，经 H.264 `yuv420p` 压缩极易出现肉眼可见的同心圆色带环。若要暗场绝对干净，优先直接使用**无大晕的纯黑 `#000000`** 或收窄辉光半径；若确需大面积渐变光晕，必须叠加确定性静态微噪点（Canvas `globalCompositeOperation = "overlay"`、`alpha: 0.04–0.055` 的离屏伪随机颗粒纹理，可保持 `#000000` 像素严守精确 `0` 同时彻底打散 8-bit 断层）。
+- 同一时刻信息密度克制（一般 ≤ 3 个焦点）；主标题简洁不溢出；**不要为凑高度而在开场/终场硬塞 4 张特性总结卡**。
+- 安全边距：`layout-audit.mjs` 默认（有字幕/进度条的科普片）安全区为 1080P `y[140, 944]`（720P `y[94, 629]`）；**无口播/无 `gbar` 的宣传片、概念片与 L1 真机演示请加 `--no-gbar`（或 `--profile promo`）放宽至 `y[48, 1032]`**。`--strict` 仅拦截越界、重叠以及真正的「上重下轻」失衡（`下空档 > 15% 且 下空档 - 上空档 > 15%`），**垂直居中的极简大字或纯 Logo 留白终场均直接通过**，无需堆砌底部装饰卡片。
 - **跨平台字体回退避坑（Windows + Linux）**：
   - 正文/UI：`"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif` + `font-variant-numeric: tabular-nums`。
   - 等宽/代码：`"SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Microsoft YaHei UI", "Noto Sans CJK SC", monospace`。**不要**把裸 `ui-monospace` 放在 Linux 字体名之前（缺 `Consolas` 的 Linux Chromium 会回退成衬线体；Windows 裸 `monospace` 会回退锯齿宋体 `NSimSun`）。
@@ -112,9 +113,11 @@ window.REEL = { duration: 22, fps: 60, width: 1920, height: 1080, offset: 52.1 }
 
 - **SVG 元素不能用 `.className = "x"`**：`SVGElement.className` 是只读的 `SVGAnimatedString`，赋值会抛 `TypeError: Cannot set property className of #<SVGElement> which has only a getter`。给 `<line>` / `<circle>` / `<g>` 换样式一律用 `setAttribute("class", "…")`。
 - **`reel` 不保证在页面脚本执行时已存在**：截帧是页面 `load` 之后才注入 kit，面板是把脚本插在 `</body>` 前面，仍晚于页面里更早的脚本。不要在脚本顶层写 `var R = reel`，那样整个脚本会抛 `ReferenceError`，`reelDraw` 定义不了，导出却可能只剩一张静图。取 `reel` 一律放到 `reelDraw(t)` 里，并用 `typeof reel !== "undefined"` 兜底（首帧可能早于 kit），例如 `var R = (typeof reel !== "undefined" && reel) ? reel : FALLBACK;`。DOM 在脚本顶层建好，不要在 `reelDraw` 里反复创建节点。页面抛了未捕获异常时，截帧会直接退出；确实要带着错误出图才加 `--allow-page-errors`。
-- **Chromium 软件 Skia 对动态裁切 CSS `linear-gradient` 的 `±1 LSB` 抖动**：动态伸缩宽度的极细渐变进度条（如 2px 底部线）在正/倒序 Seek 时，Skia 会因上一帧绘制区域不同产生 1/255 色差，导致 `--check-determinism` 误败；改用纯色或 Canvas/SVG 即可 100% 逐字节一致。
+- **Chromium 软件 Skia 增量脏矩形重绘与梯度抖动**：
+  - 动态伸缩宽度的极细 CSS `linear-gradient` 进度条在正/倒序 Seek 时会产生 `1/255` 色差，改用纯色或 Canvas/SVG 即可。
+  - **复杂圆角桌面 DOM 界面（典型于 L1 真机复刻）**：即使 100% 纯函数且零渐变，只要连续两帧未改变父级 `transform`，Chromium 软件 Skia 对子区走增量脏矩形重绘仍可能在 `border-radius` 边缘产生 `±1..4` RGB 差异导致 `--check-determinism` 失配。若页面仅用 `reelDraw(t)` 驱动（无 CSS `@keyframes`），在 `window.REEL` 中设置 **`flushRepaint: true`** 即可由 `runtime/seek.js` 在每次 seek 后自动强制整舞台干净重绘；排查时 `--check-determinism` 会直接输出 `diffPixels`、`maxChannelDelta` 与 `diffBbox`（加 `--debug-diff` 额外落盘正倒序对比图）。
 - **居中 Flex 里的打字机字标会拖着左侧 Logo 左右跳动**：品牌 Logo 与字标水平居中并排时，切勿靠逐字拼接 `textContent` 或动态改字标盒 `width` 改变占位，否则左侧 Logo 会跟着抖动左移；应预先占位完整宽度并用 `clip-path` / 字符独立 `opacity` 揭示。
-- **悬浮元素与 `layout-audit.mjs --strict` 协同**：桌面上的悬浮编辑气泡、磨砂卡片后的装饰光斑，可放在 2× Canvas 内绘制，或给对应 DOM 容器加 `data-reel-overlay` 属性（`layout-audit.mjs` 会自动豁免其重叠误报）；跨幕 Match-Cut 转场铺屏层应放在 `.scene` 外层。
+- **悬浮元素与 `layout-audit.mjs --strict` 协同**：桌面上的悬浮编辑气泡、全屏模态遮罩、模拟光标、磨砂卡片后的装饰光斑，可放在 2× Canvas 内绘制，或给对应 DOM 容器加 `data-reel-overlay` 属性（`layout-audit.mjs` 会**同时豁免其重叠告警与 `bbox` 安全区越界统计**）；跨幕 Match-Cut 转场铺屏层应放在 `.scene` 外层。
 
 ---
 

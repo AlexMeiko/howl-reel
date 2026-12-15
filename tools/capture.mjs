@@ -15,6 +15,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { inflateSync } from "node:zlib";
 import {
   copyFileSync,
   mkdirSync,
@@ -182,9 +183,11 @@ function parseArgs(argv) {
     else if (a === "--screencast") args.screencast = true;
     else if (a === "--probe") args.probe = true;
     else if (a === "--check-determinism") args.checkDeterminism = true;
+    else if (a === "--debug-diff") args.debugDiff = true;
     else if (a === "--at") args.at = (args.at || []).concat(parseTimes(next()));
     else if (a === "--qa-at") args.qaAt = (args.qaAt || []).concat(parseTimes(next()));
     else if (a === "--from-mp4") args.fromMp4 = next();
+    else if (a === "--probe-from") args.probeFrom = next();
     else if (a === "--no-sandbox") args.noSandbox = true;
     else if (a === "--gpu") args.gpu = true;
     else if (a === "--gpu-backend") args.gpuBackend = next();
@@ -1228,6 +1231,110 @@ async function browserStills(htmlPath, args) {
   });
 }
 
+function parseProbeAtFromHtml(htmlPath) {
+  const src = readFileSync(htmlPath, "utf8");
+  const m = src.match(/\bprobeAt\s*:\s*\[([^\]]*)\]/);
+  if (!m) return [];
+  return m[1]
+    .split(",")
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isFinite(n));
+}
+
+function decodePngRgba(buf) {
+  if (!buf || buf.length < 33) return null;
+  if (buf.readUInt32BE(0) !== 0x89504e47 || buf.readUInt32BE(4) !== 0x0d0a1a0a) return null;
+  let width = 0, height = 0, bitDepth = 0, colorType = 0;
+  const idats = [];
+  let off = 8;
+  while (off + 8 <= buf.length) {
+    const len = buf.readUInt32BE(off);
+    const type = buf.toString("ascii", off + 4, off + 8);
+    const dataStart = off + 8;
+    const dataEnd = dataStart + len;
+    if (dataEnd > buf.length) break;
+    if (type === "IHDR" && len >= 13) {
+      width = buf.readUInt32BE(dataStart);
+      height = buf.readUInt32BE(dataStart + 4);
+      bitDepth = buf[dataStart + 8];
+      colorType = buf[dataStart + 9];
+    } else if (type === "IDAT") {
+      idats.push(buf.subarray(dataStart, dataEnd));
+    } else if (type === "IEND") {
+      break;
+    }
+    off = dataEnd + 4;
+  }
+  if (!width || !height || bitDepth !== 8 || (colorType !== 2 && colorType !== 6)) return null;
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const raw = inflateSync(Buffer.concat(idats));
+  if (raw.length < height * (stride + 1)) return null;
+  const out = Buffer.allocUnsafe(height * stride);
+  const paeth = (a, b, c) => {
+    const p = a + b - c;
+    const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+  };
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const rowIn = y * (stride + 1) + 1;
+    const rowOut = y * stride;
+    const prevOut = (y - 1) * stride;
+    for (let x = 0; x < stride; x++) {
+      const v = raw[rowIn + x];
+      const a = x >= bpp ? out[rowOut + x - bpp] : 0;
+      const b = y > 0 ? out[prevOut + x] : 0;
+      const c = y > 0 && x >= bpp ? out[prevOut + x - bpp] : 0;
+      if (filter === 0) out[rowOut + x] = v;
+      else if (filter === 1) out[rowOut + x] = (v + a) & 255;
+      else if (filter === 2) out[rowOut + x] = (v + b) & 255;
+      else if (filter === 3) out[rowOut + x] = (v + ((a + b) >> 1)) & 255;
+      else if (filter === 4) out[rowOut + x] = (v + paeth(a, b, c)) & 255;
+      else return null;
+    }
+  }
+  return { width, height, bpp, data: out };
+}
+
+function diffPngBuffers(bufA, bufB) {
+  try {
+    const A = decodePngRgba(bufA);
+    const B = decodePngRgba(bufB);
+    if (!A || !B || A.width !== B.width || A.height !== B.height || A.bpp !== B.bpp) return null;
+    const { width, height, bpp } = A;
+    let diffPixels = 0;
+    let maxChannelDelta = 0;
+    let minX = width, minY = height, maxX = -1, maxY = -1;
+    for (let y = 0; y < height; y++) {
+      const row = y * width * bpp;
+      for (let x = 0; x < width; x++) {
+        const idx = row + x * bpp;
+        let pxMax = 0;
+        for (let ch = 0; ch < bpp; ch++) {
+          const d = Math.abs(A.data[idx + ch] - B.data[idx + ch]);
+          if (d > pxMax) pxMax = d;
+        }
+        if (pxMax > 0) {
+          diffPixels++;
+          if (pxMax > maxChannelDelta) maxChannelDelta = pxMax;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    return {
+      diffPixels,
+      maxChannelDelta,
+      diffBbox: diffPixels ? [minX, minY, maxX, maxY] : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function extractFromMp4(args) {
   assertFfmpeg(true);
   const mp4 = resolve(args.fromMp4);
@@ -1236,14 +1343,33 @@ async function extractFromMp4(args) {
   mkdirSync(qaDir, { recursive: true });
   const dur = await probeDuration(mp4);
   const lastFrameT = Math.max(0, dur - 0.02);
+  let probeFromTimes = [];
+  if (args.probeFrom) {
+    const srcHtml = resolve(args.probeFrom);
+    if (!existsSync(srcHtml)) die("--probe-from html not found: " + srcHtml);
+    probeFromTimes = parseProbeAtFromHtml(srcHtml);
+    if (!probeFromTimes.length) {
+      // 回退用浏览器实读动态计算的 window.REEL.probeAt
+      probeFromTimes = await withBrowser(srcHtml, args, async (cdp) => {
+        const r = await readReel(cdp, args);
+        return r.probeAt || [];
+      });
+    }
+    if (!probeFromTimes.length) {
+      console.error("[reel] --probe-from 未找到 window.REEL.probeAt，将回退默认五分位抽帧");
+    }
+  }
   const times =
     args.qaAt && args.qaAt.length
       ? args.qaAt
       : args.at && args.at.length
         ? args.at
-        : [0, 0.1, 0.25, 0.5, 0.75, 0.9].map((p) => p * dur).concat([lastFrameT]);
+        : probeFromTimes.length
+          ? probeFromTimes
+          : [0, 0.1, 0.25, 0.5, 0.75, 0.9].map((p) => p * dur).concat([lastFrameT]);
   if (args.qaAt && args.qaAt.length) warnOutOfRange(times, dur, "--qa-at");
   else if (args.at && args.at.length) warnOutOfRange(times, dur, "--at");
+  else if (probeFromTimes.length) warnOutOfRange(times, dur, "--probe-from");
   const files = [];
   for (let i = 0; i < times.length; i++) {
     const t = Math.max(0, Math.min(lastFrameT, times[i]));
@@ -1464,16 +1590,45 @@ async function checkDeterminism(htmlPath, args) {
     }
     times.sort((a, b) => a - b);
     const sha = (buf) => createHash("sha256").update(buf).digest("hex");
+    const fwdBufs = [];
     const fwd = [];
-    for (const t of times) fwd.push(sha(await screenshotAt(cdp, t)));
+    for (const t of times) {
+      const b = await screenshotAt(cdp, t);
+      fwdBufs.push(b);
+      fwd.push(sha(b));
+    }
+    const revBufs = new Array(times.length);
     const rev = new Array(times.length);
-    for (let i = times.length - 1; i >= 0; i--) rev[i] = sha(await screenshotAt(cdp, times[i]));
-    const checks = times.map((t, i) => ({
-      t: Number(t.toFixed(3)),
-      match: fwd[i] === rev[i],
-      fwdSha256: fwd[i].slice(0, 16),
-      revSha256: rev[i].slice(0, 16),
-    }));
+    for (let i = times.length - 1; i >= 0; i--) {
+      const b = await screenshotAt(cdp, times[i]);
+      revBufs[i] = b;
+      rev[i] = sha(b);
+    }
+    const saveDiffDir = args.debugDiff || args.qaDir ? resolve(args.qaDir || join(dirname(htmlPath), "det-diff")) : null;
+    const checks = times.map((t, i) => {
+      const match = fwd[i] === rev[i];
+      const item = {
+        t: Number(t.toFixed(3)),
+        match,
+        fwdSha256: fwd[i].slice(0, 16),
+        revSha256: rev[i].slice(0, 16),
+      };
+      if (!match) {
+        const stats = diffPngBuffers(fwdBufs[i], revBufs[i]);
+        if (stats) Object.assign(item, stats);
+        if (saveDiffDir && args.debugDiff) {
+          mkdirSync(saveDiffDir, { recursive: true });
+          const tag = "diff-t" + t.toFixed(2).replace(".", "_");
+          const fPath = join(saveDiffDir, tag + "-fwd.png");
+          const rPath = join(saveDiffDir, tag + "-rev.png");
+          writeFileSync(fPath, fwdBufs[i]);
+          writeFileSync(rPath, revBufs[i]);
+          item.savedFwd = fPath;
+          item.savedRev = rPath;
+        }
+      }
+      return item;
+    });
     const bitExactCount = checks.filter((c) => c.match).length;
     const ok = bitExactCount === checks.length;
     const result = {
@@ -1764,13 +1919,15 @@ async function main() {
   node capture.mjs <scene.html> --out out.mp4 [--qa-dir dir] [--jobs N]
   node capture.mjs <scene.html> --probe --qa-dir probe-dir
   node capture.mjs <scene.html> --at 20.5,41 --qa-dir shots
-  node capture.mjs <scene.html> --check-determinism [--at 0,5,10]
-  node capture.mjs --from-mp4 scene.mp4 --qa-dir scene-qa [--qa-at 0,19.5,40]
+  node capture.mjs <scene.html> --check-determinism [--at 0,5,10] [--debug-diff]
+  node capture.mjs --from-mp4 scene.mp4 --qa-dir scene-qa [--qa-at 0,19.5,40 | --probe-from scene.html]
 
   --probe      key-node stills (caption/chapter/probeAt/quartiles), no MP4
   --at S[,S…]  live HTML stills at these seconds (SEGMENT time, 0 → REEL.duration), no MP4
-  --check-determinism  forward vs reverse seek SHA-256 bit-exact check (no MP4/ffmpeg needed)
+  --check-determinism  forward vs reverse seek SHA-256 bit-exact check (auto-reports diffPixels/maxDelta/bbox on mismatch)
+  --debug-diff with --check-determinism: also dump mismatched fwd/rev PNG pairs to --qa-dir
   --from-mp4 F extract stills from a finished MP4 (ffmpeg; use for final QA)
+  --probe-from HTML  with --from-mp4: automatically reuse window.REEL.probeAt timestamps from HTML
   --qa-at S[,S…]  override QA sample times (segment time for export; whole-film time for --from-mp4)
   --jobs N     parallel headless windows (default = CPU count)
   --browsers N browser processes (default = ceil(jobs/2), at least 1, not more than jobs)
