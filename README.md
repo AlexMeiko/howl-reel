@@ -120,7 +120,7 @@ reel-out/cover-3x4.png         3:4 封面（如抖音，1080×1440）
   - `hesper-concept-l3.html`（Hesper L3 概念片 · 纯黑 `#000000` 星海 · 1080P 60fps）
   - `howl-concept-l3.html`（啸月 · Howl L3 概念片 · 纯白 `#FFFFFF` → 纯黑 `#000000` 月蚀 · 1080P 60fps）
 - `presets/` — 现代视频预置套系（`modern-launch` 令牌、缓动原语、发布/科普/自适应/L3 概念/26 特效全览与封面模板）
-- `mechanics/` — 可 seek 的运动参考（12 个现代首选机制 + 16 个传统/特定题材机制，共 28 套）
+- `mechanics/` — 可 seek 的运动参考（11 个现代首选机制 + 16 个传统/特定题材机制，共 27 套）
 
 ## 不是什么
 
