@@ -101,18 +101,18 @@ node <技能目录>/tools/capture.mjs reel-out/scene.html --probe --qa-dir reel-
 # 3) 定点抽帧（无需 ffmpeg）
 node <技能目录>/tools/capture.mjs reel-out/scene.html --at 0,3.4,7.7,15.4 --qa-dir reel-out/scene-qa
 
-# 4) 正/倒序 Seek 逐像素 SHA-256 确定性校验（无需 ffmpeg；未传 --at 时自动用 probeAt 或五分位）
-node <技能目录>/tools/capture.mjs reel-out/scene.html --check-determinism [--at 0,3.4,7.7,15.4]
+# 4) 正/倒序 Seek 逐像素 SHA-256 确定性校验（无需 ffmpeg；未传 --at 自动用 probeAt；失配自动打印 diffPixels/maxDelta/diffBbox，加 --debug-diff 额外导出对比图）
+node <技能目录>/tools/capture.mjs reel-out/scene.html --check-determinism [--at 0,3.4,7.7,15.4] [--debug-diff]
 
-# 5) 真实 DOM 盒模型版面审计（1080P 默认安全区 y[140,944]，--strict 同时要求下空档 <= 15%*height 即 162px；悬浮气泡/装饰光斑加 data-reel-overlay 豁免重叠告警）
-node <技能目录>/tools/layout-audit.mjs --step 0.5 --strict reel-out/scene.html
+# 5) 真实 DOM 盒模型版面审计（科普默认 y[140,944]；无口播/无进度条宣传片或 L1 真机演示加 --no-gbar 放宽至 y[48,1032]；data-reel-overlay 同时豁免重叠与 bbox 检测；垂直居中极简留白不再误报）
+node <技能目录>/tools/layout-audit.mjs --step 0.5 [--no-gbar] --strict reel-out/scene.html
 
 # 6) 全量导出 MP4（需要 ffmpeg/ffprobe；缺 ffmpeg 会立即失败报错，不白截帧）
 #    注：若页面采用 1280×720 逻辑画布 + 2× Retina Canvas，可加 --scale 1.5 原生矢量光栅化导出 1920×1080
 node <技能目录>/tools/capture.mjs reel-out/scene.html --out reel-out/scene.mp4 --qa-dir reel-out/qa --jobs 4 [--scale 1.5]
 
-# 7) 成片 MP4 终检抽帧（自动将末帧压到 dur - 0.02s 避免 EOF 空帧）
-node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --qa-dir reel-out/scene-mp4-qa
+# 7) 成片 MP4 终检抽帧（加 --probe-from 可自动复用 HTML 中的 window.REEL.probeAt，末帧自动压到 dur - 0.02s 避免 EOF）
+node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --probe-from reel-out/scene.html --qa-dir reel-out/scene-mp4-qa
 ```
 
 4. **加载规范与参考**：
@@ -158,7 +158,7 @@ node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --qa-dir ree
 
 输出**一个**自包含 HTML：
 
-1. `window.REEL = { duration, fps, width, height, offset?, probeAt? }`。有配音时 `duration` 等于该段 `timeline.json` 的 `duration`，末句留白已含在内，不要再加 0.4 秒；宽高偶数且**横屏默认 1080P（`1920×1080`）**；`fps` **默认推荐 `60`**（可被 `capture.mjs --fps` 覆盖；仅当画面本身需要展示帧率指标时才动态读 `window.REEL.fps`，真实业务宣传片不要把 `1920×1080 · 60fps` 这类渲染元数据硬印进产品 UI）。`probeAt` 为可选非视觉秒数数组，供无口播宣传片的 `--probe` 与 `--check-determinism` 自动覆盖关键拍点。`offset` 是写进页面的字面量，等于前面各段时长之和；前面变了，后面的 HTML 和 MP4 一起过期。
+1. `window.REEL = { duration, fps, width, height, offset?, probeAt?, flushRepaint? }`。有配音时 `duration` 等于该段 `timeline.json` 的 `duration`，末句留白已含在内，不要再加 0.4 秒；宽高偶数且**横屏默认 1080P（`1920×1080`）**；`fps` **默认推荐 `60`**（可被 `capture.mjs --fps` 覆盖；仅当画面本身需要展示帧率指标时才动态读 `window.REEL.fps`，真实业务宣传片不要把 `1920×1080 · 60fps` 这类渲染元数据硬印进产品 UI）。`probeAt` 为可选非视觉秒数数组，供 `--probe` / `--check-determinism` / `--from-mp4 --probe-from` 自动覆盖关键拍点。复杂圆角 DOM 页面（如 L1 桌面软件复刻，无 CSS `@keyframes` 时）若遇 Chromium 软件 Skia 增量脏矩形重绘导致正倒序 1–4 LSB 抖动，可设 `flushRepaint: true` 由 `seek.js` 自动刷新全量重绘。`offset` 是写进页面的字面量，等于前面各段时长之和；前面变了，后面的 HTML 和 MP4 一起过期。
 2. 画面在 `.stage`，尺寸 = width×height，不用 `vw/vh`。`width/height` 是逻辑舞台像素（默认 `1920×1080`，任意偶数宽高均可，不限于 16:9 或 9:16，支持 1:1 / 3:4 / 4:5 / 4:3 / 21:9 等自定义比例，自适应写法见 `presets/modern-launch/template-adaptive.html`）；`.stage` 必须等于它。文件名不影响分辨率。`--width` / `--height` 只改视口，不会把舞台放大；若需把旧的 720p 逻辑画布原生 HiDPI 光栅化输出 1080p，请用 `capture.mjs --scale 1.5`。
 3. 运动只能来自 CSS/WAAPI（`fill: both`，禁 `infinite`）、`reelDraw(t)`、`reelSeek(t)`。口播走 srt；底部章节进度条走 `gbar.json` + `REEL.offset`（要么不用，不要手画，不要 `REEL.chapters`）。
 4. 禁 `Date.now()` / `performance.now()` / 无时钟 rAF。rAF 只读 `window.__reelTime`。

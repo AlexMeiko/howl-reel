@@ -42,6 +42,15 @@
         throw e;
       }
     }
+    if (root.REEL && root.REEL.flushRepaint) {
+      var st = document.querySelector(".stage");
+      if (st) {
+        var prevD = st.style.display;
+        st.style.display = "none";
+        void st.offsetHeight;
+        st.style.display = prevD;
+      }
+    }
     document.documentElement.getBoundingClientRect();
     return t;
   };

@@ -5,14 +5,16 @@
  *
  *   node tools/layout-audit.mjs reel-out/part-01.html [part-02.html ...]
  *   node tools/layout-audit.mjs --step=0.5 --strict reel-out/part-01.html
+ *   node tools/layout-audit.mjs --no-gbar --strict scene.html
  *   node tools/layout-audit.mjs --safe=140,944 --dump=scB part-01.html
  *
  * 场景识别不靠解析 at(i)（里面混着子拍时间），而是扫全片，取每个 .scene
  * 有效不透明度 ≥ 0.9 的最后一刻（淡出前，内容最完整）。
  * 有效不透明度 = 自身 × 所有祖先，避免"父层已淡出、子元素仍报 opacity:1"的假重叠。
  *
- * 安全区默认按画面高度同比缩放：1080p 用 140 / 944（13% / 87.4%），
- * 用 --safe=top,bottom 覆盖。--strict 时有越界或重叠就 exit 1。
+ * 安全区默认按画面高度同比缩放：1080p 用 140 / 944（13% / 87.4%，留给顶部余量与底部字幕/进度条）；
+ * 无口播/无进度条宣传片或 L1 真机演示加 --no-gbar（或 --profile promo），安全区放宽到 y[48, 1032]。
+ * 用 --safe=top,bottom 覆盖。--strict 时有越界、严重上重下轻或重叠就 exit 1。
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -309,7 +311,7 @@ const AUDIT_JS = `(function () {${EFF_OP}
       rec.d3 = in3d(el);
       rec.ovl = Boolean(el.closest && el.closest('[data-reel-overlay]'));
       all.push({ el: el, rec: rec });
-      if (rec.text || rec.deco) items.push(rec);
+      if (!rec.ovl && (rec.text || rec.deco)) items.push(rec);
     });
     if (!items.length) return;
     var top = Math.min.apply(null, items.map(function (i) { return i.t; }));
@@ -348,7 +350,7 @@ const AUDIT_JS = `(function () {${EFF_OP}
 })()`;
 
 function parseArgs(argv) {
-  const opts = { step: 1, safe: null, dump: null, strict: false, browser: null, json: false, workDir: null, files: [] };
+  const opts = { step: 1, safe: null, noGbar: false, dump: null, strict: false, browser: null, json: false, workDir: null, files: [] };
   // 统一兼容 --flag=value 与 --flag value（与 capture.mjs 一致）
   const flat = [];
   for (const raw of argv) {
@@ -359,6 +361,8 @@ function parseArgs(argv) {
       flat.push(raw);
     }
   }
+  const usage =
+    "用法: node tools/layout-audit.mjs [--step 1] [--no-gbar | --profile promo] [--safe top,bottom] [--dump scB] [--strict] [--json] [--browser PATH] [--work-dir DIR] <html...>";
   for (let i = 0; i < flat.length; i++) {
     const a = flat[i];
     const next = () => {
@@ -367,13 +371,16 @@ function parseArgs(argv) {
       return v;
     };
     if (a === "-h" || a === "--help") {
-      console.log(
-        "用法: node tools/layout-audit.mjs [--step 1] [--safe top,bottom] [--dump scB] [--strict] [--json] [--browser PATH] [--work-dir DIR] <html...>"
-      );
+      console.log(usage);
       process.exit(0);
     } else if (a === "--step") opts.step = Math.max(0.1, Number(next()) || 1);
     else if (a === "--safe") opts.safe = next().split(",").map(Number);
-    else if (a === "--dump") opts.dump = next();
+    else if (a === "--no-gbar" || a === "--promo") opts.noGbar = true;
+    else if (a === "--profile") {
+      const p = String(next()).toLowerCase();
+      if (p === "promo" || p === "concept" || p === "l1" || p === "l2" || p === "l3") opts.noGbar = true;
+      else if (p !== "explainer" && p !== "default") die("unknown --profile " + p + " (use promo|concept|explainer)");
+    } else if (a === "--dump") opts.dump = next();
     else if (a === "--strict") opts.strict = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--browser" || a === "--edge") opts.browser = next();
@@ -382,7 +389,7 @@ function parseArgs(argv) {
     else opts.files.push(a);
   }
   if (!opts.files.length) {
-    die("用法: node tools/layout-audit.mjs [--step 1] [--safe top,bottom] [--dump scB] [--strict] [--json] [--browser PATH] [--work-dir DIR] <html...>");
+    die(usage);
   }
   return opts;
 }
@@ -410,12 +417,13 @@ async function auditOne(cdp, file, opts) {
   await evalJs(cdp, SEEK + "\n" + KIT);
   await sleep(120);
 
-  const safeTop = opts.safe ? opts.safe[0] : Math.round((R.height * 140) / 1080);
-  const safeBot = opts.safe ? opts.safe[1] : Math.round((R.height * 944) / 1080);
+  const safeTop = opts.safe ? opts.safe[0] : Math.round((R.height * (opts.noGbar ? 48 : 140)) / 1080);
+  const safeBot = opts.safe ? opts.safe[1] : Math.round((R.height * (opts.noGbar ? 1032 : 944)) / 1080);
   const imbalance = Math.round(R.height * 0.15);
   const name = basename(file);
   if (!opts.json) {
-    console.log(`\n===== ${name}  ${R.width}x${R.height}  dur=${R.duration}s  安全区 y[${safeTop},${safeBot}]`);
+    const modeTag = opts.safe ? " [custom]" : opts.noGbar ? " [promo/no-gbar]" : " [explainer]";
+    console.log(`\n===== ${name}  ${R.width}x${R.height}  dur=${R.duration}s  安全区 y[${safeTop},${safeBot}]${modeTag}`);
   }
 
   // 取每个 scene 完全显示区间里的最后一刻（淡出前），那时内容最完整。
@@ -446,7 +454,8 @@ async function auditOne(cdp, file, opts) {
       const gapBot = safeBot - sc.bbox.b;
       const dy = Math.round((safeTop + safeBot) / 2 - (sc.bbox.t + sc.bbox.b) / 2);
       const overflow = gapTop < 0 || gapBot < 0;
-      const tooEmpty = gapBot > imbalance;
+      // 仅拦截真正的"上重下轻"（顶部偏满且下方大面积空档）；允许垂直居中的极简开场/终场留白（不再逼迫塞卡片撑高度）
+      const tooEmpty = gapBot > imbalance && (gapBot - gapTop) > imbalance;
       const bad = overflow || tooEmpty || sc.ovn > 0;
       rows.push({ file: name, id, t, gapTop, gapBot, dy, sc, bad, overflow, tooEmpty });
       if (!opts.json) {
