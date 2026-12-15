@@ -166,7 +166,7 @@ node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --qa-dir ree
 6. 不要把技能目录（含 `examples/`、`mechanics/`）、`scratch/` 当输出路径。产物写 `$PWD/reel-out/`。
 
 样例只抄契约：[examples/contract.html](examples/contract.html)。不要抄它的样子。
-成品样片参考（打开 `panel.mjs` 预览面板即可在下拉框直接播放）：`examples/howl-launch-promo.html`（现代发布片）、`examples/howl-all-mechanics.html`（全部 26 套动效总览）、`examples/hesper-concept-l3.html` 与 `examples/howl-concept-l3.html`（L3 概念片）。
+成品样片参考（打开 `panel.mjs` 预览面板即可在下拉框直接播放）：`examples/howl-all-mechanics.html`（全部 26 套动效总览）、`examples/hesper-concept-l3.html` 与 `examples/howl-concept-l3.html`（L3 概念片）。
 现代成片视觉与模板预置：[presets/README.md](presets/README.md)（含 `modern-launch` 设计令牌、缓动库、产品发布/科普/自适应/L3 概念/全览模板与 16:9 / 3:4 封面模板）。
 
 **某种运动不知道怎么写才 seekable**：[mechanics/INDEX.md](mechanics/INDEX.md) 有 26 个可精确 seek 的特效参考实现（优先看前 7 个现代视频首选机制；后 19 个传统/特定题材机制按需选用）。

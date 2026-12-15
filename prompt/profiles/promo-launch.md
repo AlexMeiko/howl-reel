@@ -53,8 +53,7 @@
 
 - **视觉体系**：[../../presets/modern-launch/tokens.css](../../presets/modern-launch/tokens.css) + [../../presets/modern-launch/motion.js](../../presets/modern-launch/motion.js)（查看说明见 [../../presets/README.md](../../presets/README.md)）。
 - **成片样片（可直接在 `panel.mjs` 预览）**：
-  - [../../examples/howl-launch-promo.html](../../examples/howl-launch-promo.html)（四幕双极性现代发布全片样片，含「生活就像海洋」三句诗意收束 · 19s @ 60fps）
-  - [../../examples/howl-all-mechanics.html](../../examples/howl-all-mechanics.html)（全部 26 套可 Seek 动效 60fps 混合快剪全览样片 · 22s @ 60fps）
+  - [../../examples/howl-all-mechanics.html](../../examples/howl-all-mechanics.html)（全部 26 套可 Seek 动效 60fps 混合快剪全览样片，含「生活就像海洋」三句诗意收束 · 22s @ 60fps）
 - **全片模板**：
   - [../../presets/modern-launch/template-launch.html](../../presets/modern-launch/template-launch.html)（四幕双极性产品发布片，19s @ 60fps）
   - [../../presets/modern-launch/template-adaptive.html](../../presets/modern-launch/template-adaptive.html)（任意偶数画幅自适应发布片，12s @ 60fps）
