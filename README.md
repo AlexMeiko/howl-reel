@@ -116,7 +116,7 @@ reel-out/cover-3x4.png         3:4 封面（如抖音，1080×1440）
 - `runtime/` — seek 与 kit（字幕、进度条注入）
 - `tools/` — preflight（环境与字体预检） / capture（含 `--probe` / `--check-determinism` / `--scale` 原生 HiDPI 缩放） / layout-audit / concat / mux / subs / panel
 - `examples/` — 契约样例（`contract.html`，只抄结构不抄皮肤）与 3 部实战样片：
-  - `howl-all-mechanics.html`（全部 26 套可 Seek 动效 60fps 混合快剪总览样片，含「生活就像海洋」终场 · 22s）
+  - `howl-all-mechanics.html`（全部 27 套可 Seek 动效 60fps 混合快剪总览样片，含「生活就像海洋」终场 · 22.3s）
   - `hesper-concept-l3.html`（Hesper L3 概念片 · 纯黑 `#000000` 星海 · 1080P 60fps）
   - `howl-concept-l3.html`（啸月 · Howl L3 概念片 · 纯白 `#FFFFFF` → 纯黑 `#000000` 月蚀 · 1080P 60fps）
 - `presets/` — 现代视频预置套系（`modern-launch` 令牌、缓动原语、发布/科普/自适应/L3 概念/26 特效全览与封面模板）
