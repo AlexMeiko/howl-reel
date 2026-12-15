@@ -113,7 +113,7 @@
     color: rgba(245, 245, 247, 0.45);
   }
 
-  /* 卡片内主画布（区间柱+拟合曲线 与 四阶段折线共用同一坐标系） */
+  /* 卡片内主画布（区间柱+拟合曲线 与 分组指标对比柱共用同一坐标系） */
   #mainCanvas {
     position: absolute;
     left: 34px;
@@ -136,7 +136,7 @@
 <div class="stage">
   <div class="head-slot">
     <div class="head-line" id="h1">区间柱、平滑曲线、多视图。</div>
-    <div class="head-line" id="h2">分阶段趋势，同容器丝滑切换。</div>
+    <div class="head-line" id="h2">分组指标柱，同容器丝滑切换。</div>
   </div>
 
   <div class="app-card" id="appCard">
@@ -147,9 +147,9 @@
       </div>
       <div class="tabs">
         <div class="tab-pill" id="tabPill"></div>
-        <div class="tab-btn" id="tb0">分段</div>
+        <div class="tab-btn" id="tb0">对比</div>
         <div class="tab-btn" id="tb1">区间</div>
-        <div class="tab-btn" id="tb2">趋势</div>
+        <div class="tab-btn" id="tb2">峰值</div>
         <div class="tab-btn" id="tb3">总览</div>
       </div>
     </div>
@@ -205,18 +205,12 @@
   var MA10 = rollingAvg(CANDLES, 10);
   var MA20 = rollingAvg(CANDLES, 18);
 
-  /* 四阶段分段折线 */
-  var PHASES = [
-    { name: "时间原语", color: "#7c8cff", rgb: "124,140,255" },
-    { name: "交互变形", color: "#e8a849", rgb: "232,168,73"  },
-    { name: "图表切换", color: "#2fd496", rgb: "47,212,150"  },
-    { name: "看板收束", color: "#ee6a5e", rgb: "238,106,94"  }
-  ];
-  var INTRADAY = [
-    0.34,0.35,0.33,0.36,0.38,0.34,0.31,0.33,0.35,0.37,0.36,0.41,0.40,0.36,0.38,0.35,
-    0.33,0.31,0.28,0.29,0.26,0.28,0.30,0.32,0.30,0.33,0.36,0.39,0.37,0.40,0.36,0.31,
-    0.27,0.31,0.36,0.38,0.35,0.41,0.48,0.55,0.61,0.68,0.74,0.79,0.84,0.87,0.88,0.85,
-    0.83,0.84,0.81,0.79,0.76,0.73,0.70,0.68,0.65,0.64,0.61,0.59,0.58
+  /* 四组指标对比柱（与折线图彻底区分，保持柱状图语言） */
+  var BAR_GROUPS = [
+    { name: "帧率稳定", base: 0.42, curr: 0.96, label: "60 fps", color: "#2fd496", rgb: "47,212,150" },
+    { name: "首帧延迟", base: 0.78, curr: 0.24, label: "-69%",   color: "#7c8cff", rgb: "124,140,255" },
+    { name: "确定复现", base: 0.56, curr: 1.00, label: "100%",   color: "#38bdf8", rgb: "56,189,248" },
+    { name: "并行吞吐", base: 0.34, curr: 0.88, label: "2.6×",   color: "#e8a849", rgb: "232,168,73" }
   ];
 
   var canvas = document.getElementById("mainCanvas");
@@ -359,86 +353,73 @@
       ctx.restore();
     }
 
-    /* ----- 视图 2：24H 四段走势 + 跟随价格胶囊 ----- */
+    /* ----- 视图 2：四组指标对比柱状图（不切回折线，专注柱状指标对比） ----- */
     if (v2Alpha > 0.001) {
       ctx.save();
       ctx.globalAlpha = v2Alpha;
-      var headU = quintOut(span(t, 3.42, 5.10));
-      var pPlotW = CW - 92;
-      var pPlotH = CH - 52;
-      var colW = pPlotW / 4;
+      var pPlotW = CW - 36;
+      var baseY = CH - 48;
+      var maxH = CH - 104;
+      var grpW = pPlotW / BAR_GROUPS.length;
 
-      for (var p = 0; p < 4; p++) {
-        var x0 = p * colW;
-        var en = span(headU, p * 0.25 - 0.02, p * 0.25 + 0.08);
-        if (en <= 0) continue;
-        var gr = ctx.createLinearGradient(0, 12, 0, pPlotH);
-        gr.addColorStop(0, "rgba(" + PHASES[p].rgb + "," + (0.02 * en).toFixed(4) + ")");
-        gr.addColorStop(1, "rgba(" + PHASES[p].rgb + "," + (0.18 * en).toFixed(4) + ")");
-        ctx.fillStyle = gr;
-        ctx.fillRect(x0, 12, colW, pPlotH - 12);
+      /* 基线 */
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(18, baseY + 0.5); ctx.lineTo(CW - 18, baseY + 0.5); ctx.stroke();
 
-        if (p > 0) {
-          ctx.strokeStyle = "rgba(255,255,255," + (0.07 * en).toFixed(4) + ")";
-          ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.moveTo(x0 + 0.5, 12); ctx.lineTo(x0 + 0.5, pPlotH); ctx.stroke();
-        }
-        ctx.fillStyle = PHASES[p].color;
-        ctx.globalAlpha = v2Alpha * en * 0.9;
-        ctx.font = '600 14px "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
-        ctx.fillText(PHASES[p].name, x0 + 6, CH - 12);
-        ctx.globalAlpha = v2Alpha;
-      }
+      for (var p = 0; p < BAR_GROUPS.length; p++) {
+        var bg = BAR_GROUPS[p];
+        var bu = quintOut(span(t, 3.42 + p * 0.14, 4.35 + p * 0.14));
+        var gx = 18 + (p + 0.5) * grpW;
+        var bw = 46, gap = 14;
 
-      /* 四色分段折线 */
-      var n2 = INTRADAY.length - 1;
-      for (var s = 0; s < 4; s++) {
-        var s0 = s * 0.25, s1 = (s + 1) * 0.25;
-        if (headU <= s0) break;
-        var lim = Math.min(headU, s1);
-        ctx.save();
+        /* 基线参照灰柱 */
+        var hBase = maxH * bg.base * bu;
+        ctx.fillStyle = "rgba(255,255,255,0.14)";
         ctx.beginPath();
-        ctx.rect(s0 * pPlotW - 1, 0, (lim - s0) * pPlotW + 2, pPlotH + 4);
-        ctx.clip();
-        ctx.beginPath();
-        for (var k = 0; k <= n2; k++) {
-          var kx = (k / n2) * pPlotW;
-          var ky = 18 + (1 - INTRADAY[k]) * (pPlotH - 30);
-          if (k === 0) ctx.moveTo(kx, ky);
-          else ctx.lineTo(kx, ky);
-        }
-        ctx.strokeStyle = PHASES[s].color;
-        ctx.lineWidth = 2.6;
-        ctx.lineJoin = "round";
-        ctx.lineCap = "round";
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      /* 端点圆点 + 跟随价格胶囊 */
-      var posF = headU * n2;
-      var i0 = Math.floor(posF);
-      var i1 = Math.min(n2, i0 + 1);
-      var hv = lerp(INTRADAY[i0], INTRADAY[i1], posF - i0);
-      var hx = headU * pPlotW;
-      var hy = 18 + (1 - hv) * (pPlotH - 30);
-
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath(); ctx.arc(hx, hy, 5, 0, Math.PI * 2); ctx.fill();
-
-      var badgeOp = span(headU, 0.82, 1.0);
-      if (badgeOp > 0.01) {
-        ctx.globalAlpha = v2Alpha * badgeOp;
-        ctx.fillStyle = "#1f9d6c";
-        ctx.beginPath();
-        ctx.roundRect(hx + 12, hy - 14, 68, 28, 7);
+        ctx.roundRect(gx - bw - gap * 0.5, baseY - hBase, bw, Math.max(2, hBase), [6, 6, 0, 0]);
         ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = '700 14px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+
+        /* 当前核心高亮柱 */
+        var hCurr = maxH * bg.curr * bu;
+        var bGr = ctx.createLinearGradient(0, baseY - hCurr, 0, baseY);
+        bGr.addColorStop(0, bg.color);
+        bGr.addColorStop(1, "rgba(" + bg.rgb + ",0.32)");
+        ctx.fillStyle = bGr;
+        ctx.beginPath();
+        ctx.roundRect(gx + gap * 0.5, baseY - hCurr, bw, Math.max(2, hCurr), [6, 6, 0, 0]);
+        ctx.fill();
+
+        /* 顶值读数 */
+        var lblA = span(bu, 0.55, 1.0);
+        if (lblA > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = v2Alpha * lblA;
+          ctx.fillStyle = bg.color;
+          ctx.font = '700 16px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+          ctx.textAlign = "center";
+          ctx.fillText(bg.label, gx + gap * 0.5 + bw * 0.5, baseY - hCurr - 12);
+          ctx.restore();
+        }
+
+        /* 底部类别名 */
+        ctx.fillStyle = "rgba(245,245,247,0.72)";
+        ctx.font = '600 14px "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
         ctx.textAlign = "center";
-        ctx.fillText("100%", hx + 46, hy + 5);
-        ctx.textAlign = "left";
+        ctx.fillText(bg.name, gx, CH - 16);
       }
+
+      /* 右上简明图例 */
+      ctx.textAlign = "left";
+      ctx.font = '600 12px "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fillRect(CW - 186, 12, 10, 10);
+      ctx.fillStyle = "rgba(245,245,247,0.52)";
+      ctx.fillText("优化前", CW - 170, 21);
+      ctx.fillStyle = "#2fd496";
+      ctx.fillRect(CW - 106, 12, 10, 10);
+      ctx.fillStyle = "rgba(245,245,247,0.88)";
+      ctx.fillText("当前 60fps", CW - 90, 21);
       ctx.restore();
     }
 

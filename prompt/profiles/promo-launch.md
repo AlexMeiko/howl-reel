@@ -53,8 +53,8 @@
 
 - **视觉体系**：[../../presets/modern-launch/tokens.css](../../presets/modern-launch/tokens.css) + [../../presets/modern-launch/motion.js](../../presets/modern-launch/motion.js)（查看说明见 [../../presets/README.md](../../presets/README.md)）。
 - **成片样片（可直接在 `panel.mjs` 预览）**：
-  - [../../examples/howl-all-mechanics.html](../../examples/howl-all-mechanics.html)（全部 26 套可 Seek 动效 60fps 混合快剪全览样片，含「生活就像海洋」三句诗意收束 · 22s @ 60fps）
+  - [../../examples/howl-all-mechanics.html](../../examples/howl-all-mechanics.html)（全部 27 套可 Seek 动效 60fps 混合快剪全览样片，含「生活就像海洋」三句诗意收束 · 22.3s @ 60fps）
 - **全片模板**：
   - [../../presets/modern-launch/template-adaptive.html](../../presets/modern-launch/template-adaptive.html)（通用产品发布 / 任意偶数画幅自适应模板，原生 1920×1080 · 12s @ 60fps）
-  - [../../presets/modern-launch/template-showcase.html](../../presets/modern-launch/template-showcase.html)（多特性/全库快剪展示，2×2 宽屏 + 1×2 双屏大卡混合版式，22s @ 60fps）
+  - [../../presets/modern-launch/template-showcase.html](../../presets/modern-launch/template-showcase.html)（多特性/全库 27 套快剪展示，2×2 / 1×2 / 1×3 混合版式，22.3s @ 60fps）
 - **首选 11 套现代动效**：`标题裁切揭示`、`分段时序折线`、`极性匹配转场`、`指标图表切换`、`Bento数据看板`、`几何品牌演绎`、`鼠标点击变焦`、`前后对比滑块`、`代码演进聚光`、`文本荧光标注`、`3D透视分层`。

@@ -16,7 +16,7 @@
 | [modern-launch/template-adaptive.html](modern-launch/template-adaptive.html) | **通用发布 / 任意画幅自适应模板**（默认原生 1920×1080，原点延伸坐标折线 + 垂幕翻白 2×2 Bento 看板 + Howl 三句终场；只改 `REEL.width/height` 自动重排 16:9 / 21:9 / 4:3 / 1:1 / 3:4 / 4:5 / 9:16 任意偶数画幅） | 原生 1920×1080 · 任意偶数宽高 · 60fps · 12s |
 | [modern-launch/template-explainer.html](modern-launch/template-explainer.html) | **现代科普 / 观点 / 数据讲解模板**（大字裁切定调 → 多阶段数据趋势对比 → 2×2 核心结论 Bento 卡，预置 `reel.cue()` 接入示范） | 1280×720 网格（`--scale 1.5` 原生 1080P）· 60fps · 12s |
 | [modern-launch/template-concept.html](modern-launch/template-concept.html) | **L3 概念片参考样例（暗夜星海题材示范）**（仅供学习一镜到底多目标态形变、羽化光幕、连续流光带与去色带工艺；其他品牌请按自身意象重造世界观，勿生搬硬套星空皮肤） | 原生 1920×1080 · 60fps · 20s |
-| [modern-launch/template-showcase.html](modern-launch/template-showcase.html) | **26 套特效 60fps 混合快剪总览**（一镜全览全部 26 套可 Seek 动效：按画幅比混合排布 4 屏横屏四宫格 `2×2` + 5 屏双屏大卡 `1×2` + 啸月银狼片头与 Howl 三句收束） | 1280×720 网格（`--scale 1.5` 原生 1080P）· 60fps · 22s |
+| [modern-launch/template-showcase.html](modern-launch/template-showcase.html) | **27 套特效 60fps 混合快剪总览**（一镜全览全部 27 套精炼可 Seek 动效：按画幅比混合排布 4 屏横屏四宫格 `2×2` + 4 屏双屏大卡 `1×2` + 1 屏三联大卡 `1×3` + 啸月银狼片头与 Howl 三句收束） | 1280×720 网格（`--scale 1.5` 原生 1080P）· 60fps · 22.3s |
 | [modern-launch/cover-16x9.html](modern-launch/cover-16x9.html) | 配套 16:9 横版**静帧**封面模板（`duration: 1`，用于导出 PNG 封面图，不播放动画） | 1920×1080 · 静帧 |
 | [modern-launch/cover-3x4.html](modern-launch/cover-3x4.html) | 配套 3:4 竖版**静帧**封面模板（`duration: 1`，用于导出 PNG 封面图，不播放动画） | 1080×1440 · 静帧 |
 
@@ -29,7 +29,7 @@
 1. [标题裁切揭示](../mechanics/标题裁切揭示/) — 基线 `overflow: hidden` 裁切上浮与无残影换句（替代故障文字 / 乱码解码）
 2. [分段时序折线](../mechanics/分段时序折线/) — 原点快速延伸 X/Y 坐标轴与刻度 → 折线从 Y 轴起画 + 折线到 X 轴翡翠绿/珊瑚红渐变面积填充 + 同步时钟
 3. [极性匹配转场](../mechanics/极性匹配转场/) — 按钮胶囊扩张铺屏（浅→深）、垂幕拉起（深→浅）、多卡收束叠放（替代百叶窗/棋盘格）
-4. [指标图表切换](../mechanics/指标图表切换/) — 固定应用容器内滑动 Tab 胶囊无缝切换「区间柱+平滑拟合曲线」与「四阶段分段趋势线」
+4. [指标图表切换](../mechanics/指标图表切换/) — 固定应用容器内滑动 Tab 胶囊无缝切换「区间波动柱+平滑拟合曲线」与「分组指标对比柱」
 5. [Bento数据看板](../mechanics/Bento数据看板/) — 浅色高定 2×2 指标看板（分段仪表盘 + 五维雷达 + 阈值参考线 + 水平占比条同步展开）
 6. [几何品牌演绎](../mechanics/几何品牌演绎/) — 极简几何标徽描边成形 → 左移横向揭示品牌字标 → 副标题与链接基线上浮
 7. [鼠标点击变焦](../mechanics/鼠标点击变焦/) — Screen Studio 风格单相机平滑局部推近 + 速度倾角贝塞尔光标 + 点击按压涟漪 + 磁吸滑块拖拽
