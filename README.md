@@ -115,7 +115,11 @@ reel-out/cover-3x4.png         3:4 封面（如抖音，1080×1440）
 - `prompt/profiles/` — 片型导演手册（`explainer.md` 科普讲解 / `promo-launch.md` 宣传发布 / `concept-creative.md` 概念创意，开工按需加载）
 - `runtime/` — seek 与 kit（字幕、进度条注入）
 - `tools/` — preflight（环境与字体预检） / capture（含 `--probe` / `--check-determinism` / `--scale` 原生 HiDPI 缩放） / layout-audit / concat / mux / subs / panel
-- `examples/` — 契约样例（`contract.html`，只抄结构不抄皮肤）与 L3 概念实战范例（`hesper-concept-l3.html` 纯黑星海 / `howl-concept-l3.html` 纯白→纯黑月蚀，均 1080P 60fps）
+- `examples/` — 契约样例（`contract.html`，只抄结构不抄皮肤）与 4 部实战样片：
+  - `howl-launch-promo.html`（四幕双极性现代发布全片样片，含「生活就像海洋」三句终场 · 60fps）
+  - `howl-all-mechanics.html`（全部 26 套可 Seek 动效 60fps 混合快剪总览样片 · 22s）
+  - `hesper-concept-l3.html`（Hesper L3 概念片 · 纯黑 `#000000` 星海 · 1080P 60fps）
+  - `howl-concept-l3.html`（啸月 · Howl L3 概念片 · 纯白 `#FFFFFF` → 纯黑 `#000000` 月蚀 · 1080P 60fps）
 - `presets/` — 现代视频预置套系（`modern-launch` 令牌、缓动原语、发布/科普/自适应/L3 概念/26 特效全览与封面模板）
 - `mechanics/` — 可 seek 的运动参考（7 个现代首选机制 + 19 个传统/特定题材机制）
 

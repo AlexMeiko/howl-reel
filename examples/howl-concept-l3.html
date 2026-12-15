@@ -1123,51 +1123,11 @@
           ctx.restore();
         }
 
-        /* 3) Movement II 顶部 3D 朱砂时间轴轨道（精准铆接首尾切片角点）+ 顶层无遮挡清晰读数徽章 */
+        /* 3) Movement II 波形朱砂实时采样点 + 顶层无遮挡清晰读数徽章 */
         if (glassPlateA > 0.01) {
-          var railY = -plateH - 14;
-          var railX = -plateW + 6;
-          var railStart = project3D(railX, railY, -340, yaw, pitch, camZ);
-          var railEnd   = project3D(railX, railY,  340, yaw, pitch, camZ);
-          var cornerFirst = project3D(railX, -plateH, -340, yaw, pitch, camZ);
-          var cornerLast  = project3D(railX, -plateH,  340, yaw, pitch, camZ);
-          var activeZ   = lerp(-340, 340, activeIdx / (N_SLICES - 1));
-          var railCur   = project3D(railX, railY, activeZ, yaw, pitch, camZ);
-          var sliceTopL = project3D(railX, -plateH, activeZ, yaw, pitch, camZ);
-
           ctx.save();
-          /* 首尾锚定支架短线（将轨道精确锁在 0 号与 23 号切片上，杜绝悬空感） */
-          ctx.strokeStyle = "rgba(" + inkStr + "," + (0.28 * glassPlateA).toFixed(4) + ")";
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.moveTo(railStart.sx, railStart.sy); ctx.lineTo(cornerFirst.sx, cornerFirst.sy);
-          ctx.moveTo(railEnd.sx, railEnd.sy);     ctx.lineTo(cornerLast.sx, cornerLast.sy);
-          ctx.stroke();
 
-          /* 轨道底层与已走朱砂进度 */
-          ctx.strokeStyle = "rgba(" + inkStr + "," + (0.28 * glassPlateA).toFixed(4) + ")";
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(railStart.sx, railStart.sy);
-          ctx.lineTo(railEnd.sx, railEnd.sy);
-          ctx.stroke();
-
-          ctx.strokeStyle = "rgba(" + needleStr + "," + (0.90 * glassPlateA).toFixed(4) + ")";
-          ctx.lineWidth = 2.6;
-          ctx.beginPath();
-          ctx.moveTo(railStart.sx, railStart.sy);
-          ctx.lineTo(railCur.sx, railCur.sy);
-          ctx.stroke();
-
-          /* 游标到激活切片左上角的精密连线（消除红点孤立感） */
-          ctx.strokeStyle = "rgba(" + needleStr + "," + (0.68 * glassPlateA).toFixed(4) + ")";
-          ctx.lineWidth = 1.3;
-          ctx.beginPath();
-          ctx.moveTo(railCur.sx, railCur.sy);
-          ctx.lineTo(sliceTopL.sx, sliceTopL.sy);
-          ctx.stroke();
-
-          /* 激活切片波形上的朱砂实时采样点（同样绘于栈顶，绝不被前景雾化） */
+          /* 激活切片波形上的朱砂实时采样点（绘于栈顶，绝不被前景雾化） */
           if (activeFocusPt) {
             ctx.strokeStyle = "rgba(" + needleStr + "," + (0.34 * glassPlateA).toFixed(4) + ")";
             ctx.lineWidth = 1.2;
@@ -1181,13 +1141,7 @@
             ctx.fill();
           }
 
-          /* 轨道朱砂游标头 */
-          ctx.fillStyle = "rgba(" + needleStr + "," + glassPlateA.toFixed(4) + ")";
-          ctx.beginPath();
-          ctx.arc(railCur.sx, railCur.sy, 5.8, 0, Math.PI * 2);
-          ctx.fill();
-
-          /* 顶层高对比读数胶囊（直指激活切片波峰朱砂采样点，杜绝交叉边框与左上角杂线） */
+          /* 顶层高对比读数胶囊（垂直细引线直指激活切片波峰朱砂采样点，画面纯粹零杂线） */
           if (activeSlObj && activeFocusPt) {
             var dirGlyph = scrubDir > 0 ? "FWD →" : (scrubDir < 0 ? "← REV" : "LOCK ·");
             var idxDisp = Math.round(activeIdx);
@@ -1198,7 +1152,7 @@
             var pillW = twPx + 26;
             var pillH = 28;
             var pillX = clamp(activeFocusPt.sx - pillW * 0.5, 220, 1700 - pillW);
-            var pillY = clamp(railCur.sy - 56, 206, 256);
+            var pillY = clamp(activeFocusPt.sy - 210, 212, 246);
 
             /* 垂直引线直落波形朱砂采样点 */
             ctx.strokeStyle = "rgba(" + needleStr + "," + (0.62 * glassPlateA).toFixed(4) + ")";
