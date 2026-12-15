@@ -1,0 +1,1110 @@
+<!doctype html>
+<!--
+  成片样片：examples/howl-launch-promo.html（源自 presets/modern-launch/template-launch.html）
+  现代产品发布 / UI 与数据展示全片样片（含终场「生活就像海洋 → 只有意志坚强的人 → 才能到达彼岸」）
+  画幅：1280×720 · 60fps · 19.0s（如需 1080p，可按 1.5× 同比缩放坐标与字号）
+  结构：四幕黑白双极性叙事闭环（全部纯函数 f(t)，100% 可 seek，零外链依赖）：
+    Act 1 (0.00-4.10s, Dark)  : 冷开场光点 → 四阶段时序折线 + 同步时钟 + 单相机全景拉远
+    Act 2 (4.10-7.95s, Light) : 极性翻白 → 桌面窗口 + 灵动胶囊轮播 + 贝塞尔光标展开浮层
+    Act 3 (7.95-11.90s, Dark) : 胶囊铺屏转暗 → 啸月 · Howl 标版 → 暗场区间柱与趋势曲线 Tab 切换
+    Act 4 (11.90-19.00s, L→D) : 垂幕拉起翻白 → 左文右 2×2 Bento 看板 → 多卡收束胶囊 → Howl 常驻与三句终场
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>啸月 · Howl · 现代全片预置模板</title>
+<script>
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = { duration: 19.0, fps: (q > 0 && q <= 60) ? Math.round(q) : 60, width: 1280, height: 720 };
+  })();
+</script>
+<style>
+  html, body { margin: 0; background: #0a0a0c; }
+  .stage {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0a0a0c;
+    color: #f5f5f7;
+    font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC",
+                 "SF Pro Display", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+
+  .scene {
+    position: absolute;
+    left: 0; top: 0; width: 1280px; height: 720px;
+    overflow: hidden;
+  }
+
+  /* ==================== ACT 1: DARK TIMELINE ==================== */
+  #act1 { background: #0a0a0c; z-index: 1; }
+  .a1-dot {
+    position: absolute; left: 640px; top: 360px;
+    width: 10px; height: 10px; margin: -5px 0 0 -5px;
+    border-radius: 50%; background: #ffffff;
+    box-shadow: 0 0 0 14px rgba(255,255,255,0.08);
+  }
+  .a1-cam {
+    position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
+    transform-origin: 0 0;
+  }
+  #a1Chart { position: absolute; left: 112px; top: 218px; width: 1080px; height: 332px; display: block; }
+  .a1-phases {
+    position: absolute; left: 112px; top: 566px; width: 1056px; height: 64px;
+    display: flex;
+  }
+  .a1-phase { width: 264px; box-sizing: border-box; }
+  .a1-pname { font-size: 20px; font-weight: 600; line-height: 28px; }
+  .a1-prange { margin-top: 4px; font-size: 13px; color: rgba(245,245,247,0.42); font-variant-numeric: tabular-nums; }
+  .a1-top {
+    position: absolute; left: 112px; top: 84px; width: 1056px; height: 86px;
+  }
+  .a1-hslot { position: relative; width: 780px; height: 64px; overflow: hidden; }
+  .a1-h {
+    position: absolute; left: 0; top: 0; font-size: 46px; font-weight: 700;
+    line-height: 64px; letter-spacing: -0.015em; white-space: nowrap;
+  }
+  #a1Clock { position: absolute; right: 0; top: 4px; width: 180px; height: 76px; display: block; }
+
+  /* ==================== ACT 2: LIGHT PILL UI ==================== */
+  #act2 { background: #f5f5f3; color: #111214; z-index: 3; }
+  .a2-hslot {
+    position: absolute; left: 0; top: 70px; width: 1280px; height: 60px;
+    overflow: hidden; text-align: center;
+  }
+  .a2-h {
+    position: absolute; left: 0; top: 0; width: 100%;
+    font-size: 42px; font-weight: 700; line-height: 60px; letter-spacing: -0.015em;
+  }
+  .a2-desk {
+    position: absolute; left: 168px; top: 170px; width: 944px; height: 550px;
+    background: #f9f9f7; border: 1px solid rgba(15,17,21,0.08); border-bottom: none;
+    border-radius: 18px 18px 0 0; box-shadow: 0 20px 60px rgba(15,17,21,0.07);
+    overflow: hidden;
+  }
+  .a2-bar {
+    height: 50px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 14px; font-weight: 500; color: #3f434a;
+    background: rgba(255,255,255,0.75); border-bottom: 1px solid rgba(15,17,21,0.06);
+  }
+  .a2-mleft { display: flex; gap: 22px; }
+  .a2-doc {
+    margin: 26px 46px 0 46px; height: 470px; background: #ffffff;
+    border: 1px solid rgba(15,17,21,0.06); border-radius: 14px 14px 0 0;
+    padding: 42px 54px; box-sizing: border-box;
+  }
+  .a2-sk { height: 11px; border-radius: 6px; background: #ecece9; margin-bottom: 22px; }
+  .a2-pill {
+    position: absolute; left: 640px; top: 170px; transform: translateX(-50%);
+    background: #0d0e11; color: #f5f5f7;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.28), 0 0 0 1px rgba(255,255,255,0.08) inset;
+    overflow: hidden; box-sizing: border-box; z-index: 6;
+  }
+  .a2-compact {
+    position: absolute; left: 0; top: 0; width: 100%; height: 50px; padding: 0 22px;
+    box-sizing: border-box; display: flex; align-items: center; justify-content: space-between;
+    white-space: nowrap;
+  }
+  .a2-cl { display: flex; align-items: center; gap: 10px; }
+  .a2-dot { width: 8px; height: 8px; border-radius: 50%; background: #2fd496; }
+  .a2-sym { font-size: 16px; font-weight: 700; }
+  .a2-cr { display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; }
+  .a2-panel {
+    position: absolute; left: 0; top: 0; width: 446px; padding: 18px 22px; box-sizing: border-box;
+  }
+  .a2-phead {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 8px;
+  }
+  #a2Total { display: block; width: 220px; height: 52px; }
+  .a2-row {
+    height: 48px; padding: 0 10px; margin: 2px -10px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: space-between; box-sizing: border-box;
+  }
+  .a2-rbadge {
+    width: 68px; height: 24px; line-height: 24px; text-align: center;
+    border-radius: 7px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .a2-cursor {
+    position: absolute; left: 0; top: 0; width: 28px; height: 28px; z-index: 12;
+    filter: drop-shadow(0 3px 6px rgba(0,0,0,0.22));
+  }
+
+  /* 胶囊铺屏转场层（Act 2 → Act 3） */
+  #floodA {
+    position: absolute; left: 640px; top: 360px; transform: translate(-50%,-50%);
+    background: #0a0a0c; z-index: 15;
+  }
+
+  /* ==================== ACT 3: DARK LOGO + APP CARD ==================== */
+  #act3 { background: transparent; z-index: 18; }
+  .a3-logo-wrap {
+    position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
+  }
+  .a3-lockup {
+    position: absolute; left: 640px; top: 312px; height: 144px;
+    display: flex; align-items: center; transform: translate(-50%,-50%);
+  }
+  .a3-wmask { overflow: hidden; height: 86px; display: flex; align-items: center; }
+  .a3-word {
+    padding-left: 18px; font-size: 56px; font-weight: 700; letter-spacing: -0.025em;
+    line-height: 86px; color: #ffffff; white-space: nowrap;
+  }
+  .a3-sub {
+    position: absolute; left: 0; top: 412px; width: 1280px; text-align: center;
+    font-size: 22px; color: rgba(245,245,247,0.68); letter-spacing: 0.04em;
+  }
+
+  .a3-card-scene {
+    position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
+  }
+  .a3-hslot { position: absolute; left: 112px; top: 94px; width: 1056px; height: 56px; overflow: hidden; }
+  .a3-h { position: absolute; left: 0; top: 0; font-size: 40px; font-weight: 700; line-height: 56px; }
+  .a3-app {
+    position: absolute; left: 112px; top: 162px; width: 1056px; height: 462px;
+    background: #121317; border: 1px solid rgba(255,255,255,0.085);
+    border-radius: 22px; box-shadow: 0 28px 70px rgba(0,0,0,0.48); overflow: hidden;
+  }
+  .a3-bar {
+    height: 70px; padding: 0 32px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .a3-tabs {
+    position: relative; display: flex; padding: 4px; border-radius: 10px;
+    background: rgba(255,255,255,0.04);
+    --tab-x: 60px;
+  }
+  .a3-tabs::before {
+    content: "";
+    position: absolute; top: 4px; left: 4px; width: 60px; height: 30px;
+    border-radius: 8px; background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.14); box-sizing: border-box;
+    transform: translate3d(var(--tab-x), 0, 0);
+  }
+  .a3-tbtn {
+    position: relative; z-index: 2; width: 60px; height: 30px; line-height: 30px;
+    text-align: center; font-size: 13px; font-weight: 600; color: rgba(245,245,247,0.45);
+  }
+  #a3Canvas { position: absolute; left: 32px; top: 76px; width: 992px; height: 356px; display: block; }
+
+  /* ==================== ACT 4: LIGHT BENTO → OUTRO ==================== */
+  #act4 { background: #f5f5f3; color: #111214; z-index: 24; clip-path: inset(100% 0 0 0); }
+  .a4-left { position: absolute; left: 88px; top: 228px; width: 396px; }
+  .a4-tmask { overflow: hidden; height: 62px; }
+  .a4-tline { font-size: 46px; font-weight: 700; line-height: 62px; letter-spacing: -0.02em; white-space: nowrap; }
+  .a4-sub { margin-top: 16px; font-size: 19px; color: #6b7078; line-height: 1.5; }
+  .a4-card {
+    position: absolute; background: #ffffff;
+    border: 1px solid rgba(15,17,21,0.055);
+    box-shadow: 0 12px 32px rgba(15,17,21,0.055), 0 1px 2px rgba(15,17,21,0.04);
+    box-sizing: border-box; overflow: hidden;
+  }
+  .a4-cinner { position: relative; width: 100%; height: 100%; padding: 18px 20px; box-sizing: border-box; }
+  .a4-ctitle { font-size: 15px; font-weight: 600; color: #6b7078; }
+  .a4-cv { position: absolute; left: 10px; top: 42px; width: 294px; height: 204px; display: block; }
+
+  /* 终场暗幕与收尾标版 */
+  #floodB {
+    position: absolute; left: 640px; top: 360px; transform: translate(-50%,-50%);
+    background: #0a0a0c; z-index: 30;
+  }
+  #outro { z-index: 34; pointer-events: none; }
+  .out-lockup {
+    position: absolute; left: 640px; top: 304px; height: 148px;
+    display: flex; align-items: center; transform: translate(-50%,-50%);
+  }
+  .out-halo {
+    position: absolute; left: 640px; top: 304px; width: 320px; height: 320px;
+    margin: -160px 0 0 -160px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(178,240,255,0.16) 0%, rgba(124,184,255,0.05) 45%, rgba(10,10,12,0) 72%);
+    pointer-events: none;
+  }
+  .out-meta {
+    position: absolute; left: 0; top: 404px; width: 1280px; text-align: center;
+  }
+  .out-quote-slot {
+    position: relative;
+    height: 44px;
+    overflow: hidden;
+  }
+  .out-quote {
+    position: absolute;
+    left: 0; top: 0; width: 100%;
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 44px;
+    letter-spacing: 0.08em;
+    color: rgba(245, 245, 247, 0.82);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <!-- ==================== ACT 1 ==================== -->
+  <div class="scene" id="act1">
+    <div class="a1-dot" id="a1Dot"></div>
+    <div class="a1-cam" id="a1Cam">
+      <canvas id="a1Chart" width="2160" height="664"></canvas>
+      <div class="a1-phases" id="a1Phases"></div>
+    </div>
+    <div class="a1-top" id="a1Top">
+      <div class="a1-hslot">
+        <div class="a1-h" id="a1H1">26 套可 Seek 动效，逐帧确定。</div>
+        <div class="a1-h" id="a1H2">从单一原语，直出高定成片。</div>
+      </div>
+      <canvas id="a1Clock" width="360" height="152"></canvas>
+    </div>
+  </div>
+
+  <!-- ==================== ACT 2 ==================== -->
+  <div class="scene" id="act2">
+    <div class="a2-hslot" id="a2Hslot">
+      <div class="a2-h" id="a2H1">轻量胶囊，预览即见。</div>
+      <div class="a2-h" id="a2H2">移上去，展开整套特效库。</div>
+    </div>
+    <div class="a2-desk" id="a2Desk">
+      <div class="a2-bar">
+        <div class="a2-mleft"><span>模板</span><span>特效</span><span>预览</span><span>导出</span></div>
+        <div id="a2Res" style="font-variant-numeric:tabular-nums;color:#5b6068;">1280×720 · 60fps</div>
+      </div>
+      <div class="a2-doc">
+        <div class="a2-sk" style="width:32%;height:15px;background:#e1e1dd;margin-bottom:32px;"></div>
+        <div class="a2-sk" style="width:86%;"></div>
+        <div class="a2-sk" style="width:74%;"></div>
+        <div class="a2-sk" style="width:80%;"></div>
+        <div class="a2-sk" style="width:58%;"></div>
+      </div>
+    </div>
+    <div class="a2-pill" id="a2Pill">
+      <div class="a2-compact" id="a2Compact">
+        <div class="a2-cl"><span class="a2-dot" id="a2Dot"></span><span class="a2-sym" id="a2Sym">CHART</span></div>
+        <div class="a2-cr"><span id="a2Price">60fps</span><span id="a2Chg" style="color:#2fd496;">f(t) 确定</span></div>
+      </div>
+      <div class="a2-panel" id="a2Panel">
+        <div class="a2-phead">
+          <canvas id="a2Total" width="440" height="104"></canvas>
+          <div style="text-align:right;padding-top:2px;">
+            <div style="font-size:12px;line-height:16px;color:rgba(245,245,247,0.45);margin-bottom:8px;">确定性</div>
+            <div style="font-size:17px;font-weight:700;color:#2fd496;font-variant-numeric:tabular-nums;">100% Seek</div>
+          </div>
+        </div>
+        <div id="a2Rows"></div>
+      </div>
+    </div>
+    <svg class="a2-cursor" id="a2Cursor" viewBox="0 0 28 28" fill="none">
+      <path d="M5 3.5L5 22.8L9.9 18.2L13.5 25L16.3 23.6L12.7 16.9L19.4 16.9L5 3.5Z"
+            fill="#111214" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <div id="floodA"></div>
+
+  <!-- ==================== ACT 3 ==================== -->
+  <div class="scene" id="act3">
+    <div class="a3-logo-wrap" id="a3LogoWrap">
+      <div class="a3-lockup">
+        <svg id="a3Mark" width="146" height="136" viewBox="36 54 428 396" fill="none" style="flex:0 0 146px;overflow:visible;">
+          <defs>
+            <linearGradient id="a3WGrad" x1="120" y1="220" x2="420" y2="260" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#ffffff"/><stop offset="52%" stop-color="#ecfbff"/><stop offset="100%" stop-color="#d4f4ff"/>
+            </linearGradient>
+            <clipPath id="a3Clip"><path id="a3Wedge" d=""/></clipPath>
+          </defs>
+          <g id="a3WolfG" transform="translate(250,252) rotate(0) scale(1) translate(-250,-252)">
+            <g clip-path="url(#a3Clip)">
+              <path fill="url(#a3WGrad)" d="M233.8 76.2 Q247.5 75.0 253.2 74.8 Q259.0 74.5 271.5 76.0 Q284.0 77.5 300.0 82.5 Q316.0 87.5 334.5 98.0 Q353.0 108.5 364.8 119.2 Q376.5 130.0 387.5 145.0 Q398.5 160.0 403.0 169.0 Q407.5 178.0 411.0 188.0 Q414.5 198.0 417.5 213.5 Q420.5 229.0 420.5 247.0 Q420.5 265.0 417.0 282.5 Q413.5 300.0 406.0 317.0 Q398.5 334.0 391.5 344.5 Q384.5 355.0 373.2 366.8 Q362.0 378.5 347.8 364.8 Q333.5 351.0 333.8 350.2 Q334.0 349.5 338.2 349.2 Q342.5 349.0 335.0 342.0 Q327.5 335.0 324.0 329.0 Q320.5 323.0 333.8 318.2 Q347.0 313.5 349.8 310.8 Q352.5 308.0 351.8 306.2 Q351.0 304.5 327.0 292.0 Q303.0 279.5 303.2 278.2 Q303.5 277.0 296.8 270.2 Q290.0 263.5 284.0 258.5 Q278.0 253.5 272.5 250.5 Q267.0 247.5 253.5 247.5 Q240.0 247.5 225.5 236.0 Q211.0 224.5 209.5 226.5 Q208.0 228.5 204.5 229.5 Q201.0 230.5 199.0 230.0 Q197.0 229.5 195.2 236.8 Q193.5 244.0 201.0 254.5 Q208.5 265.0 211.5 273.0 Q214.5 281.0 213.2 281.2 Q212.0 281.5 199.0 276.0 Q186.0 270.5 184.8 270.8 Q183.5 271.0 183.0 274.0 Q182.5 277.0 184.0 280.0 Q185.5 283.0 197.5 295.0 Q209.5 307.0 213.0 313.5 Q216.5 320.0 217.5 324.0 Q218.5 328.0 218.5 336.5 Q218.5 345.0 217.0 351.0 Q215.5 357.0 219.0 355.5 Q222.5 354.0 220.5 364.0 Q218.5 374.0 218.5 382.5 Q218.5 391.0 221.5 387.5 Q224.5 384.0 225.0 394.5 Q225.5 405.0 227.5 411.5 Q229.5 418.0 232.0 422.5 Q234.5 427.0 233.2 427.2 Q232.0 427.5 228.2 423.8 Q224.5 420.0 220.0 411.5 Q215.5 403.0 214.0 397.5 Q212.5 392.0 213.0 378.5 Q213.5 365.0 209.0 365.0 Q204.5 365.0 208.0 356.5 Q211.5 348.0 212.0 342.0 Q212.5 336.0 211.0 328.5 Q209.5 321.0 205.5 314.0 Q201.5 307.0 192.0 298.0 Q182.5 289.0 179.5 283.0 Q176.5 277.0 177.5 272.5 Q178.5 268.0 181.2 265.8 Q184.0 263.5 185.0 263.5 Q186.0 263.5 187.0 265.5 Q188.0 267.5 189.5 266.0 Q191.0 264.5 192.5 267.0 Q194.0 269.5 195.2 269.2 Q196.5 269.0 192.0 257.5 Q187.5 246.0 188.0 241.0 Q188.5 236.0 191.5 227.0 Q194.5 218.0 197.2 215.2 Q200.0 212.5 201.5 212.5 Q203.0 212.5 222.5 227.0 Q242.0 241.5 253.0 241.0 Q264.0 240.5 272.5 244.0 Q281.0 247.5 293.5 259.0 Q306.0 270.5 309.5 271.5 Q313.0 272.5 312.8 274.8 Q312.5 277.0 313.2 277.8 Q314.0 278.5 321.5 282.0 Q329.0 285.5 332.8 280.2 Q336.5 275.0 341.5 264.5 Q346.5 254.0 350.0 238.5 Q353.5 223.0 353.0 206.5 Q352.5 190.0 349.0 179.0 Q345.5 168.0 337.5 153.5 Q329.5 139.0 320.2 128.8 Q311.0 118.5 298.0 109.0 Q285.0 99.5 273.5 94.5 Q262.0 89.5 248.5 86.5 Q235.0 83.5 217.8 83.2 Q200.5 83.0 210.2 80.2 Q220.0 77.5 233.8 76.2 Z"/>
+              <path fill="url(#a3WGrad)" d="M84.5 277.0 Q83.5 263.0 87.5 276.5 Q91.5 290.0 95.5 298.5 Q99.5 307.0 105.5 316.0 Q111.5 325.0 119.2 333.2 Q127.0 341.5 135.5 348.0 Q144.0 354.5 152.0 359.0 Q160.0 363.5 172.5 368.0 Q185.0 372.5 194.2 373.8 Q203.5 375.0 203.5 383.0 Q203.5 391.0 204.5 396.0 Q205.5 401.0 210.8 412.8 Q216.0 424.5 205.0 421.5 Q194.0 418.5 180.0 412.0 Q166.0 405.5 152.5 395.5 Q139.0 385.5 129.2 375.2 Q119.5 365.0 112.0 354.0 Q104.5 343.0 98.5 330.0 Q92.5 317.0 89.0 304.0 Q85.5 291.0 84.5 277.0 Z"/>
+            </g>
+            <path id="a3Ear" fill="#ffffff" d="M305.8 301.8 Q302.5 291.0 303.8 290.8 Q305.0 290.5 315.0 295.0 Q325.0 299.5 328.5 301.5 Q332.0 303.5 333.8 305.8 Q335.5 308.0 322.2 310.2 Q309.0 312.5 305.8 301.8 Z"/>
+            <path id="a3Eye" fill="#ffffff" d="M252.8 260.2 Q250.5 257.0 255.2 257.2 Q260.0 257.5 262.2 261.8 Q264.5 266.0 259.8 264.8 Q255.0 263.5 252.8 260.2 Z"/>
+            <g id="a3Stars"></g>
+          </g>
+        </svg>
+        <div class="a3-wmask" id="a3Wmask"><div class="a3-word" id="a3Word">啸月 · Howl</div></div>
+      </div>
+      <div class="a3-sub" id="a3Sub">26 套可 Seek 动效与任意画幅视频模板库</div>
+    </div>
+
+    <div class="a3-card-scene" id="a3CardScene">
+      <div class="a3-hslot">
+        <div class="a3-h" id="a3H1">区间柱、平滑曲线、多视图。</div>
+        <div class="a3-h" id="a3H2">分阶段趋势，同容器丝滑切换。</div>
+      </div>
+      <div class="a3-app">
+        <div class="a3-bar">
+          <div style="display:flex;align-items:baseline;gap:14px;">
+            <span style="font-size:23px;font-weight:700;">啸月 · Howl</span>
+            <span id="a3Fps" style="font-size:20px;font-weight:600;color:#2fd496;font-variant-numeric:tabular-nums;">60 fps · f(t)</span>
+          </div>
+          <div class="a3-tabs" id="a3Tabs">
+            <div class="a3-tbtn" id="a3Tb0">分段</div>
+            <div class="a3-tbtn" id="a3Tb1">区间</div>
+            <div class="a3-tbtn">趋势</div>
+            <div class="a3-tbtn">总览</div>
+          </div>
+        </div>
+        <canvas id="a3Canvas" width="1984" height="712"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ACT 4 ==================== -->
+  <div class="scene" id="act4">
+    <div class="a4-left" id="a4Left">
+      <div class="a4-tmask"><div class="a4-tline" id="a4T1">预置一整套，</div></div>
+      <div class="a4-tmask"><div class="a4-tline" id="a4T2">直接出成片。</div></div>
+      <div class="a4-sub" id="a4Sub">仪表、雷达、标尺、占比条，全 Canvas 同步渲染。</div>
+    </div>
+    <div class="a4-card" id="b0"><div class="a4-cinner"><div class="a4-ctitle">分段仪表盘</div><canvas class="a4-cv" id="cvG" width="588" height="408"></canvas></div></div>
+    <div class="a4-card" id="b1"><div class="a4-cinner"><div class="a4-ctitle">五维雷达图</div><canvas class="a4-cv" id="cvR" width="588" height="408"></canvas></div></div>
+    <div class="a4-card" id="b2"><div class="a4-cinner"><div class="a4-ctitle">阈值参考线</div><canvas class="a4-cv" id="cvL" width="588" height="408"></canvas></div></div>
+    <div class="a4-card" id="b3"><div class="a4-cinner"><div class="a4-ctitle">水平占比条</div><canvas class="a4-cv" id="cvB" width="588" height="408"></canvas></div></div>
+  </div>
+
+  <div id="floodB"></div>
+
+  <div class="scene" id="outro">
+    <div class="out-halo" id="outHalo"></div>
+    <div class="out-lockup" id="outLockup">
+      <svg width="144" height="134" viewBox="36 54 428 396" fill="none" style="flex:0 0 144px;overflow:visible;">
+        <defs>
+          <linearGradient id="outWGrad" x1="120" y1="220" x2="420" y2="260" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#ffffff"/><stop offset="52%" stop-color="#ecfbff"/><stop offset="100%" stop-color="#d4f4ff"/>
+          </linearGradient>
+        </defs>
+        <g id="outWolfG" transform="translate(250,252) rotate(0) scale(1) translate(-250,-252)">
+          <path fill="url(#outWGrad)" d="M233.8 76.2 Q247.5 75.0 253.2 74.8 Q259.0 74.5 271.5 76.0 Q284.0 77.5 300.0 82.5 Q316.0 87.5 334.5 98.0 Q353.0 108.5 364.8 119.2 Q376.5 130.0 387.5 145.0 Q398.5 160.0 403.0 169.0 Q407.5 178.0 411.0 188.0 Q414.5 198.0 417.5 213.5 Q420.5 229.0 420.5 247.0 Q420.5 265.0 417.0 282.5 Q413.5 300.0 406.0 317.0 Q398.5 334.0 391.5 344.5 Q384.5 355.0 373.2 366.8 Q362.0 378.5 347.8 364.8 Q333.5 351.0 333.8 350.2 Q334.0 349.5 338.2 349.2 Q342.5 349.0 335.0 342.0 Q327.5 335.0 324.0 329.0 Q320.5 323.0 333.8 318.2 Q347.0 313.5 349.8 310.8 Q352.5 308.0 351.8 306.2 Q351.0 304.5 327.0 292.0 Q303.0 279.5 303.2 278.2 Q303.5 277.0 296.8 270.2 Q290.0 263.5 284.0 258.5 Q278.0 253.5 272.5 250.5 Q267.0 247.5 253.5 247.5 Q240.0 247.5 225.5 236.0 Q211.0 224.5 209.5 226.5 Q208.0 228.5 204.5 229.5 Q201.0 230.5 199.0 230.0 Q197.0 229.5 195.2 236.8 Q193.5 244.0 201.0 254.5 Q208.5 265.0 211.5 273.0 Q214.5 281.0 213.2 281.2 Q212.0 281.5 199.0 276.0 Q186.0 270.5 184.8 270.8 Q183.5 271.0 183.0 274.0 Q182.5 277.0 184.0 280.0 Q185.5 283.0 197.5 295.0 Q209.5 307.0 213.0 313.5 Q216.5 320.0 217.5 324.0 Q218.5 328.0 218.5 336.5 Q218.5 345.0 217.0 351.0 Q215.5 357.0 219.0 355.5 Q222.5 354.0 220.5 364.0 Q218.5 374.0 218.5 382.5 Q218.5 391.0 221.5 387.5 Q224.5 384.0 225.0 394.5 Q225.5 405.0 227.5 411.5 Q229.5 418.0 232.0 422.5 Q234.5 427.0 233.2 427.2 Q232.0 427.5 228.2 423.8 Q224.5 420.0 220.0 411.5 Q215.5 403.0 214.0 397.5 Q212.5 392.0 213.0 378.5 Q213.5 365.0 209.0 365.0 Q204.5 365.0 208.0 356.5 Q211.5 348.0 212.0 342.0 Q212.5 336.0 211.0 328.5 Q209.5 321.0 205.5 314.0 Q201.5 307.0 192.0 298.0 Q182.5 289.0 179.5 283.0 Q176.5 277.0 177.5 272.5 Q178.5 268.0 181.2 265.8 Q184.0 263.5 185.0 263.5 Q186.0 263.5 187.0 265.5 Q188.0 267.5 189.5 266.0 Q191.0 264.5 192.5 267.0 Q194.0 269.5 195.2 269.2 Q196.5 269.0 192.0 257.5 Q187.5 246.0 188.0 241.0 Q188.5 236.0 191.5 227.0 Q194.5 218.0 197.2 215.2 Q200.0 212.5 201.5 212.5 Q203.0 212.5 222.5 227.0 Q242.0 241.5 253.0 241.0 Q264.0 240.5 272.5 244.0 Q281.0 247.5 293.5 259.0 Q306.0 270.5 309.5 271.5 Q313.0 272.5 312.8 274.8 Q312.5 277.0 313.2 277.8 Q314.0 278.5 321.5 282.0 Q329.0 285.5 332.8 280.2 Q336.5 275.0 341.5 264.5 Q346.5 254.0 350.0 238.5 Q353.5 223.0 353.0 206.5 Q352.5 190.0 349.0 179.0 Q345.5 168.0 337.5 153.5 Q329.5 139.0 320.2 128.8 Q311.0 118.5 298.0 109.0 Q285.0 99.5 273.5 94.5 Q262.0 89.5 248.5 86.5 Q235.0 83.5 217.8 83.2 Q200.5 83.0 210.2 80.2 Q220.0 77.5 233.8 76.2 Z"/>
+          <path fill="url(#outWGrad)" d="M84.5 277.0 Q83.5 263.0 87.5 276.5 Q91.5 290.0 95.5 298.5 Q99.5 307.0 105.5 316.0 Q111.5 325.0 119.2 333.2 Q127.0 341.5 135.5 348.0 Q144.0 354.5 152.0 359.0 Q160.0 363.5 172.5 368.0 Q185.0 372.5 194.2 373.8 Q203.5 375.0 203.5 383.0 Q203.5 391.0 204.5 396.0 Q205.5 401.0 210.8 412.8 Q216.0 424.5 205.0 421.5 Q194.0 418.5 180.0 412.0 Q166.0 405.5 152.5 395.5 Q139.0 385.5 129.2 375.2 Q119.5 365.0 112.0 354.0 Q104.5 343.0 98.5 330.0 Q92.5 317.0 89.0 304.0 Q85.5 291.0 84.5 277.0 Z"/>
+          <path fill="#ffffff" d="M305.8 301.8 Q302.5 291.0 303.8 290.8 Q305.0 290.5 315.0 295.0 Q325.0 299.5 328.5 301.5 Q332.0 303.5 333.8 305.8 Q335.5 308.0 322.2 310.2 Q309.0 312.5 305.8 301.8 Z"/>
+          <path fill="#ffffff" d="M252.8 260.2 Q250.5 257.0 255.2 257.2 Q260.0 257.5 262.2 261.8 Q264.5 266.0 259.8 264.8 Q255.0 263.5 252.8 260.2 Z"/>
+          <g id="outStars"></g>
+        </g>
+      </svg>
+      <div style="padding-left:18px;font-size:68px;font-weight:700;letter-spacing:-0.03em;color:#ffffff;">Howl</div>
+    </div>
+    <div class="out-meta" id="outMeta">
+      <div class="out-quote-slot">
+        <div class="out-quote" id="outQ1">生活就像海洋</div>
+        <div class="out-quote" id="outQ2">只有意志坚强的人</div>
+        <div class="out-quote" id="outQ3">才能到达彼岸</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- 纯函数原语 ---------- */
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) { return b > a ? clamp((t - a) / (b - a), 0, 1) : (t >= b ? 1 : 0); }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function cubicInOut(u) { u = clamp(u, 0, 1); return u < 0.5 ? 4*u*u*u : 1 - Math.pow(-2*u+2, 3)/2; }
+  function quartInOut(u) { u = clamp(u, 0, 1); return u < 0.5 ? 8*u*u*u*u : 1 - Math.pow(-2*u+2, 4)/2; }
+  function springOut(u) {
+    u = clamp(u, 0, 1); if (u <= 0) return 0; if (u >= 1) return 1;
+    var w = 9.2, z = 0.80, wd = w * Math.sqrt(1 - z*z);
+    var r = 1 - Math.exp(-z*w*u)*(Math.cos(wd*u)+(z*w/wd)*Math.sin(wd*u));
+    var e = 1 - Math.exp(-z*w)*(Math.cos(wd)+(z*w/wd)*Math.sin(wd));
+    return r / e;
+  }
+  function bezier2D(p0, p1, p2, p3, u) {
+    u = clamp(u, 0, 1); var m = 1 - u;
+    return {
+      x: m*m*m*p0[0] + 3*m*m*u*p1[0] + 3*m*u*u*p2[0] + u*u*u*p3[0],
+      y: m*m*m*p0[1] + 3*m*m*u*p1[1] + 3*m*u*u*p2[1] + u*u*u*p3[1]
+    };
+  }
+  function lerpRgb(c1, c2, u) {
+    u = clamp(u, 0, 1);
+    return "rgb(" + Math.round(lerp(c1[0],c2[0],u)) + "," + Math.round(lerp(c1[1],c2[1],u)) + "," + Math.round(lerp(c1[2],c2[2],u)) + ")";
+  }
+  function fmtHHMM(mins) {
+    var m = ((Math.round(mins) % 1440) + 1440) % 1440;
+    var hh = Math.floor(m / 60), mm = m % 60;
+    return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+  }
+
+  /* 折线面积图主色一键切换：默认 "green" 翡翠绿，改为 "red" 即切换珊瑚红（亦支持 ?tone=red 预览） */
+  var CHART_TONE = (typeof location !== "undefined" && new URLSearchParams(location.search).get("tone") === "red") ? "red" : "green";
+  var TONE = CHART_TONE === "red"
+    ? { line: "#ee6a5e", rgb: "238,106,94" }
+    : { line: "#2fd496", rgb: "47,212,150" };
+
+  /* ---------- 数据集 ---------- */
+  var PHASES = [
+    { name: "时间原语", range: "单段 · 错峰 · 弹簧", color: TONE.line, rgb: TONE.rgb, min0: 0,    min1: 285 },
+    { name: "交互变形", range: "胶囊 · 光标 · 浮层", color: TONE.line, rgb: TONE.rgb, min0: 285,  min1: 570 },
+    { name: "图表切换", range: "区间柱 · 拟合线 · 分段", color: TONE.line, rgb: TONE.rgb, min0: 570,  min1: 855 },
+    { name: "看板收束", range: "Bento · 极性 · 标版", color: TONE.line, rgb: TONE.rgb, min0: 855,  min1: 1140 }
+  ];
+  var SERIES = [
+    0.34,0.35,0.33,0.35,0.37,0.34,0.31,0.33,0.36,0.38,0.37,0.41,0.39,0.36,0.38,0.35,
+    0.33,0.31,0.28,0.29,0.26,0.28,0.30,0.32,0.30,0.33,0.36,0.39,0.37,0.40,0.36,0.31,
+    0.27,0.31,0.36,0.38,0.35,0.42,0.49,0.56,0.62,0.69,0.75,0.80,0.84,0.87,0.88,0.85,
+    0.83,0.84,0.81,0.78,0.75,0.72,0.69,0.67,0.64,0.63,0.60,0.58,0.57
+  ];
+  var TICKERS = [
+    { sym: "CHART",  price: "区间/曲线", chg: "f(t) 确定", up: true },
+    { sym: "BENTO",  price: "4 维微件", chg: "0 抖动",   up: true },
+    { sym: "MORPH",  price: "极性转场", chg: "任意画幅", up: true }
+  ];
+  var ROWS = [
+    { sym: "标题裁切", sub: "基线无残影换句", price: "A 类", chg: "首选", up: true,  pts: [18,16,17,14,15,13,11,9] },
+    { sym: "指标图表", sub: "区间柱 · 拟合线 · Tab", price: "A 类", chg: "首选", up: true,  pts: [21,18,19,15,13,11,9,6] },
+    { sym: "胶囊浮层", sub: "贝塞尔光标交互", price: "A 类", chg: "首选", up: true,  pts: [17,18,15,16,14,12,11,9] },
+    { sym: "极性转场", sub: "铺屏 · 垂幕 · 收束", price: "A 类", chg: "无缝", up: true,  pts: [15,14,16,13,12,10,9,7] },
+    { sym: "Bento看板", sub: "四微件全 Canvas", price: "A 类", chg: "高定", up: true,  pts: [18,17,16,15,14,13,12,10] }
+  ];
+  var CANDLES = [
+    [0.34,0.31,0.28,0.37],[0.31,0.29,0.26,0.33],[0.29,0.32,0.27,0.34],[0.32,0.27,0.24,0.33],
+    [0.27,0.25,0.21,0.29],[0.25,0.27,0.22,0.29],[0.27,0.23,0.19,0.28],[0.23,0.22,0.18,0.26],
+    [0.22,0.24,0.20,0.26],[0.24,0.21,0.18,0.26],[0.21,0.23,0.18,0.25],[0.23,0.26,0.21,0.28],
+    [0.26,0.24,0.21,0.28],[0.24,0.30,0.23,0.33],[0.30,0.38,0.29,0.41],[0.38,0.48,0.36,0.51],
+    [0.48,0.56,0.45,0.59],[0.56,0.54,0.50,0.59],[0.54,0.60,0.52,0.63],[0.60,0.62,0.56,0.65],
+    [0.62,0.59,0.55,0.64],[0.59,0.64,0.57,0.67],[0.64,0.62,0.58,0.67],[0.62,0.68,0.60,0.71],
+    [0.68,0.72,0.65,0.75],[0.72,0.70,0.67,0.76],[0.70,0.77,0.69,0.80],[0.77,0.88,0.75,0.92]
+  ];
+  function ma(arr, w) {
+    return arr.map(function (_, i) {
+      var s = 0, c = 0;
+      for (var j = Math.max(0, i - w + 1); j <= i; j++) { s += arr[j][1]; c++; }
+      return s / c;
+    });
+  }
+  var MA5 = ma(CANDLES, 5), MA10 = ma(CANDLES, 10), MA18 = ma(CANDLES, 18);
+
+  /* ---------- DOM 初始化 ---------- */
+  var FPS = window.REEL.fps;
+  document.getElementById("a2Res").textContent = window.REEL.width + "×" + window.REEL.height + " · " + FPS + "fps";
+  document.getElementById("a2Price").textContent = FPS + "fps";
+  document.getElementById("a3Fps").textContent = FPS + " fps · f(t)";
+  var a1PhasesHost = document.getElementById("a1Phases");
+  var a1PhaseEls = PHASES.map(function (p) {
+    var d = document.createElement("div");
+    d.className = "a1-phase";
+    d.innerHTML = '<div class="a1-pname" style="color:' + p.color + '">' + p.name + '</div><div class="a1-prange">' + p.range + '</div>';
+    a1PhasesHost.appendChild(d);
+    return d;
+  });
+
+  var a2RowsHost = document.getElementById("a2Rows");
+  var a2RowEls = ROWS.map(function (r) {
+    var d = [];
+    for (var i = 0; i < r.pts.length; i++) {
+      d.push((i === 0 ? "M" : "L") + ((i/(r.pts.length-1))*90+4).toFixed(1) + "," + r.pts[i]);
+    }
+    var el = document.createElement("div");
+    el.className = "a2-row";
+    el.innerHTML =
+      '<div style="width:92px;"><div style="font-size:15px;font-weight:700;">' + r.sym + '</div><div style="font-size:11px;color:rgba(245,245,247,0.42);">' + r.sub + '</div></div>' +
+      '<svg width="98" height="26" viewBox="0 0 98 26"><path d="' + d.join(" ") + '" fill="none" stroke="' + (r.up ? "#2fd496" : "#ee6a5e") + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      '<div style="width:76px;text-align:right;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;">' + r.price + '</div>' +
+      '<div class="a2-rbadge" style="background:' + (r.up ? "rgba(47,212,150,0.16);color:#3be0a2" : "rgba(238,106,94,0.18);color:#f47c71") + '">' + r.chg + '</div>';
+    a2RowsHost.appendChild(el);
+    return el;
+  });
+
+  var act1 = document.getElementById("act1"), act2 = document.getElementById("act2"),
+      act3 = document.getElementById("act3"), act4 = document.getElementById("act4"),
+      outro = document.getElementById("outro");
+  var a1Ctx = document.getElementById("a1Chart").getContext("2d");
+  var a1Clk = document.getElementById("a1Clock").getContext("2d");
+  var a2Tot = document.getElementById("a2Total").getContext("2d");
+  var a3Ctx = document.getElementById("a3Canvas").getContext("2d");
+  var gCtx  = document.getElementById("cvG").getContext("2d");
+  var rCtx  = document.getElementById("cvR").getContext("2d");
+  var lCtx  = document.getElementById("cvL").getContext("2d");
+  var bCtx  = document.getElementById("cvB").getContext("2d");
+
+  var WOLF_STARS = [
+    [159.0, 93.0, 9.2], [330.5, 76.5, 5.6], [437.0, 195.5, 9.0], [362.0, 417.0, 9.2],
+    [116.0, 387.0, 5.5], [60.0, 281.0, 7.4], [79.0, 226.0, 5.3], [179.0, 196.5, 5.2]
+  ];
+  function makeStars(hostId) {
+    var host = document.getElementById(hostId);
+    return WOLF_STARS.map(function (st) {
+      var c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("cx", String(st[0])); c.setAttribute("cy", String(st[1]));
+      c.setAttribute("r", String(st[2])); c.setAttribute("fill", "#dff8ff");
+      host.appendChild(c);
+      return c;
+    });
+  }
+  function wolfSector(p) {
+    p = clamp(p, 0, 1);
+    if (p <= 0.001) return "";
+    if (p >= 0.999) return "M0 0 H512 V512 H0 Z";
+    var a0 = -Math.PI * 0.68, sweep = p * Math.PI * 2, d = ["M250 252"];
+    for (var i = 0; i <= 26; i++) {
+      var a = a0 + (sweep * i) / 26;
+      d.push("L" + (250 + Math.cos(a) * 260).toFixed(1) + " " + (252 + Math.sin(a) * 260).toFixed(1));
+    }
+    d.push("Z");
+    return d.join(" ");
+  }
+  var a3Wedge = document.getElementById("a3Wedge");
+  var a3WolfG = document.getElementById("a3WolfG");
+  var a3Ear = document.getElementById("a3Ear");
+  var a3Eye = document.getElementById("a3Eye");
+  var a3StarEls = makeStars("a3Stars");
+  var outStarEls = makeStars("outStars");
+  var a3Wmask = document.getElementById("a3Wmask");
+  var a3Word = document.getElementById("a3Word");
+  var A3_WORD_W = Math.ceil(a3Word.getBoundingClientRect().width) + 6;
+
+  var BENTO = [
+    { el: document.getElementById("b0"), x: 526, y: 94,  w: 322, h: 256, dx: -16, dy: -12 },
+    { el: document.getElementById("b1"), x: 870, y: 94,  w: 322, h: 256, dx:  16, dy: -6 },
+    { el: document.getElementById("b2"), x: 526, y: 370, w: 322, h: 256, dx: -10, dy:  10 },
+    { el: document.getElementById("b3"), x: 870, y: 370, w: 322, h: 256, dx:  14, dy:  12 }
+  ];
+  var BENTO_IN = BENTO.map(function (b) { return b.el.querySelector(".a4-cinner"); });
+
+  /* ---------- Act 1 绘制 ---------- */
+  function renderAct1(t) {
+    var vis = t < 4.25;
+    act1.style.opacity = vis ? "1" : "0";
+    if (!vis) return;
+
+    var introOut = span(t, 0.24, 0.48);
+    var dot = document.getElementById("a1Dot");
+    dot.style.opacity = (1 - introOut).toFixed(4);
+    dot.style.transform = "scale(" + (1 + 0.14 * Math.sin(t * 7)).toFixed(4) + ")";
+
+    var axisP = quintOut(span(t, 0.34, 0.92));
+    var headU = span(t, 0.96, 3.38);
+    var chartAlpha = quintOut(span(t, 0.30, 0.56));
+    var chromeFade = 1 - span(t, 3.45, 3.85);
+    var curveOut = 1 - span(t, 3.92, 4.18);
+
+    var camPull = cubicInOut(span(t, 0.85, 2.45));
+    var cam = document.getElementById("a1Cam");
+    cam.style.transform = "translate3d(" + lerp(-12, 0, camPull).toFixed(2) + "px," +
+      lerp(-18, 0, camPull).toFixed(2) + "px,0) scale(" + lerp(1.06, 1.0, camPull).toFixed(4) + ")";
+    cam.style.opacity = (chartAlpha * curveOut).toFixed(4);
+
+    /* 坐标折线面积图：原点先快速延伸 X/Y 轴 → 轴完成后折线从 Y 轴出现 + 折线到 X 轴单色渐变填充 */
+    var CW = 1080, CH = 332, n = SERIES.length - 1;
+    var ox = 46, oy = 294, topY = 22, plotW = 984, plotH = oy - topY;
+    var xEnd = ox + (plotW + 20) * axisP, yEnd = oy - (plotH + 4) * axisP;
+    var UI_F = '"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+    var MO_F = '"SF Mono", "Cascadia Mono", "Consolas", "Microsoft YaHei UI", ui-monospace, monospace';
+    function ptY1(v) { return oy - v * (plotH - 22); }
+
+    a1Ctx.save();
+    a1Ctx.setTransform(2, 0, 0, 2, 0, 0);
+    a1Ctx.clearRect(0, 0, CW, CH);
+
+    /* 水平参考线 & Y 轴刻度（等 Y 箭头扫过后显现，0 刻度与原点平齐） */
+    var yTicks = [[0, "0"], [0.5, "50"], [1.0, "100"]];
+    for (var yi = 0; yi < yTicks.length; yi++) {
+      var lv = yTicks[yi][0], ty = ptY1(lv);
+      var yEn = (lv === 0 ? clamp(axisP * 4, 0, 1) : clamp((ty - yEnd - 6) / 16, 0, 1)) * chromeFade;
+      if (yEn <= 0.005) continue;
+      if (lv > 0) {
+        a1Ctx.strokeStyle = "rgba(255,255,255," + (0.07 * yEn).toFixed(4) + ")";
+        a1Ctx.lineWidth = 1; a1Ctx.setLineDash([4, 5]);
+        a1Ctx.beginPath(); a1Ctx.moveTo(ox + 1, ty); a1Ctx.lineTo(ox + plotW * axisP, ty); a1Ctx.stroke();
+        a1Ctx.setLineDash([]);
+        a1Ctx.strokeStyle = "rgba(245,245,247," + (0.48 * yEn).toFixed(4) + ")"; a1Ctx.lineWidth = 1.4;
+        a1Ctx.beginPath(); a1Ctx.moveTo(ox - 6, ty); a1Ctx.lineTo(ox, ty); a1Ctx.stroke();
+      }
+      a1Ctx.fillStyle = "rgba(245,245,247," + (0.48 * yEn).toFixed(4) + ")";
+      a1Ctx.textAlign = "right"; a1Ctx.font = "500 12px " + UI_F;
+      a1Ctx.fillText(yTicks[yi][1], ox - 10, ty + 4);
+    }
+
+    /* X 轴刻度（等 X 箭头扫过后显现） */
+    var xMarks = ["00:00", "04:45", "09:30", "14:15", "19:00"];
+    for (var xi = 0; xi < xMarks.length; xi++) {
+      var xf = xi / (xMarks.length - 1), tx = ox + xf * plotW;
+      var xEn = (xi === 0 ? clamp(axisP * 4, 0, 1) : clamp((xEnd - tx - 6) / 12, 0, 1)) * chromeFade;
+      if (xEn <= 0.005) continue;
+      if (xi > 0) {
+        a1Ctx.strokeStyle = "rgba(245,245,247," + (0.48 * xEn).toFixed(4) + ")"; a1Ctx.lineWidth = 1.4;
+        a1Ctx.beginPath(); a1Ctx.moveTo(tx, oy); a1Ctx.lineTo(tx, oy + 6); a1Ctx.stroke();
+      }
+      a1Ctx.fillStyle = "rgba(245,245,247," + (0.48 * xEn).toFixed(4) + ")";
+      a1Ctx.textAlign = xi === 0 ? "left" : (xi === xMarks.length - 1 ? "right" : "center");
+      a1Ctx.font = "500 12px " + UI_F;
+      a1Ctx.fillText(xMarks[xi], tx, oy + 22);
+    }
+
+    /* 折线从 Y 轴出现 + 下方至 X 轴渐变填充 */
+    if (headU > 0.001) {
+      var pos = headU * n, i0 = Math.floor(pos), i1 = Math.min(n, i0 + 1);
+      var hx = ox + headU * plotW, hy = ptY1(lerp(SERIES[i0], SERIES[i1], pos - i0));
+
+      var areaG = a1Ctx.createLinearGradient(0, topY + 14, 0, oy);
+      areaG.addColorStop(0.0, "rgba(" + TONE.rgb + "," + (0.36 * chromeFade).toFixed(4) + ")");
+      areaG.addColorStop(0.58, "rgba(" + TONE.rgb + "," + (0.14 * chromeFade).toFixed(4) + ")");
+      areaG.addColorStop(1.0, "rgba(" + TONE.rgb + "," + (0.015 * chromeFade).toFixed(4) + ")");
+      a1Ctx.beginPath();
+      a1Ctx.moveTo(ox, oy);
+      for (var k = 0; k <= i0; k++) a1Ctx.lineTo(ox + (k / n) * plotW, ptY1(SERIES[k]));
+      a1Ctx.lineTo(hx, hy);
+      a1Ctx.lineTo(hx, oy);
+      a1Ctx.closePath();
+      a1Ctx.fillStyle = areaG;
+      a1Ctx.fill();
+
+      a1Ctx.beginPath();
+      for (var k = 0; k <= i0; k++) {
+        var px = ox + (k / n) * plotW, py = ptY1(SERIES[k]);
+        if (k === 0) a1Ctx.moveTo(px, py); else a1Ctx.lineTo(px, py);
+      }
+      a1Ctx.lineTo(hx, hy);
+      a1Ctx.lineJoin = "round"; a1Ctx.lineCap = "round";
+      a1Ctx.strokeStyle = "rgba(" + TONE.rgb + ",0.22)"; a1Ctx.lineWidth = 8; a1Ctx.stroke();
+      a1Ctx.strokeStyle = TONE.line; a1Ctx.lineWidth = 3.2; a1Ctx.stroke();
+
+      a1Ctx.strokeStyle = "rgba(" + TONE.rgb + "," + (0.42 * chromeFade).toFixed(4) + ")";
+      a1Ctx.lineWidth = 1.2; a1Ctx.setLineDash([4, 4]);
+      a1Ctx.beginPath(); a1Ctx.moveTo(hx, hy + 6); a1Ctx.lineTo(hx, oy); a1Ctx.stroke(); a1Ctx.setLineDash([]);
+
+      var glow1 = a1Ctx.createRadialGradient(hx, hy, 2, hx, hy, 18);
+      glow1.addColorStop(0, "rgba(" + TONE.rgb + ",0.52)"); glow1.addColorStop(1, "rgba(" + TONE.rgb + ",0)");
+      a1Ctx.fillStyle = glow1; a1Ctx.beginPath(); a1Ctx.arc(hx, hy, 18, 0, Math.PI * 2); a1Ctx.fill();
+      a1Ctx.fillStyle = "#ffffff"; a1Ctx.strokeStyle = TONE.line; a1Ctx.lineWidth = 2.2;
+      a1Ctx.beginPath(); a1Ctx.arc(hx, hy, 5.0, 0, Math.PI * 2); a1Ctx.fill(); a1Ctx.stroke();
+    }
+
+    /* X / Y 坐标轴从原点延伸 + 箭头 + 原点 */
+    a1Ctx.strokeStyle = "rgba(245,245,247," + (0.80 * chromeFade).toFixed(4) + ")";
+    a1Ctx.lineWidth = 2; a1Ctx.lineCap = "round";
+    a1Ctx.beginPath(); a1Ctx.moveTo(ox, oy); a1Ctx.lineTo(xEnd, oy); a1Ctx.stroke();
+    a1Ctx.beginPath(); a1Ctx.moveTo(ox, oy); a1Ctx.lineTo(ox, yEnd); a1Ctx.stroke();
+    if (axisP > 0.14) {
+      a1Ctx.beginPath(); a1Ctx.moveTo(xEnd - 8, oy - 4.5); a1Ctx.lineTo(xEnd, oy); a1Ctx.lineTo(xEnd - 8, oy + 4.5); a1Ctx.stroke();
+      a1Ctx.beginPath(); a1Ctx.moveTo(ox - 4.5, yEnd + 8); a1Ctx.lineTo(ox, yEnd); a1Ctx.lineTo(ox + 4.5, yEnd + 8); a1Ctx.stroke();
+    }
+    var lA1 = span(axisP, 0.72, 1.0) * chromeFade;
+    if (lA1 > 0.01) {
+      a1Ctx.fillStyle = "rgba(245,245,247," + (0.64 * lA1).toFixed(3) + ")";
+      a1Ctx.font = "700 12px " + MO_F; a1Ctx.textAlign = "left";
+      a1Ctx.fillText("Y", ox + 10, yEnd + 9);
+      a1Ctx.fillText("X", xEnd + 7, oy + 4);
+    }
+    a1Ctx.fillStyle = "rgba(255,255,255," + (clamp(axisP * 4, 0, 1) * chromeFade).toFixed(3) + ")";
+    a1Ctx.beginPath(); a1Ctx.arc(ox, oy, 3.6, 0, Math.PI * 2); a1Ctx.fill();
+    a1Ctx.restore();
+
+    /* 时间码（MM:SS / 虚拟时钟同步） */
+    var segF = clamp(headU, 0, 1) * 4, si = Math.min(3, Math.floor(segF));
+    var secs = headU >= 1 ? 19 * 60 : lerp(PHASES[si].min0, PHASES[si].min1, segF - si);
+    a1Clk.save(); a1Clk.setTransform(2,0,0,2,0,0); a1Clk.clearRect(0,0,180,76);
+    a1Clk.globalAlpha = chartAlpha * chromeFade;
+    a1Clk.textAlign = "right"; a1Clk.fillStyle = "#f5f5f7";
+    a1Clk.font = '600 40px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+    a1Clk.fillText(fmtHHMM(secs), 178, 40);
+    a1Clk.fillStyle = "rgba(245,245,247,0.46)";
+    a1Clk.font = '500 13px "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+    a1Clk.fillText("虚拟时间轴 · " + FPS + "fps", 178, 62);
+    a1Clk.restore();
+
+    /* 标题与四阶段标签 */
+    var h1 = document.getElementById("a1H1"), h2 = document.getElementById("a1H2");
+    var h1In = quintOut(span(t, 0.40, 0.92)), sw = cubicInOut(span(t, 2.05, 2.45)), h2In = quintOut(span(t, 2.18, 2.75));
+    h1.style.transform = "translate3d(0," + (lerp(112, 0, h1In) - lerp(0, 115, sw)).toFixed(2) + "%,0)";
+    h1.style.opacity = (clamp(span(t, 0.40, 0.68), 0, 1) * (1 - span(t, 2.12, 2.38)) * chromeFade).toFixed(4);
+    h2.style.transform = "translate3d(0," + lerp(112, 0, h2In).toFixed(2) + "%,0)";
+    h2.style.opacity = (clamp(span(t, 2.18, 2.50), 0, 1) * chromeFade).toFixed(4);
+
+    for (var p = 0; p < 4; p++) {
+      var pStart = p === 0 ? 0.001 : p * 0.25 - 0.01;
+      var ap = quintOut(span(headU, pStart, pStart + 0.07)) * chromeFade;
+      a1PhaseEls[p].style.opacity = ap.toFixed(4);
+      a1PhaseEls[p].style.transform = "translate3d(0," + lerp(10, 0, ap).toFixed(2) + "px,0)";
+    }
+  }
+
+  /* ---------- Act 2 绘制 ---------- */
+  function renderAct2(t) {
+    var lt = t - 4.10;
+    var vis = t >= 4.08 && t <= 8.35;
+    act2.style.opacity = vis ? (clamp(span(t, 4.08, 4.24), 0, 1) * (1 - span(t, 8.20, 8.34))).toFixed(4) : "0";
+    if (!vis) return;
+
+    var deskIn = quintOut(span(lt, 0.12, 0.85));
+    var deskOut = span(lt, 3.35, 3.72);
+    var desk = document.getElementById("a2Desk");
+    desk.style.transform = "translate3d(0," + lerp(220, 0, deskIn).toFixed(2) + "px,0)";
+    desk.style.opacity = (clamp(span(lt, 0.10, 0.44), 0, 1) * (1 - deskOut)).toFixed(4);
+
+    var h1 = document.getElementById("a2H1"), h2 = document.getElementById("a2H2");
+    var h1In = quintOut(span(lt, 0.22, 0.78)), sw = cubicInOut(span(lt, 1.58, 1.98)), h2In = quintOut(span(lt, 1.72, 2.28));
+    h1.style.transform = "translate3d(0," + (lerp(112, 0, h1In) - lerp(0, 115, sw)).toFixed(2) + "%,0)";
+    h1.style.opacity = (clamp(span(lt, 0.22, 0.50), 0, 1) * (1 - span(lt, 1.66, 1.92)) * (1 - deskOut)).toFixed(4);
+    h2.style.transform = "translate3d(0," + lerp(112, 0, h2In).toFixed(2) + "%,0)";
+    h2.style.opacity = (clamp(span(lt, 1.72, 2.02), 0, 1) * (1 - deskOut)).toFixed(4);
+
+    var tk = TICKERS[lt < 0.62 ? 0 : (lt < 1.18 ? 1 : 2)];
+    document.getElementById("a2Sym").textContent = tk.sym;
+    document.getElementById("a2Price").textContent = tk.price;
+    document.getElementById("a2Chg").textContent = tk.chg;
+    document.getElementById("a2Dot").style.background = tk.up ? "#2fd496" : "#ee6a5e";
+    document.getElementById("a2Chg").style.color = tk.up ? "#2fd496" : "#f47c71";
+
+    var morph = springOut(span(lt, 1.65, 2.35));
+    var collapse = quartInOut(span(lt, 3.30, 3.80));
+    var pill = document.getElementById("a2Pill");
+    var baseTop = lerp(lerp(310, 170, deskIn), 170, clamp(morph, 0, 1));
+    var pillTop = lerp(baseTop, 322, collapse);
+    var pillW = lerp(lerp(330, 446, morph), 212, collapse);
+    var pillH = lerp(lerp(50, 376, morph), 76, collapse);
+    var pillR = lerp(lerp(25, 20, clamp(morph, 0, 1)), 38, collapse);
+    pill.style.top = pillTop.toFixed(2) + "px";
+    pill.style.width = pillW.toFixed(2) + "px";
+    pill.style.height = pillH.toFixed(2) + "px";
+    pill.style.borderRadius = pillR.toFixed(2) + "px";
+    pill.style.opacity = (1 - span(t, 8.02, 8.15)).toFixed(4);
+
+    document.getElementById("a2Compact").style.opacity = clamp((1 - span(lt, 1.65, 1.90)) * (1 - collapse), 0, 1).toFixed(4);
+    document.getElementById("a2Panel").style.opacity = clamp(span(lt, 1.92, 2.22) * (1 - span(lt, 3.26, 3.55)), 0, 1).toFixed(4);
+
+    var hov = cubicInOut(span(lt, 2.65, 3.00));
+    for (var i = 0; i < a2RowEls.length; i++) {
+      var ru = quintOut(span(lt, 1.92 + i * 0.05, 2.36 + i * 0.05));
+      a2RowEls[i].style.opacity = ru.toFixed(4);
+      a2RowEls[i].style.transform = "translate3d(0," + lerp(10, 0, ru).toFixed(2) + "px,0)";
+      a2RowEls[i].style.background = i === 1 ? "rgba(255,255,255," + (0.08 * hov).toFixed(4) + ")" : "transparent";
+    }
+
+    var libCount = Math.round(lerp(19, 26, cubicInOut(span(lt, 2.05, 3.05))));
+    a2Tot.save(); a2Tot.setTransform(2,0,0,2,0,0); a2Tot.clearRect(0,0,220,52);
+    a2Tot.fillStyle = "rgba(245,245,247,0.45)"; a2Tot.font = '500 12px "PingFang SC", "Microsoft YaHei UI", sans-serif';
+    a2Tot.fillText("预置特效机制", 0, 14);
+    a2Tot.fillStyle = "#f5f5f7"; a2Tot.font = '700 26px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+    a2Tot.fillText(libCount + " 套可 Seek", 0, 45);
+    a2Tot.restore();
+
+    var cur = document.getElementById("a2Cursor");
+    var cOp = span(lt, 0.96, 1.16) * (1 - span(lt, 3.18, 3.40));
+    var cPos = lt < 2.35
+      ? bezier2D([920, 540], [830, 400], [785, 250], [740, 200], cubicInOut(span(lt, 1.00, 1.62)))
+      : bezier2D([740, 200], [716, 244], [696, 294], [676, 336], cubicInOut(span(lt, 2.35, 2.95)));
+    cur.style.opacity = clamp(cOp, 0, 1).toFixed(4);
+    cur.style.transform = "translate3d(" + cPos.x.toFixed(2) + "px," + cPos.y.toFixed(2) + "px,0)";
+  }
+
+  /* ---------- Act 3 绘制（胶囊铺屏 → 品牌标版 → 暗场图表切换） ---------- */
+  function renderAct3(t) {
+    var fA = quartInOut(span(t, 7.88, 8.48));
+    var fl = document.getElementById("floodA");
+    if (fA <= 0.001 || t > 12.60) {
+      fl.style.opacity = "0"; fl.style.width = "0px"; fl.style.height = "0px";
+    } else {
+      fl.style.opacity = "1";
+      fl.style.width = lerp(212, 1560, fA).toFixed(2) + "px";
+      fl.style.height = lerp(76, 1020, fA).toFixed(2) + "px";
+      fl.style.borderRadius = lerp(38, 0, span(fA, 0.55, 1.0)).toFixed(2) + "px";
+    }
+
+    var vis = t >= 8.20 && t <= 12.42;
+    act3.style.opacity = vis ? (1 - span(t, 12.28, 12.42)).toFixed(4) : "0";
+    if (!vis) return;
+
+    /* 8.25-9.65: 啸月银狼月蚀揭示 + 啸月 · Howl 水平锁排 */
+    var lWrap = document.getElementById("a3LogoWrap");
+    var lOut = span(t, 9.48, 9.75);
+    lWrap.style.opacity = (1 - lOut).toFixed(4);
+    if (lOut < 0.99) {
+      var swP = quintOut(span(t, 8.20, 8.88));
+      var rv = cubicInOut(span(t, 8.74, 9.26));
+      a3Wedge.setAttribute("d", wolfSector(swP));
+      a3WolfG.setAttribute("transform",
+        "translate(250,252) rotate(" + lerp(-15, 0, swP).toFixed(2) + ") scale(" + lerp(0.86, 1.0, swP).toFixed(4) + ") translate(-250,-252)");
+      a3Ear.setAttribute("opacity", clamp(span(t, 8.52, 8.72), 0, 1).toFixed(4));
+      a3Eye.setAttribute("opacity", clamp(span(t, 8.60, 8.80), 0, 1).toFixed(4));
+      for (var si = 0; si < a3StarEls.length; si++) {
+        var su = springOut(span(t, 8.46 + si * 0.045, 8.82 + si * 0.045));
+        var tw = 0.72 + 0.28 * Math.sin(t * 3.2 + si * 1.1);
+        a3StarEls[si].setAttribute("r", (WOLF_STARS[si][2] * su).toFixed(2));
+        a3StarEls[si].setAttribute("opacity", (clamp(su, 0, 1) * tw).toFixed(4));
+      }
+      a3Wmask.style.width = (A3_WORD_W * rv).toFixed(2) + "px";
+      a3Word.style.opacity = clamp(span(t, 8.82, 9.12), 0, 1).toFixed(4);
+      document.getElementById("a3Sub").style.opacity = clamp(span(t, 9.02, 9.32), 0, 1).toFixed(4);
+    }
+
+    /* 9.65-12.30: 暗场应用卡片（区间柱+三条平滑曲线 → 分段视图） */
+    var cs = document.getElementById("a3CardScene");
+    var cIn = quintOut(span(t, 9.62, 10.02));
+    cs.style.opacity = clamp(span(t, 9.62, 9.86), 0, 1).toFixed(4);
+    cs.style.transform = "translate3d(0," + lerp(20, 0, cIn).toFixed(2) + "px,0)";
+    if (t < 9.60) return;
+
+    var lt = t - 9.65;
+    var h1 = document.getElementById("a3H1"), h2 = document.getElementById("a3H2");
+    var h1In = quintOut(span(lt, 0.02, 0.45)), sw = cubicInOut(span(lt, 1.38, 1.72)), h2In = quintOut(span(lt, 1.50, 1.95));
+    h1.style.transform = "translate3d(0," + (lerp(112, 0, h1In) - lerp(0, 115, sw)).toFixed(2) + "%,0)";
+    h1.style.opacity = (clamp(span(lt, 0.02, 0.25), 0, 1) * (1 - span(lt, 1.44, 1.66))).toFixed(4);
+    h2.style.transform = "translate3d(0," + lerp(112, 0, h2In).toFixed(2) + "%,0)";
+    h2.style.opacity = clamp(span(lt, 1.50, 1.78), 0, 1).toFixed(4);
+
+    var tabS = cubicInOut(span(lt, 1.40, 1.78));
+    document.getElementById("a3Tabs").style.setProperty("--tab-x", lerp(60, 0, tabS).toFixed(2) + "px");
+    document.getElementById("a3Tb1").style.color = "rgba(245,245,247," + lerp(0.95, 0.45, tabS).toFixed(3) + ")";
+    document.getElementById("a3Tb0").style.color = "rgba(245,245,247," + lerp(0.45, 0.95, tabS).toFixed(3) + ")";
+
+    var CW = 992, CH = 356;
+    a3Ctx.save(); a3Ctx.setTransform(2,0,0,2,0,0); a3Ctx.clearRect(0,0,CW,CH);
+    var v1A = 1 - span(lt, 1.42, 1.68);
+    var v2A = span(lt, 1.58, 1.82);
+
+    if (v1A > 0.001) {
+      a3Ctx.save(); a3Ctx.globalAlpha = v1A;
+      var xPad = 14, pW = CW - 28, yT = 16, pH = CH - 42, st = pW / CANDLES.length, bw = Math.max(8, st * 0.54);
+      for (var i = 0; i < CANDLES.length; i++) {
+        var c = CANDLES[i], cu = quintOut(span(lt, 0.04 + i * 0.024, 0.30 + i * 0.024));
+        if (cu <= 0.001) continue;
+        var cx = xPad + (i + 0.5) * st;
+        var yO = yT + (1 - c[0]) * pH, yC = yT + (1 - c[1]) * pH, yL = yT + (1 - c[2]) * pH, yH = yT + (1 - c[3]) * pH;
+        var mid = (yO + yC) * 0.5, col = c[1] >= c[0] ? "#2fd496" : "#ee6a5e";
+        a3Ctx.strokeStyle = col; a3Ctx.lineWidth = 1.6;
+        a3Ctx.beginPath(); a3Ctx.moveTo(cx, lerp(mid, yH, cu)); a3Ctx.lineTo(cx, lerp(mid, yL, cu)); a3Ctx.stroke();
+        a3Ctx.fillStyle = col;
+        a3Ctx.beginPath(); a3Ctx.roundRect(cx - bw/2, lerp(mid, Math.min(yO, yC), cu), bw, Math.max(2, Math.abs(yC-yO)*cu), 2); a3Ctx.fill();
+      }
+      var maP = cubicInOut(span(lt, 0.58, 1.15));
+      var lines = [[MA5,"#e8a849",2.2],[MA10,"#a78bfa",2.0],[MA18,"#60a5fa",1.8]];
+      for (var li = 0; li < lines.length; li++) {
+        if (maP <= 0.001) break;
+        a3Ctx.save();
+        a3Ctx.beginPath(); a3Ctx.rect(xPad, 0, (pW - st) * maP + st, CH); a3Ctx.clip();
+        a3Ctx.beginPath();
+        for (var k = 0; k < lines[li][0].length; k++) {
+          var kx = xPad + (k + 0.5) * st, ky = yT + (1 - lines[li][0][k]) * pH;
+          if (k === 0) a3Ctx.moveTo(kx, ky); else a3Ctx.lineTo(kx, ky);
+        }
+        a3Ctx.strokeStyle = lines[li][1]; a3Ctx.lineWidth = lines[li][2]; a3Ctx.stroke();
+        a3Ctx.restore();
+      }
+      a3Ctx.restore();
+    }
+    if (v2A > 0.001) {
+      a3Ctx.save(); a3Ctx.globalAlpha = v2A;
+      var hu = quintOut(span(lt, 1.62, 2.20)), pW2 = CW - 92, pH2 = CH - 44, cW2 = pW2 / 4, n2 = SERIES.length - 1;
+      for (var p = 0; p < 4; p++) {
+        var en = span(hu, p*0.25-0.02, p*0.25+0.08); if (en <= 0) continue;
+        var gr = a3Ctx.createLinearGradient(0, 10, 0, pH2);
+        gr.addColorStop(0, "rgba(" + PHASES[p].rgb + "," + (0.02*en).toFixed(4) + ")");
+        gr.addColorStop(1, "rgba(" + PHASES[p].rgb + "," + (0.18*en).toFixed(4) + ")");
+        a3Ctx.fillStyle = gr; a3Ctx.fillRect(p*cW2, 10, cW2, pH2-10);
+        a3Ctx.fillStyle = PHASES[p].color; a3Ctx.font = '600 14px "PingFang SC", "Microsoft YaHei UI", sans-serif';
+        a3Ctx.fillText(PHASES[p].name, p*cW2 + 6, CH - 10);
+      }
+      for (var s = 0; s < 4; s++) {
+        var s0 = s*0.25, s1 = (s+1)*0.25; if (hu <= s0) break;
+        a3Ctx.save(); a3Ctx.beginPath(); a3Ctx.rect(s0*pW2-1, 0, (Math.min(hu,s1)-s0)*pW2+2, pH2+4); a3Ctx.clip();
+        a3Ctx.beginPath();
+        for (var k = 0; k <= n2; k++) {
+          var px = (k/n2)*pW2, py = 16 + (1-SERIES[k])*(pH2-26);
+          if (k === 0) a3Ctx.moveTo(px, py); else a3Ctx.lineTo(px, py);
+        }
+        a3Ctx.strokeStyle = PHASES[s].color; a3Ctx.lineWidth = 2.6; a3Ctx.stroke();
+        a3Ctx.restore();
+      }
+      var pf = hu*n2, j0 = Math.floor(pf), j1 = Math.min(n2, j0+1);
+      var hy2 = 16 + (1 - lerp(SERIES[j0], SERIES[j1], pf-j0))*(pH2-26);
+      a3Ctx.fillStyle = "#ffffff"; a3Ctx.beginPath(); a3Ctx.arc(hu*pW2, hy2, 5, 0, Math.PI*2); a3Ctx.fill();
+      if (hu > 0.85) {
+        a3Ctx.fillStyle = "#1f9d6c"; a3Ctx.beginPath(); a3Ctx.roundRect(hu*pW2+12, hy2-14, 68, 28, 7); a3Ctx.fill();
+        a3Ctx.fillStyle = "#ffffff"; a3Ctx.font = '700 14px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+        a3Ctx.textAlign = "center"; a3Ctx.fillText("100%", hu*pW2+46, hy2+5); a3Ctx.textAlign = "left";
+      }
+      a3Ctx.restore();
+    }
+    a3Ctx.restore();
+  }
+
+  /* ---------- Act 4 + Outro 绘制 ---------- */
+  function drawBentoWidgets(lt) {
+    var W = 294, H = 204;
+    /* 1. 仪表盘 */
+    var gp = quintOut(span(lt, 0.35, 1.75));
+    gCtx.save(); gCtx.setTransform(2,0,0,2,0,0); gCtx.clearRect(0,0,W,H);
+    var cx = W/2, cy = 124, rOut = 80, rIn = 62, ticks = 32, act = Math.round(0.72*gp*ticks);
+    for (var i = 0; i <= ticks; i++) {
+      var fr = i/ticks, ang = Math.PI + fr*Math.PI;
+      gCtx.strokeStyle = i > act ? "#e5e7eb" : (fr < 0.35 ? "#ef6458" : (fr < 0.62 ? "#e8a849" : "#15b878"));
+      gCtx.lineWidth = 3; gCtx.lineCap = "round";
+      gCtx.beginPath(); gCtx.moveTo(cx+Math.cos(ang)*rIn, cy+Math.sin(ang)*rIn);
+      gCtx.lineTo(cx+Math.cos(ang)*rOut, cy+Math.sin(ang)*rOut); gCtx.stroke();
+    }
+    var nA = Math.PI + 0.72*gp*Math.PI;
+    gCtx.strokeStyle = "#111214"; gCtx.lineWidth = 2.4;
+    gCtx.beginPath(); gCtx.moveTo(cx, cy); gCtx.lineTo(cx+Math.cos(nA)*50, cy+Math.sin(nA)*50); gCtx.stroke();
+    gCtx.textAlign = "center"; gCtx.fillStyle = "#0fa968";
+    gCtx.font = '700 26px "PingFang SC", "Microsoft YaHei UI", sans-serif'; gCtx.fillText("进度", cx-34, 174);
+    gCtx.fillStyle = "#111214"; gCtx.font = '700 28px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif'; gCtx.fillText(Math.round(72*gp)+"%", cx+36, 174);
+    gCtx.restore();
+
+    /* 2. 五维雷达 */
+    var rp = quintOut(span(lt, 0.55, 1.85)), labs = ["缓动","确定","层次","对比","节奏"], vals = [0.88,0.82,0.68,0.78,0.74];
+    rCtx.save(); rCtx.setTransform(2,0,0,2,0,0); rCtx.clearRect(0,0,W,H);
+    var rcx = W/2, rcy = 108, RR = 66;
+    rCtx.strokeStyle = "#e6e8ec"; rCtx.lineWidth = 1;
+    [0.33,0.66,1].forEach(function (sc) {
+      rCtx.beginPath();
+      for (var k = 0; k < 5; k++) {
+        var a = -Math.PI/2 + k*Math.PI*2/5;
+        if (k === 0) rCtx.moveTo(rcx+Math.cos(a)*RR*sc, rcy+Math.sin(a)*RR*sc);
+        else rCtx.lineTo(rcx+Math.cos(a)*RR*sc, rcy+Math.sin(a)*RR*sc);
+      }
+      rCtx.closePath(); rCtx.stroke();
+    });
+    rCtx.font = '600 13px "PingFang SC", "Microsoft YaHei UI", sans-serif';
+    rCtx.fillStyle = "#6b7078"; rCtx.textAlign = "center"; rCtx.textBaseline = "middle";
+    for (var k = 0; k < 5; k++) {
+      var a = -Math.PI/2 + k*Math.PI*2/5;
+      rCtx.fillText(labs[k], rcx+Math.cos(a)*(RR+19), rcy+Math.sin(a)*(RR+17));
+    }
+    if (rp > 0.01) {
+      rCtx.beginPath();
+      for (var k = 0; k < 5; k++) {
+        var a = -Math.PI/2 + k*Math.PI*2/5, rv = vals[k]*rp*RR;
+        if (k === 0) rCtx.moveTo(rcx+Math.cos(a)*rv, rcy+Math.sin(a)*rv); else rCtx.lineTo(rcx+Math.cos(a)*rv, rcy+Math.sin(a)*rv);
+      }
+      rCtx.closePath(); rCtx.fillStyle = "rgba(15,169,104,0.16)"; rCtx.fill();
+      rCtx.strokeStyle = "#0fa968"; rCtx.lineWidth = 2.2; rCtx.stroke();
+    }
+    rCtx.restore();
+
+    /* 3. 阈值参考线（终点锚定基准参考点 y=98） */
+    var lp = quintOut(span(lt, 0.72, 2.05)), lpts = [0.22,0.26,0.23,0.29,0.36,0.42,0.40,0.49,0.56,0.522];
+    lCtx.save(); lCtx.setTransform(2,0,0,2,0,0); lCtx.clearRect(0,0,W,H);
+    var lx0 = 14, lx1 = 194;
+    [{lab:"上限",v:"90.0",y:34,c:"#0fa968"},{lab:"锚点",v:"84.8",y:98,c:"#111214"},{lab:"下限",v:"62.4",y:164,c:"#dc4c41"}].forEach(function (lv, idx) {
+      var u = quintOut(span(lp, 0.2+idx*0.16, 0.72+idx*0.16));
+      lCtx.save(); lCtx.globalAlpha = u*0.45; lCtx.strokeStyle = lv.c; lCtx.setLineDash([4,4]); lCtx.lineWidth = 1.2;
+      lCtx.beginPath(); lCtx.moveTo(lx0, lv.y); lCtx.lineTo(lx1, lv.y); lCtx.stroke(); lCtx.setLineDash([]);
+      lCtx.globalAlpha = u; lCtx.fillStyle = lv.c; lCtx.beginPath(); lCtx.arc(lx1, lv.y, 4, 0, Math.PI*2); lCtx.fill();
+      lCtx.font = '600 12px "PingFang SC", "Microsoft YaHei UI", sans-serif'; lCtx.fillText(lv.lab, lx1+12, lv.y-3);
+      lCtx.font = '700 15px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif'; lCtx.fillText(lv.v, lx1+12, lv.y+14);
+      lCtx.restore();
+    });
+    lCtx.save(); lCtx.beginPath(); lCtx.rect(lx0-2, 20, (lx1-lx0)*lp+4, 160); lCtx.clip();
+    lCtx.beginPath();
+    for (var k = 0; k < lpts.length; k++) {
+      var px = lerp(lx0, lx1, k/(lpts.length-1)), py = lerp(168, 34, lpts[k]);
+      if (k === 0) lCtx.moveTo(px, py); else lCtx.lineTo(px, py);
+    }
+    lCtx.strokeStyle = "#111214"; lCtx.lineWidth = 2.4; lCtx.lineJoin = "round"; lCtx.stroke();
+    lCtx.restore(); lCtx.restore();
+
+    /* 4. 水平占比条（严格合计 100%，真实 0-100% 刻度条） */
+    var bp = quintOut(span(lt, 0.85, 2.15));
+    var scs = [{n:"现代首选",p:48,c:"#15b878"},{n:"通用数据",p:34,c:"#181a1f"},{n:"风格特效",p:18,c:"#e5564c"}];
+    bCtx.save(); bCtx.setTransform(2,0,0,2,0,0); bCtx.clearRect(0,0,W,H);
+    for (var i = 0; i < scs.length; i++) {
+      var s = scs[i], su = quintOut(span(bp, i*0.14, 0.68+i*0.14)), y = 30 + i*56;
+      bCtx.fillStyle = "#4b515a"; bCtx.textAlign = "left";
+      bCtx.font = '600 15px "PingFang SC", "Microsoft YaHei UI", sans-serif'; bCtx.fillText(s.n, 14, y);
+      bCtx.fillStyle = "#111214"; bCtx.textAlign = "right";
+      bCtx.font = '700 17px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif'; bCtx.fillText(Math.round(s.p*su)+"%", W-14, y);
+      bCtx.fillStyle = "#ecece8"; bCtx.beginPath(); bCtx.roundRect(14, y+11, W-28, 10, 5); bCtx.fill();
+      var fw = (s.p/100)*(W-28)*su;
+      if (fw > 2) { bCtx.fillStyle = s.c; bCtx.beginPath(); bCtx.roundRect(14, y+11, fw, 10, 5); bCtx.fill(); }
+    }
+    bCtx.restore();
+  }
+
+  function renderAct4(t) {
+    var wipe = quartInOut(span(t, 11.90, 12.42));
+    act4.style.clipPath = wipe >= 0.999 ? "none" : "inset(" + ((1 - wipe) * 100).toFixed(3) + "% 0 0 0)";
+    if (wipe <= 0.001) {
+      act4.style.opacity = "0";
+      document.getElementById("floodB").style.opacity = "0";
+      outro.style.opacity = "0";
+      return;
+    }
+
+    var lt = t - 12.12;
+    var leftOut = span(t, 14.12, 14.42);
+    var u1 = quintOut(span(lt, 0.0, 0.56)), u2 = quintOut(span(lt, 0.12, 0.68)), uS = quintOut(span(lt, 0.28, 0.80));
+    document.getElementById("a4Left").style.opacity = (1 - leftOut).toFixed(4);
+    document.getElementById("a4T1").style.transform = "translate3d(0," + lerp(115,0,u1).toFixed(2) + "%,0)";
+    document.getElementById("a4T2").style.transform = "translate3d(0," + lerp(115,0,u2).toFixed(2) + "%,0)";
+    document.getElementById("a4Sub").style.opacity = clamp(uS, 0, 1).toFixed(4);
+
+    /* 多卡快速转深墨黑并居中叠合成统一胶囊（无平庸中灰杂乱重影），随后立刻铺屏转暗 */
+    var col = quartInOut(span(t, 14.15, 14.72));
+    var colTone = quintOut(span(t, 14.15, 14.42));
+    var inFade = 1 - span(t, 14.12, 14.32);
+    for (var i = 0; i < 4; i++) {
+      var b = BENTO[i];
+      var en = springOut(span(lt, 0.05 + i*0.09, 0.68 + i*0.09));
+      var cw = lerp(b.w, 212, col), ch = lerp(b.h, 88, col);
+      var cx = lerp(b.x, 640 + b.dx * (1 - span(col, 0.72, 1.0)) - cw/2, col);
+      var cy = lerp(b.y + lerp(24, 0, en), 360 + b.dy * (1 - span(col, 0.72, 1.0)) - ch/2, col);
+      b.el.style.left = cx.toFixed(2) + "px"; b.el.style.top = cy.toFixed(2) + "px";
+      b.el.style.width = cw.toFixed(2) + "px"; b.el.style.height = ch.toFixed(2) + "px";
+      b.el.style.borderRadius = lerp(22, 44, col).toFixed(2) + "px";
+      b.el.style.opacity = clamp(span(lt, 0.02 + i*0.09, 0.30 + i*0.09), 0, 1).toFixed(4);
+      b.el.style.background = lerpRgb([255,255,255], [12+i*5, 13+i*5, 16+i*5], colTone);
+      BENTO_IN[i].style.opacity = clamp(inFade, 0, 1).toFixed(4);
+    }
+    drawBentoWidgets(lt);
+
+    /* 终场扩张暗幕与落版（14.66-19.00s）：Howl 常驻 + 下方一行三句依次基线裁切切换 */
+    var fB = quartInOut(span(t, 14.66, 15.18));
+    var flB = document.getElementById("floodB");
+    if (fB <= 0.001) {
+      flB.style.opacity = "0"; flB.style.width = "0px"; flB.style.height = "0px";
+    } else {
+      flB.style.opacity = "1";
+      flB.style.width = lerp(212, 1560, fB).toFixed(2) + "px";
+      flB.style.height = lerp(88, 1020, fB).toFixed(2) + "px";
+      flB.style.borderRadius = lerp(44, 0, span(fB, 0.55, 1.0)).toFixed(2) + "px";
+    }
+    act4.style.opacity = (1 - span(t, 15.05, 15.20)).toFixed(4);
+
+    var oIn = quintOut(span(t, 15.06, 15.68));
+    outro.style.opacity = clamp(span(t, 15.06, 15.36), 0, 1).toFixed(4);
+    document.getElementById("outLockup").style.transform = "translate(-50%,-50%) scale(" + lerp(0.92, 1.0, oIn).toFixed(4) + ")";
+    document.getElementById("outHalo").style.opacity = (clamp(span(t, 15.10, 15.70), 0, 1) * (0.82 + 0.18 * Math.sin(t * 2.1))).toFixed(4);
+    document.getElementById("outWolfG").setAttribute("transform",
+      "translate(250,252) rotate(" + lerp(-12, 0, oIn).toFixed(2) + ") translate(-250,-252)");
+    for (var oi = 0; oi < outStarEls.length; oi++) {
+      var os = springOut(span(t, 15.14 + oi * 0.06, 15.64 + oi * 0.06));
+      var otw = 0.68 + 0.32 * Math.sin(t * 3.0 + oi * 1.05);
+      outStarEls[oi].setAttribute("r", (WOLF_STARS[oi][2] * os * (0.88 + 0.14 * Math.cos(t * 2.3 + oi * 0.9))).toFixed(2));
+      outStarEls[oi].setAttribute("opacity", (clamp(os, 0, 1) * otw).toFixed(4));
+    }
+
+    /* 下方单行三句依次裁切上浮与无残影顶替：
+       生活就像海洋 (15.30-16.50) → 只有意志坚强的人 (16.42-17.68) → 才能到达彼岸 (17.60-19.00) */
+    function placeQuote(id, tIn0, tIn1, tOut0, tOut1) {
+      var el = document.getElementById(id);
+      var qIn = quintOut(span(t, tIn0, tIn1));
+      var qOut = tOut0 != null ? cubicInOut(span(t, tOut0, tOut1)) : 0;
+      var opIn = clamp(span(t, tIn0, tIn0 + 0.24), 0, 1);
+      var opOut = tOut0 != null ? (1 - span(t, tOut0 + 0.06, tOut1 - 0.04)) : 1;
+      el.style.transform = "translate3d(0," + (lerp(115, 0, qIn) - lerp(0, 118, qOut)).toFixed(2) + "%,0)";
+      el.style.opacity = clamp(opIn * opOut, 0, 1).toFixed(4);
+    }
+    placeQuote("outQ1", 15.30, 15.82, 16.32, 16.70);
+    placeQuote("outQ2", 16.46, 16.98, 17.52, 17.90);
+    placeQuote("outQ3", 17.66, 18.22, null,  null);
+  }
+
+  window.reelDraw = function (t) {
+    renderAct1(t);
+    renderAct2(t);
+    renderAct3(t);
+    renderAct4(t);
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>
