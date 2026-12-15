@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 15 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 9 个颜色（Warm Alabaster Light + Indigo & Emerald 现代节点流配色），是演示这套机制时搭的一套配色。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,78 +10,93 @@
 <meta charset="utf-8" />
 <title>节点图连线 · 数据流 —— 主方案（边时刻 = max(两端节点完成时刻)）</title>
 <script>
-  window.REEL = { duration: 5.0, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5.0, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; background: #e7e2d6; }
+  html, body { margin: 0; background: #f5f5f3; }
   .stage {
     position: relative;
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: #f2eee4;
-    color: #26262b;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: #f5f5f3;
+    color: #111214;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
   }
-  .mono { font-family: "Noto Sans Mono CJK SC", ui-monospace, monospace; }
+  .mono {
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
 
-  /* 底稿：制图纸网格 + 四角裁切标记。t=0 就是一张能当封面的静图。 */
+  /* 现代点阵画布底稿 + 极细分隔线。t=0 就是一张干净的静图。 */
   .paper {
     position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
-    background-image:
-      linear-gradient(to right, rgba(58,50,36,.055) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(58,50,36,.055) 1px, transparent 1px);
-    background-size: 32px 32px;
+    background-image: radial-gradient(circle, rgba(15,17,21,0.10) 1px, transparent 1px);
+    background-size: 28px 28px;
   }
-  .rule { position: absolute; left: 72px; right: 72px; top: 108px; height: 1px;
-          background: rgba(58,50,36,.16); }
-  .crop { position: absolute; width: 22px; height: 22px; }
-  .crop i { position: absolute; background: rgba(58,50,36,.28); }
-  .crop i.h { left: 0; top: 0; width: 22px; height: 1px; }
-  .crop i.v { left: 0; top: 0; width: 1px; height: 22px; }
-  #cr0 { left: 40px; top: 40px; }
-  #cr1 { right: 40px; top: 40px; }
-  #cr2 { left: 40px; bottom: 40px; }
-  #cr3 { right: 40px; bottom: 40px; }
+  .rule {
+    position: absolute; left: 72px; right: 72px; top: 112px; height: 1px;
+    background: rgba(15,17,21,0.08);
+  }
+  .crop { position: absolute; width: 18px; height: 18px; }
+  .crop i { position: absolute; background: rgba(15,17,21,0.16); }
+  .crop i.h { left: 0; top: 0; width: 18px; height: 1px; }
+  .crop i.v { left: 0; top: 0; width: 1px; height: 18px; }
+  #cr0 { left: 36px; top: 36px; }
+  #cr1 { right: 36px; top: 36px; transform: scaleX(-1); }
+  #cr2 { left: 36px; bottom: 36px; transform: scaleY(-1); }
+  #cr3 { right: 36px; bottom: 36px; transform: scale(-1); }
 
   .title {
     position: absolute; left: 72px; top: 44px;
-    font-size: 30px; font-weight: 600; letter-spacing: .02em; color: #1e1e24;
+    font-size: 28px; font-weight: 700; letter-spacing: -.01em; color: #111214;
   }
-  .title b { font-weight: 600; color: #0d7a84; }
+  .title b { font-weight: 700; color: #4f46e5; }
   .sub {
-    position: absolute; left: 74px; top: 82px;
-    font-size: 16px; letter-spacing: .22em; color: #8c8577;
+    position: absolute; left: 72px; top: 84px;
+    font-size: 13px; font-weight: 600; letter-spacing: .16em; color: #6b7078;
   }
   .legend {
-    position: absolute; right: 72px; top: 54px;
-    display: flex; align-items: center; gap: 22px;
-    font-size: 18px; color: #4a4741;
+    position: absolute; right: 72px; top: 48px;
+    display: flex; align-items: center; gap: 20px;
+    padding: 9px 18px; border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid rgba(15,17,21,0.08);
+    box-shadow: 0 2px 10px rgba(15,17,21,0.04);
+    font-size: 14px; font-weight: 500; color: #6b7078;
   }
   .lg { display: flex; align-items: center; gap: 8px; }
-  .lg .dot { width: 9px; height: 9px; border-radius: 50%; background: #f2681f; }
-  .lg .ln { width: 24px; height: 3px; border-radius: 2px; background: #a99f8b; }
-  .lg .lnk { width: 24px; height: 4px; border-radius: 2px; background: #0d7a84; }
+  .lg .dot { width: 8px; height: 8px; border-radius: 50%; background: #0fa968; }
+  .lg .ln { width: 20px; height: 2.5px; border-radius: 999px; background: #cbd5e1; }
+  .lg .lnk { width: 20px; height: 3.5px; border-radius: 999px; background: #4f46e5; }
 
   #g { position: absolute; left: 0; top: 0; }
 
-  .ename { font-size: 21px; fill: #26262b; font-weight: 500; }
-  .eidx  { font-size: 12px; fill: #9b9384; font-family: "Noto Sans Mono CJK SC", monospace; }
-  .port  { fill: #fffdf8; stroke: #8a8375; stroke-width: 1.4; }
+  .ename {
+    font-size: 19px; fill: #111214; font-weight: 600;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  }
+  .eidx {
+    font-size: 11px; fill: #6b7078; font-weight: 600;
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+  }
+  .port  { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.6; }
+  .port.k { stroke: #4f46e5; }
   .ring  { }
-  .edge  { fill: none; stroke: #a99f8b; stroke-width: 2.4; stroke-linecap: round; }
-  .edge.k { stroke: #0d7a84; }
-  .comet { fill: none; stroke: #f2681f; stroke-linecap: butt; }
-  .csoft { fill: none; stroke: #f2681f; stroke-linecap: butt; }
-  .pk .halo { fill: #f2681f; opacity: .22; }
-  .pk .core { fill: #f2681f; stroke: #fffdf8; stroke-width: 1.6; }
+  .edge  { fill: none; stroke: #cbd5e1; stroke-width: 2.2; stroke-linecap: round; }
+  .edge.k { stroke: #4f46e5; }
+  .comet { fill: none; stroke: #0fa968; stroke-linecap: round; }
+  .csoft { fill: none; stroke: #0fa968; stroke-linecap: round; }
+  .pk .halo { fill: #0fa968; opacity: .22; }
+  .pk .core { fill: #0fa968; stroke: #ffffff; stroke-width: 1.8; }
 
   .foot {
-    position: absolute; left: 72px; right: 72px; top: 630px;
+    position: absolute; left: 72px; right: 72px; top: 636px;
     display: flex; justify-content: space-between; align-items: baseline;
-    font-size: 18px; color: #6f695d; letter-spacing: .04em;
+    font-size: 15px; color: #6b7078; letter-spacing: .03em;
   }
-  .foot .hi { color: #0d7a84; font-weight: 600; }
+  .foot .hi { color: #4f46e5; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -94,7 +109,7 @@
   <div class="crop" id="cr3"><i class="h"></i><i class="v"></i></div>
 
   <div class="title">节点图连线 <b>·</b> 素材处理管线</div>
-  <div class="sub mono">NODE GRAPH / DATAFLOW</div>
+  <div class="sub mono">NODE GRAPH · DATAFLOW PIPELINE</div>
 
   <div class="legend">
     <span class="lg"><span class="dot"></span>数据包</span>
@@ -103,6 +118,12 @@
   </div>
 
   <svg id="g" width="1280" height="720" viewBox="0 0 1280 720" aria-label="素材处理管线的节点图与连线生长">
+    <defs>
+      <filter id="nodeShadow" x="-18%" y="-26%" width="136%" height="172%">
+        <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#0f1115" flood-opacity="0.075"/>
+        <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#0f1115" flood-opacity="0.04"/>
+      </filter>
+    </defs>
     <g id="edges"></g>
     <g id="comets"></g>
     <g id="packets"></g>
@@ -112,13 +133,30 @@
 
   <div class="foot">
     <div>7 节点 · 7 条边 · <span class="hi">关键路径 4 跳</span></div>
-    <div>边的生长时刻 = max(两端节点完成时刻)</div>
+    <div>拓扑依赖驱动 · max(上游节点完成时刻)</div>
   </div>
 </div>
 
 <script>
 (function () {
   "use strict";
+
+  var R = (typeof reel !== "undefined" && reel) ? reel : {
+    span: function (t, a, b) {
+      if (!(b > a)) return t >= b ? 1 : 0;
+      var x = (t - a) / (b - a);
+      return x < 0 ? 0 : (x > 1 ? 1 : x);
+    },
+    clamp: function (x, a, b) { return x < a ? a : (x > b ? b : x); },
+    easeInOut: function (u) {
+      u = u < 0 ? 0 : (u > 1 ? 1 : u);
+      return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    },
+    easeOut: function (u) {
+      u = u < 0 ? 0 : (u > 1 ? 1 : u);
+      return 1 - Math.pow(1 - u, 3);
+    }
+  };
 
   /* ===================================================================
      时间常量：全片只有这一组。边的时刻不在这里 —— 它从节点推出来。
@@ -132,7 +170,7 @@
   var COMET    = 66;                 // 脉冲亮段长度(px)
   var NP       = 2;                  // 每条边上的数据包数量
 
-  var NODE_W = 128, NODE_H = 58, NODE_R = 10;
+  var NODE_W = 128, NODE_H = 58, NODE_R = 14;
   var SAMPLES = 64;                  // 每条边缓存的采样点数（load 时算一次）
 
   /* ===================================================================
@@ -179,7 +217,7 @@
   function hash(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453123; return x - Math.floor(x); }
 
   function easeOutBack(u, s) {
-    u = reel.clamp(u, 0, 1); s = s == null ? 1.70158 : s;
+    u = R.clamp(u, 0, 1); s = s == null ? 1.70158 : s;
     var p = u - 1;
     return 1 + (s + 1) * p * p * p + s * p * p;
   }
@@ -215,7 +253,7 @@
   }
   function pointAt(E, s) {
     var n = SAMPLES;
-    var u = reel.clamp(s / E.len, 0, 1) * n;
+    var u = R.clamp(s / E.len, 0, 1) * n;
     var i = Math.min(n - 1, Math.floor(u)), f = u - i;
     var x = E.pts[i * 2] + (E.pts[i * 2 + 2] - E.pts[i * 2]) * f;
     var y = E.pts[i * 2 + 1] + (E.pts[i * 2 + 3] - E.pts[i * 2 + 1]) * f;
@@ -257,8 +295,8 @@
         var g = mk("g", "pk");
         var halo = mk("circle", "halo");
         var core = mk("circle", "core");
-        halo.setAttribute("r", e.key ? 11 : 8.5);
-        core.setAttribute("r", e.key ? 3.6 : 2.8);
+        halo.setAttribute("r", e.key ? 11.5 : 8.5);
+        core.setAttribute("r", e.key ? 4.0 : 3.0);
         g.appendChild(halo); g.appendChild(core);
         g.setAttribute("opacity", "0");
         gPackets.appendChild(g);
@@ -268,12 +306,12 @@
       if (e.key) {
         var soft = mk("path", "csoft");
         soft.setAttribute("d", path.getAttribute("d"));
-        soft.setAttribute("stroke-width", "10");
+        soft.setAttribute("stroke-width", "11");
         soft.setAttribute("opacity", "0");
         gComets.appendChild(soft);
         var bright = mk("path", "comet");
         bright.setAttribute("d", path.getAttribute("d"));
-        bright.setAttribute("stroke-width", "3.4");
+        bright.setAttribute("stroke-width", "3.6");
         bright.setAttribute("opacity", "0");
         gComets.appendChild(bright);
         E.csoft = soft; E.comet = bright;
@@ -304,24 +342,26 @@
       rect.setAttribute("width", NODE_W);
       rect.setAttribute("height", NODE_H);
       rect.setAttribute("rx", NODE_R);
-      rect.setAttribute("fill", "#fffdf8");
-      rect.setAttribute("stroke", n.key ? "#0d7a84" : "#d8d0be");
-      rect.setAttribute("stroke-width", n.key ? "1.8" : "1.4");
+      rect.setAttribute("fill", "#ffffff");
+      rect.setAttribute("stroke", n.key ? "#4f46e5" : "rgba(15,17,21,0.08)");
+      rect.setAttribute("stroke-width", n.key ? "1.6" : "1.2");
+      rect.setAttribute("filter", "url(#nodeShadow)");
       var bar = mk("rect", "bar");
-      bar.setAttribute("x", -NODE_W / 2 + 1);
-      bar.setAttribute("y", -NODE_H / 2 + 1);
-      bar.setAttribute("width", 5);
-      bar.setAttribute("height", NODE_H - 2);
-      bar.setAttribute("fill", n.key ? "#0d7a84" : "#cfc6b2");
-      var p1 = mk("circle", "port");
-      p1.setAttribute("cx", -NODE_W / 2); p1.setAttribute("cy", 0); p1.setAttribute("r", 3.2);
-      var p2 = mk("circle", "port");
-      p2.setAttribute("cx", NODE_W / 2); p2.setAttribute("cy", 0); p2.setAttribute("r", 3.2);
+      bar.setAttribute("x", -NODE_W / 2 + 10);
+      bar.setAttribute("y", -13);
+      bar.setAttribute("width", 4);
+      bar.setAttribute("height", 26);
+      bar.setAttribute("rx", 2);
+      bar.setAttribute("fill", n.key ? "#4f46e5" : "#cbd5e1");
+      var p1 = mk("circle", "port" + (n.key ? " k" : ""));
+      p1.setAttribute("cx", -NODE_W / 2); p1.setAttribute("cy", 0); p1.setAttribute("r", 3.5);
+      var p2 = mk("circle", "port" + (n.key ? " k" : ""));
+      p2.setAttribute("cx", NODE_W / 2); p2.setAttribute("cy", 0); p2.setAttribute("r", 3.5);
       var t1 = mk("text", "ename");
-      t1.setAttribute("x", 6); t1.setAttribute("y", 7); t1.setAttribute("text-anchor", "middle");
+      t1.setAttribute("x", 2); t1.setAttribute("y", 7); t1.setAttribute("text-anchor", "middle");
       t1.textContent = n.label;
       var t2 = mk("text", "eidx");
-      t2.setAttribute("x", NODE_W / 2 - 12); t2.setAttribute("y", -12);
+      t2.setAttribute("x", NODE_W / 2 - 12); t2.setAttribute("y", -11);
       t2.setAttribute("text-anchor", "end");
       t2.textContent = ("0" + (i + 1)).slice(-2);
       g2.appendChild(rect); g2.appendChild(bar); g2.appendChild(p1);
@@ -333,7 +373,7 @@
       if (n.key) {
         var ring = mk("rect", "ring");
         ring.setAttribute("fill", "none");
-        ring.setAttribute("stroke", "#f2681f");
+        ring.setAttribute("stroke", "#0fa968");
         ring.setAttribute("stroke-width", "2");
         ring.setAttribute("rx", NODE_R + 4);
         ring.setAttribute("opacity", "0");
@@ -371,13 +411,13 @@
     var i, j, k;
 
     /* 真值 1：关键路径高亮进度。节点、边、数据包全部从它派生 */
-    var kf = reel.easeInOut(reel.span(t, T_KEY_AT, T_KEY_AT + KEY_FADE));
+    var kf = R.easeInOut(R.span(t, T_KEY_AT, T_KEY_AT + KEY_FADE));
 
     /* ---- 节点：出现时刻只来自 NODES[i].t0 ---- */
     for (i = 0; i < NODES.length; i++) {
       var n = NODES[i];
-      var u = reel.span(t, n.t0, n.t0 + N_APPEAR);
-      var eo = reel.easeOut(u);
+      var u = R.span(t, n.t0, n.t0 + N_APPEAR);
+      var eo = R.easeOut(u);
       var sc = 0.88 + 0.12 * easeOutBack(u, 1.1);
       var op = Math.min(1, u * 3.2);
       if (!n.key) op *= (1 - 0.68 * kf);
@@ -389,12 +429,12 @@
     /* ---- 边：u 的下界就是 max(两端节点完成时刻)，这里不给边任何自己的时刻 ---- */
     for (i = 0; i < EDGES.length; i++) {
       var E = PLAN[i].E;
-      var eu = reel.span(t, E.t0, E.t1);
+      var eu = R.span(t, E.t0, E.t1);
       var eop = eu > 0 ? 1 : 0;
       if (!E.key) eop *= (1 - 0.72 * kf);
       E.el.style.opacity = eop.toFixed(4);
       E.el.style.strokeDashoffset = (E.len * (1 - eu)).toFixed(3);
-      E.el.setAttribute("stroke-width", (2.4 + (E.key ? 1.4 * kf : 0)).toFixed(2));
+      E.el.setAttribute("stroke-width", (2.2 + (E.key ? 1.4 * kf : 0)).toFixed(2));
     }
 
     /* ---- 数据包：取模相位 s = (s0 + v*t) % L，绝不累加 ---- */
@@ -416,7 +456,7 @@
     }
 
     /* ---- 关键路径连通脉冲：一个线性映射同时决定亮段位置与节点环时刻 ---- */
-    var wv = reel.span(t, T_WAVE_AT, T_WAVE_AT + WAVE_DUR);
+    var wv = R.span(t, T_WAVE_AT, T_WAVE_AT + WAVE_DUR);
     var s = wv * KEL;
     for (i = 0; i < KEYEDGES.length; i++) {
       var KE = KEYEDGES[i];
@@ -436,12 +476,12 @@
       KE.comet.setAttribute("opacity", "1");
       KE.csoft.setAttribute("stroke-dasharray", arr);
       KE.csoft.setAttribute("stroke-dashoffset", off);
-      KE.csoft.setAttribute("opacity", "0.16");
+      KE.csoft.setAttribute("opacity", "0.18");
     }
     for (i = 0; i < KEYNODES.length; i++) {
       var KN = KEYNODES[i];
-      var ru = reel.span(t, KN.tArrive, KN.tArrive + 0.55);
-      var d = 5 + 24 * reel.easeOut(ru);
+      var ru = R.span(t, KN.tArrive, KN.tArrive + 0.55);
+      var d = 5 + 24 * R.easeOut(ru);
       var rop = (t < KN.tArrive || ru >= 1) ? 0 : (1 - ru) * 0.85;
       KN.ring.setAttribute("x", (KN.x - NODE_W / 2 - d).toFixed(2));
       KN.ring.setAttribute("y", (KN.y - NODE_H / 2 - d).toFixed(2));

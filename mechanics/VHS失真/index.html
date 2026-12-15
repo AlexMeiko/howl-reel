@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 22 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 18 个颜色，是演示这套机制时搭的一套配色。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：C 类 —— 机制依赖色相关系，换色时保留相应的通道关系即可，其余照换。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,17 +10,18 @@
 <meta charset="utf-8" />
 <title>VHS 磁带失真 · 主方案（逐扫描线闭式位移 + RGB 三通道独立位移）</title>
 <script>
-  window.REEL = { duration: 5, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; background: #05070c; }
+  html, body { margin: 0; background: #08090d; }
   .stage {
-    position: relative;
     width: 1280px;
     height: 720px;
+    position: relative;
     overflow: hidden;
-    background: #05070c;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: #08090d;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
   }
   /* 整幅画面（含 HUD 文字）都画进这一张 canvas：
      没有 DOM 文本 → 不踩 Chromium 字形缓存栅格化的 1/255 抖动；
@@ -179,8 +180,8 @@
 
   /* ---------- 静态底图：一帧都不动的部分（load 时画一次） ---------- */
   var HORIZON = 452;
-  var MONO = '"Noto Sans Mono CJK SC", ui-monospace, monospace';
-  var SANS = 'system-ui, "Noto Sans CJK SC", sans-serif';
+  var MONO = '"SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "Microsoft YaHei UI", ui-monospace, monospace';
+  var SANS = '"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
   function font(weight, px, mono) { return weight + " " + px + "px " + (mono ? MONO : SANS); }
 
   var BG = mkCanvas(W, H);
@@ -188,39 +189,39 @@
     var g = BG.getContext("2d");
 
     var sky = g.createLinearGradient(0, 0, 0, HORIZON);
-    sky.addColorStop(0.00, "#0a1124");
-    sky.addColorStop(0.38, "#232049");
-    sky.addColorStop(0.66, "#5d3552");
-    sky.addColorStop(0.86, "#b06a3c");
-    sky.addColorStop(1.00, "#e5a04a");
+    sky.addColorStop(0.00, "#08090d");
+    sky.addColorStop(0.42, "#111320");
+    sky.addColorStop(0.70, "#271426");
+    sky.addColorStop(0.89, "#7d2241");
+    sky.addColorStop(1.00, "#e64e6a");
     g.fillStyle = sky; g.fillRect(0, 0, W, HORIZON);
 
     /* 星点：确定性、位置写死为 hash(i) 的派生量 */
     for (var i = 0; i < 90; i++) {
       var sx = hash(i * 3.1 + 1.7) * W;
       var sy = hash(i * 7.7 + 4.3) * 236;
-      var sa = 0.10 + 0.48 * hash(i * 11.3 + 9.1);
-      g.fillStyle = "rgba(222,234,255," + sa.toFixed(3) + ")";
-      var sr = hash(i * 13.9 + 2.2) > 0.88 ? 2.2 : 1.5;
+      var sa = 0.08 + 0.44 * hash(i * 11.3 + 9.1);
+      g.fillStyle = "rgba(245,245,242," + sa.toFixed(3) + ")";
+      var sr = hash(i * 13.9 + 2.2) > 0.88 ? 2.1 : 1.4;
       g.fillRect(sx, sy, sr, sr);
     }
 
     /* 落日 + 光晕 */
     var sunX = 944, sunY = 348, sunR = 76;
-    var glow = g.createRadialGradient(sunX, sunY, 4, sunX, sunY, sunR * 3.6);
-    glow.addColorStop(0.00, "rgba(255,214,150,.50)");
-    glow.addColorStop(0.32, "rgba(236,146,68,.20)");
-    glow.addColorStop(1.00, "rgba(236,146,68,0)");
+    var glow = g.createRadialGradient(sunX, sunY, 4, sunX, sunY, sunR * 3.8);
+    glow.addColorStop(0.00, "rgba(244,63,94,.46)");
+    glow.addColorStop(0.36, "rgba(244,63,94,.16)");
+    glow.addColorStop(1.00, "rgba(244,63,94,0)");
     g.fillStyle = glow; g.fillRect(0, 0, W, HORIZON);
     var sg = g.createLinearGradient(0, sunY - sunR, 0, sunY + sunR);
-    sg.addColorStop(0, "#ffe8bd"); sg.addColorStop(1, "#ef9f42");
+    sg.addColorStop(0, "#f5f5f2"); sg.addColorStop(0.58, "#fda4af"); sg.addColorStop(1, "#f43f5e");
     g.fillStyle = sg;
     g.beginPath(); g.arc(sunX, sunY, sunR, 0, 6.2832); g.fill();
 
     /* 远山 */
     var FAR = [[-40, 452], [130, 386], [300, 414], [468, 344], [640, 406],
                [824, 366], [982, 412], [1152, 374], [1320, 452]];
-    g.fillStyle = "#141d33";
+    g.fillStyle = "#131520";
     g.beginPath(); g.moveTo(FAR[0][0], FAR[0][1]);
     for (i = 1; i < FAR.length; i++) g.lineTo(FAR[i][0], FAR[i][1]);
     g.closePath(); g.fill();
@@ -228,26 +229,28 @@
     /* 近山（更暗，压住太阳下缘，做出「落日沉到山后」） */
     var NEAR = [[-40, 452], [96, 430], [246, 452], [366, 402], [524, 446],
                 [706, 388], [862, 442], [1012, 416], [1186, 452], [1320, 452]];
-    g.fillStyle = "#0a1220";
+    g.fillStyle = "#0a0b11";
     g.beginPath(); g.moveTo(NEAR[0][0], NEAR[0][1]);
     for (i = 1; i < NEAR.length; i++) g.lineTo(NEAR[i][0], NEAR[i][1]);
     g.closePath(); g.fill();
 
     /* 天线塔剪影：给画面一根竖线，横向位移一眼可读 */
-    g.fillStyle = "#080f1c";
+    g.fillStyle = "#07080c";
     g.fillRect(1126, 190, 3, 262);
     for (i = 0; i < 12; i++) {
       var ty = 198 + i * 22, th = 3 + i * 1.35;
       g.fillRect(1127 - th, ty, th * 2, 1.4);
     }
+    g.fillStyle = "#f43f5e";
+    g.beginPath(); g.arc(1127.5, 190, 3.2, 0, 6.2832); g.fill();
 
     /* 海面 */
     var wat = g.createLinearGradient(0, HORIZON, 0, H);
-    wat.addColorStop(0.00, "#123043");
-    wat.addColorStop(0.30, "#0c2130");
-    wat.addColorStop(1.00, "#050c15");
+    wat.addColorStop(0.00, "#0f1726");
+    wat.addColorStop(0.32, "#0a0e18");
+    wat.addColorStop(1.00, "#08090d");
     g.fillStyle = wat; g.fillRect(0, HORIZON, W, H - HORIZON);
-    g.fillStyle = "rgba(255,196,120,.42)";
+    g.fillStyle = "rgba(34,211,238,.36)";
     g.fillRect(0, HORIZON - 1, W, 1.5);
 
     /* 太阳在水面的碎光 */
@@ -256,50 +259,69 @@
       var yy = HORIZON + 5 + u * u * 246;
       var ww = (52 + 268 * hash(i * 3.3 + 2.1)) * (1 - 0.48 * u);
       var xx = sunX + (hash(i * 7.1 + 5.5) - 0.5) * 156 * (0.35 + u);
-      g.fillStyle = "rgba(242,168,74," + (0.30 * (1 - u)).toFixed(3) + ")";
-      g.fillRect(xx - ww / 2, yy, ww, 1 + u * 2.2);
+      g.fillStyle = i % 3 === 0
+        ? "rgba(245,245,242," + (0.24 * (1 - u)).toFixed(3) + ")"
+        : "rgba(244,63,94," + (0.32 * (1 - u)).toFixed(3) + ")";
+      g.fillRect(xx - ww / 2, yy, ww, 1 + u * 2.1);
     }
 
-    /* CRT 扫描线：静态纹理，只画一次；它会随 SRC 一起被逐行位移（本来就是一体的） */
-    g.fillStyle = "rgba(0,0,0,.16)";
+    /* 精细取景器四角刻度（静态编辑框架） */
+    g.strokeStyle = "rgba(245,245,242,.20)";
+    g.lineWidth = 1.5;
+    var M = 44, CL = 18;
+    g.beginPath();
+    g.moveTo(M, M + CL); g.lineTo(M, M); g.lineTo(M + CL, M);
+    g.moveTo(W - M - CL, M); g.lineTo(W - M, M); g.lineTo(W - M, M + CL);
+    g.moveTo(M, H - M - CL); g.lineTo(M, H - M); g.lineTo(M + CL, H - M);
+    g.moveTo(W - M - CL, H - M); g.lineTo(W - M, H - M); g.lineTo(W - M, H - M - CL);
+    g.stroke();
+
+    /* CRT 扫描线：精细微弱纹理，只画一次；随 SRC 一起被逐行位移 */
+    g.fillStyle = "rgba(0,0,0,.13)";
     for (i = 0; i < H; i += 3) g.fillRect(0, i, W, 1);
+    g.fillStyle = "rgba(255,255,255,.022)";
+    for (i = 1; i < H; i += 3) g.fillRect(0, i, W, 1);
 
     /* 暗角 */
-    var vg = g.createRadialGradient(W * 0.5, H * 0.46, 150, W * 0.5, H * 0.46, 830);
+    var vg = g.createRadialGradient(W * 0.5, H * 0.46, 170, W * 0.5, H * 0.46, 840);
     vg.addColorStop(0.00, "rgba(0,0,0,0)");
-    vg.addColorStop(0.62, "rgba(0,0,0,.14)");
-    vg.addColorStop(1.00, "rgba(0,0,0,.62)");
+    vg.addColorStop(0.64, "rgba(0,0,0,.12)");
+    vg.addColorStop(1.00, "rgba(0,0,0,.58)");
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
 
     /* ---- 构图文字（也在 SRC 里，会一起被撕） ---- */
-    g.fillStyle = "#f2a044";
-    g.fillRect(88, 272, 232, 3);
+    g.fillStyle = "#f43f5e";
+    g.fillRect(88, 272, 176, 3);
+    g.fillStyle = "#22d3ee";
+    g.fillRect(268, 272, 52, 3);
 
     g.textAlign = "left"; g.textBaseline = "alphabetic";
     g.font = font(700, 92, false);
-    g.fillStyle = "#f6f1e6";
+    g.fillStyle = "#f5f5f2";
     g.fillText("磁带失真", 88, 366);
 
-    g.font = font(600, 21, true);
-    g.fillStyle = "rgba(240,226,196,.86)";
-    if ("letterSpacing" in g) g.letterSpacing = "3px";
+    g.font = font(600, 20, true);
+    g.fillStyle = "rgba(245,245,242,.74)";
+    if ("letterSpacing" in g) g.letterSpacing = "2.8px";
     g.fillText("TAPE 19 · 1998-07-19", 88, 410);
     if ("letterSpacing" in g) g.letterSpacing = "0px";
 
     /* 左上 REC */
-    g.fillStyle = "#ff3b46";
-    g.beginPath(); g.arc(97, 85, 7.5, 0, 6.2832); g.fill();
-    g.font = font(700, 22, true);
-    g.fillStyle = "#f6f1e6";
-    if ("letterSpacing" in g) g.letterSpacing = "2px";
-    g.fillText("REC", 114, 93);
+    g.fillStyle = "#f43f5e";
+    g.beginPath(); g.arc(97, 85, 7, 0, 6.2832); g.fill();
+    g.font = font(700, 21, true);
+    g.fillStyle = "#f5f5f2";
+    if ("letterSpacing" in g) g.letterSpacing = "2.2px";
+    g.fillText("REC", 114, 92);
     if ("letterSpacing" in g) g.letterSpacing = "0px";
 
     /* 右上模式标 */
     g.textAlign = "right";
-    g.font = font(700, 20, true);
-    g.fillStyle = "rgba(198,216,244,.80)";
-    g.fillText("VHS · SP", 1192, 93);
+    g.font = font(700, 19, true);
+    g.fillStyle = "rgba(245,245,242,.80)";
+    if ("letterSpacing" in g) g.letterSpacing = "2px";
+    g.fillText("VHS · SP", 1192, 92);
+    if ("letterSpacing" in g) g.letterSpacing = "0px";
     g.textAlign = "left";
   })();
 
@@ -313,14 +335,14 @@
              pad2(Math.floor(f / FPS) % 60) + ":" + pad2(f % FPS);
 
     g.textAlign = "right"; g.textBaseline = "alphabetic";
-    g.font = font(700, 20, true);
-    g.fillStyle = lost ? "#ff3b46" : "#7fe3d0";
-    if ("letterSpacing" in g) g.letterSpacing = "3px";
+    g.font = font(700, 19, true);
+    g.fillStyle = lost ? "#f43f5e" : "#22d3ee";
+    if ("letterSpacing" in g) g.letterSpacing = "2.6px";
     g.fillText(lost ? "TRACKING LOST" : "TRACKING OK", 1192, 606);
 
     g.font = font(700, 34, true);
-    g.fillStyle = "#f6f1e6";
-    if ("letterSpacing" in g) g.letterSpacing = "2px";
+    g.fillStyle = "#f5f5f2";
+    if ("letterSpacing" in g) g.letterSpacing = "1.8px";
     g.fillText(tc, 1192, 648);
     if ("letterSpacing" in g) g.letterSpacing = "0px";
     g.textAlign = "left";
@@ -368,7 +390,7 @@
 
     if (syncEnv > 0.01) {
       sctx.globalAlpha = 1;
-      sctx.fillStyle = "rgba(214,236,255," + (0.10 * syncEnv).toFixed(3) + ")";
+      sctx.fillStyle = "rgba(224,248,255," + (0.08 * syncEnv).toFixed(3) + ")";
       sctx.fillRect(0, 0, W, H);
     }
 

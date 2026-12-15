@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 16 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 24 个颜色，采用 2026 黑曜石舞台（#0a0a0c）与当代靛蓝 / 翡翠 / 琥珀 / 珊瑚几何构图配色。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -8,19 +8,21 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<title>特效 13 · 马赛克揭示 —— 主方案（canvas 平均色金字塔 + hash(块坐标) 逐块收敛）</title>
+<title>马赛克揭示 —— 主方案（canvas 平均色金字塔 + hash(块坐标) 逐块收敛）</title>
 <script>
-  window.REEL = { duration: 5, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; background: #05070c; }
+  html, body { margin: 0; background: #0a0a0c; }
   .stage {
     position: relative;
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: #05070c;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: #0a0a0c;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
   }
   .stage canvas { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; display: block; }
 </style>
@@ -32,7 +34,7 @@
   "use strict";
 
   /* =====================================================================
-     特效 13 · 马赛克揭示（主方案）
+     马赛克揭示（主方案）
      画面 = f(t)，没有任何跨帧状态：
        · 源图（程序化生成，禁外链）在首次 reelDraw 时画一次，缓存；
        · 平均色金字塔 pyr[0..6] 在同一时刻建成并缓存，运行时只查表；
@@ -95,7 +97,7 @@
     for (i = 0; i < NCELL; i++) U[i] = (U[i] - mn) / (mx - mn); // 归一化到 [0,1]
   }
 
-  /* ---------------- 源图：程序化黄昏湖景（禁外链资源） ---------------- */
+  /* ---------------- 源图：当代靛蓝 / 翡翠 / 琥珀 / 珊瑚几何构图（禁外链资源） ---------------- */
   var src = null;
   function buildSource() {
     var c = document.createElement("canvas");
@@ -103,176 +105,198 @@
     var g = c.getContext("2d");
     var i, k;
 
-    /* 天空 */
-    var sky = g.createLinearGradient(0, 0, 0, 454);
-    sky.addColorStop(0.00, "#0c1433");
-    sky.addColorStop(0.30, "#262a5c");
-    sky.addColorStop(0.58, "#6a4676");
-    sky.addColorStop(0.80, "#c4694c");
-    sky.addColorStop(1.00, "#f0b169");
-    g.fillStyle = sky; g.fillRect(0, 0, SW, 454);
+    /* 1. 深邃黑曜石-靛蓝渐变底场 */
+    var bg = g.createLinearGradient(0, 0, SW, SH);
+    bg.addColorStop(0.00, "#0b0d18");
+    bg.addColorStop(0.36, "#141a3a");
+    bg.addColorStop(0.72, "#112432");
+    bg.addColorStop(1.00, "#0b1719");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, SW, SH);
 
-    /* 星点：只在暗部，粗块时会被平均掉 —— 揭示后期才「长出来」 */
-    for (i = 0; i < 130; i++) {
-      var stx = hash(i * 3.1 + 1.7) * SW;
-      var sty = hash(i * 7.7 + 13.3) * 252;
-      var sr = 0.6 + 1.25 * hash(i * 11.3 + 5.1);
-      var sa = (0.22 + 0.58 * hash(i * 5.5 + 2.2)) * (1 - sty / 252) * 0.92 + 0.05;
-      g.beginPath(); g.arc(stx, sty, sr, 0, 6.2832);
-      g.fillStyle = "rgba(226,236,255," + sa.toFixed(3) + ")";
-      g.fill();
-    }
+    /* 2. 大尺度当代色场光晕（粗块阶段即具鲜明色块对比） */
+    var indigoBloom = g.createRadialGradient(260, 210, 20, 260, 210, 520);
+    indigoBloom.addColorStop(0.00, "rgba(99, 102, 241, 0.56)");
+    indigoBloom.addColorStop(0.48, "rgba(79, 70, 229, 0.24)");
+    indigoBloom.addColorStop(1.00, "rgba(79, 70, 229, 0)");
+    g.fillStyle = indigoBloom;
+    g.fillRect(0, 0, SW, SH);
 
-    /* 云带 */
-    for (k = 0; k < 7; k++) {
-      var cly = 120 + k * 44 + hash(k * 2.3 + 0.7) * 26;
-      var clw = 150 + hash(k * 4.1 + 9.1) * 330;
-      var clh = 5 + hash(k * 6.7 + 3.3) * 9;
-      var clx = 120 + hash(k * 8.9 + 1.1) * 1040;
-      var warm = clamp((cly - 120) / 300, 0, 1);
-      g.beginPath(); g.ellipse(clx, cly, clw, clh, 0, 0, 6.2832);
-      g.fillStyle = "rgba(" + Math.round(118 + 126 * warm) + "," +
-                              Math.round(94 + 62 * warm) + "," +
-                              Math.round(122 - 22 * warm) + "," +
-                              (0.10 + 0.17 * warm).toFixed(3) + ")";
-      g.fill();
-    }
+    var emeraldBloom = g.createRadialGradient(1040, 620, 20, 1040, 620, 520);
+    emeraldBloom.addColorStop(0.00, "rgba(16, 185, 129, 0.44)");
+    emeraldBloom.addColorStop(0.50, "rgba(5, 150, 105, 0.18)");
+    emeraldBloom.addColorStop(1.00, "rgba(5, 150, 105, 0)");
+    g.fillStyle = emeraldBloom;
+    g.fillRect(0, 0, SW, SH);
 
-    /* 落日 */
-    var SX = 862, SY = 416;
-    var glow = g.createRadialGradient(SX, SY, 6, SX, SY, 280);
-    glow.addColorStop(0.00, "rgba(255,208,146,0.58)");
-    glow.addColorStop(0.45, "rgba(255,168,96,0.21)");
-    glow.addColorStop(1.00, "rgba(255,150,80,0)");
-    g.fillStyle = glow; g.fillRect(SX - 290, SY - 290, 580, 580);
-    var disc = g.createRadialGradient(SX - 9, SY - 11, 2, SX, SY, 64);
-    disc.addColorStop(0.00, "#fff8e4");
-    disc.addColorStop(0.52, "#ffd88f");
-    disc.addColorStop(1.00, "#f7a04c");
-    g.beginPath(); g.arc(SX, SY, 64, 0, 6.2832); g.fillStyle = disc; g.fill();
-
-    /* 地平线雾 */
-    var haze = g.createLinearGradient(0, 356, 0, 454);
-    haze.addColorStop(0, "rgba(240,177,105,0)");
-    haze.addColorStop(1, "rgba(244,186,116,0.62)");
-    g.fillStyle = haze; g.fillRect(0, 356, SW, 98);
-
-    /* 两道山脊 */
-    function ridge(baseY, amp, n, color, phase) {
-      g.beginPath();
-      g.moveTo(-12, baseY + 70);
-      for (var j = 0; j <= n; j++) {
-        var x = -12 + (SW + 24) * j / n;
-        var hh = amp * (0.32 + 0.68 * hash(j * 3.7 + phase));
-        var y = baseY - hh;
-        if (j === 0) g.lineTo(x, y);
-        else {
-          var px = -12 + (SW + 24) * (j - 1) / n;
-          g.quadraticCurveTo((px + x) / 2, y - amp * 0.30 * (hash(j * 5.1 + phase) - 0.35), x, y);
-        }
-      }
-      g.lineTo(SW + 12, baseY + 70);
-      g.closePath();
-      g.fillStyle = color; g.fill();
-    }
-    ridge(454, 122, 11, "rgba(108,94,142,0.92)", 3.1);
-    ridge(454, 76, 9, "rgba(40,34,70,0.98)", 17.3);
-
-    /* 湖面 */
-    var wat = g.createLinearGradient(0, 454, 0, SH);
-    wat.addColorStop(0.00, "#3c4177");
-    wat.addColorStop(0.34, "#222a52");
-    wat.addColorStop(1.00, "#0b1122");
-    g.fillStyle = wat; g.fillRect(0, 454, SW, SH - 454);
-
-    /* 落日在湖面的倒影：软晕 + 越远越宽越散越淡的粼光短线 */
-    var col = g.createRadialGradient(0, 0, 8, 0, 0, 150);
-    col.addColorStop(0.00, "rgba(255,192,124,0.30)");
-    col.addColorStop(0.45, "rgba(255,178,108,0.13)");
-    col.addColorStop(1.00, "rgba(255,170,100,0)");
+    /* 3. 斜向建筑几何棱镜面（靛蓝 + 翡翠透叠） */
     g.save();
-    g.translate(SX, 486); g.scale(1, 1.95);
-    g.fillStyle = col; g.fillRect(-160, -160, 320, 320);
+    g.beginPath();
+    g.moveTo(430, 0);
+    g.lineTo(860, 0);
+    g.lineTo(540, SH);
+    g.lineTo(140, SH);
+    g.closePath();
+    var ribIndigo = g.createLinearGradient(240, 0, 740, SH);
+    ribIndigo.addColorStop(0.00, "rgba(99, 102, 241, 0.24)");
+    ribIndigo.addColorStop(0.55, "rgba(67, 56, 202, 0.14)");
+    ribIndigo.addColorStop(1.00, "rgba(15, 23, 42, 0.04)");
+    g.fillStyle = ribIndigo;
+    g.fill();
+
+    g.beginPath();
+    g.moveTo(640, SH);
+    g.lineTo(1060, 120);
+    g.lineTo(SW + 40, 240);
+    g.lineTo(SW + 40, SH);
+    g.closePath();
+    var ribEmerald = g.createLinearGradient(720, 180, SW, SH);
+    ribEmerald.addColorStop(0.00, "rgba(52, 211, 153, 0.30)");
+    ribEmerald.addColorStop(0.52, "rgba(16, 185, 129, 0.22)");
+    ribEmerald.addColorStop(1.00, "rgba(6, 78, 59, 0.42)");
+    g.fillStyle = ribEmerald;
+    g.fill();
     g.restore();
 
-    g.lineCap = "round";
-    for (k = 0; k < 62; k++) {
-      var ru = k / 62;
-      var yy = 458 + Math.pow(ru, 0.82) * 234;
-      var spread = 16 + 104 * ru;
-      var xx = SX + (hash(k * 9.1 + 2.2) - 0.5) * 2 * spread;
-      var hw = (9 + 48 * hash(k * 3.3 + 4.4)) * (0.5 + 0.95 * (1 - ru));
-      var aa = 0.34 * Math.pow(1 - ru, 1.35);
-      g.strokeStyle = "rgba(255,216,164," + aa.toFixed(3) + ")";
-      g.lineWidth = 1.5 + 1.9 * ru;
-      g.beginPath(); g.moveTo(xx - hw, yy); g.lineTo(xx + hw, yy); g.stroke();
+    /* 4. 精密坐标点阵与网格（64px 时平均消失，1px 时锐利浮现） */
+    g.strokeStyle = "rgba(199, 210, 254, 0.065)";
+    g.lineWidth = 1;
+    for (i = 0; i <= SW; i += 64) {
+      g.beginPath(); g.moveTo(i + 0.5, 0); g.lineTo(i + 0.5, SH); g.stroke();
     }
-    for (k = 0; k < 14; k++) {
-      var cu = k / 14;
-      var cyy = 459 + Math.pow(cu, 0.85) * 150;
-      var chw = 26 * (1 - cu * 0.7);
-      g.strokeStyle = "rgba(255,236,196," + (0.40 * Math.pow(1 - cu, 1.2)).toFixed(3) + ")";
-      g.lineWidth = 2.4;
-      g.beginPath(); g.moveTo(SX - chw, cyy); g.lineTo(SX + chw, cyy); g.stroke();
+    for (i = 0; i <= SH; i += 64) {
+      g.beginPath(); g.moveTo(0, i + 0.5); g.lineTo(SW, i + 0.5); g.stroke();
     }
-    g.lineCap = "butt";
-
-    /* 细波纹 */
-    for (k = 0; k < 30; k++) {
-      var wy = 464 + k * 10.2;
-      var wx = hash(k * 2.7 + 1.3) * 900;
-      var wl = 120 + hash(k * 5.9 + 7.7) * 640;
-      g.fillStyle = "rgba(198,216,255," + (0.05 + 0.10 * hash(k * 4.3 + 3.9)).toFixed(3) + ")";
-      g.fillRect(wx, wy, wl, 1.4);
+    for (i = 0; i < 120; i++) {
+      var stx = hash(i * 3.1 + 1.7) * SW;
+      var sty = hash(i * 7.7 + 13.3) * 440;
+      var sr = 0.8 + 1.3 * hash(i * 11.3 + 5.1);
+      var sa = (0.20 + 0.55 * hash(i * 5.5 + 2.2)) * (1 - sty / 520);
+      var spCol = i % 5 === 0 ? "253,230,138" : (i % 4 === 0 ? "167,243,208" : "224,231,255");
+      g.beginPath(); g.arc(stx, sty, sr, 0, 6.2832);
+      g.fillStyle = "rgba(" + spCol + "," + Math.max(0.06, sa).toFixed(3) + ")";
+      g.fill();
     }
 
-    /* 前景岸 + 松树 */
+    /* 5. 主视觉焦点：琥珀-珊瑚日轮与同心精密轨道 */
+    var SX = 860, SY = 342;
+    var orbHalo = g.createRadialGradient(SX, SY, 24, SX, SY, 340);
+    orbHalo.addColorStop(0.00, "rgba(251, 191, 36, 0.56)");
+    orbHalo.addColorStop(0.36, "rgba(244, 63, 94, 0.28)");
+    orbHalo.addColorStop(0.72, "rgba(99, 102, 241, 0.10)");
+    orbHalo.addColorStop(1.00, "rgba(244, 63, 94, 0)");
+    g.fillStyle = orbHalo;
+    g.fillRect(SX - 350, SY - 350, 700, 700);
+
+    var orb = g.createLinearGradient(SX - 110, SY - 120, SX + 115, SY + 125);
+    orb.addColorStop(0.00, "#fef3c7");
+    orb.addColorStop(0.30, "#fbbf24");
+    orb.addColorStop(0.68, "#f97316");
+    orb.addColorStop(1.00, "#f43f5e");
     g.beginPath();
-    g.moveTo(-12, SH + 12);
-    g.lineTo(-12, 636);
-    g.bezierCurveTo(170, 590, 330, 616, 505, 690);
-    g.lineTo(505, SH + 12);
-    g.closePath();
-    g.fillStyle = "#070c18"; g.fill();
+    g.arc(SX, SY, 124, 0, 6.2832);
+    g.fillStyle = orb;
+    g.fill();
 
-    function pine(x, baseY, h, w) {
-      g.fillStyle = "#050a14";
-      g.fillRect(x - 2.4, baseY - 12, 4.8, 14);
-      for (var t = 0; t < 4; t++) {
-        var uu = t / 4;
-        var tw = w * (1 - uu * 0.56);
-        var yb = baseY - h * uu * 0.60;
-        var yt = yb - h * 0.44;
-        g.beginPath();
-        g.moveTo(x, yt);
-        g.lineTo(x - tw / 2, yb);
-        g.lineTo(x + tw / 2, yb);
-        g.closePath(); g.fill();
-      }
-    }
-    pine(126, 612, 96, 62);
-    pine(182, 620, 74, 50);
-    pine(228, 630, 58, 40);
-    pine(286, 646, 44, 32);
+    /* 珊瑚色偏心半月切块，增强当代图形层次 */
+    g.save();
+    g.beginPath(); g.arc(SX, SY, 124, 0, 6.2832); g.clip();
+    var innerArc = g.createLinearGradient(SX - 90, SY + 10, SX + 130, SY + 120);
+    innerArc.addColorStop(0.00, "rgba(244, 63, 94, 0.0)");
+    innerArc.addColorStop(0.55, "rgba(225, 29, 72, 0.42)");
+    innerArc.addColorStop(1.00, "rgba(136, 19, 55, 0.72)");
+    g.fillStyle = innerArc;
+    g.beginPath();
+    g.arc(SX + 42, SY + 56, 134, 0, 6.2832);
+    g.fill();
+    g.restore();
 
-    /* 归鸟 */
-    function bird(x, y, s) {
-      g.strokeStyle = "rgba(20,16,34,0.82)";
-      g.lineWidth = 1.8;
+    /* 同心细轨环（高分辨率揭示的锐度标尺） */
+    var rings = [
+      { r: 162, w: 1.6, col: "rgba(253, 230, 138, 0.48)", a0: -0.9, a1: 3.4 },
+      { r: 204, w: 1.2, col: "rgba(52, 211, 153, 0.44)",  a0: 0.4,  a1: 4.8 },
+      { r: 252, w: 1.0, col: "rgba(165, 180, 252, 0.28)", a0: -2.2, a1: 2.3 },
+      { r: 306, w: 1.0, col: "rgba(251, 113, 133, 0.24)", a0: 1.0,  a1: 5.5 }
+    ];
+    for (k = 0; k < rings.length; k++) {
       g.beginPath();
-      g.moveTo(x - s, y);
-      g.quadraticCurveTo(x - s * 0.5, y - s * 0.62, x, y - s * 0.10);
-      g.quadraticCurveTo(x + s * 0.5, y - s * 0.62, x + s, y);
+      g.arc(SX, SY, rings[k].r, rings[k].a0, rings[k].a1);
+      g.strokeStyle = rings[k].col;
+      g.lineWidth = rings[k].w;
       g.stroke();
     }
-    bird(298, 332, 12);
-    bird(352, 308, 9);
-    bird(398, 340, 13);
 
-    /* 暗角 */
-    var vig = g.createRadialGradient(SW / 2, SH / 2, 220, SW / 2, SH / 2, 880);
-    vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(0,0,0,0.38)");
+    /* 6. 建筑级几何山棱（深靛蓝 + 翡翠切面 + 琥珀/珊瑚边缘高光） */
+    function ridgePoly(pts, fill, rimCol) {
+      g.beginPath();
+      g.moveTo(pts[0][0], SH + 20);
+      for (var j = 0; j < pts.length; j++) g.lineTo(pts[j][0], pts[j][1]);
+      g.lineTo(pts[pts.length - 1][0], SH + 20);
+      g.closePath();
+      g.fillStyle = fill;
+      g.fill();
+      if (rimCol) {
+        g.beginPath();
+        for (var j2 = 0; j2 < pts.length; j2++) {
+          if (j2 === 0) g.moveTo(pts[j2][0], pts[j2][1]);
+          else g.lineTo(pts[j2][0], pts[j2][1]);
+        }
+        g.strokeStyle = rimCol;
+        g.lineWidth = 2;
+        g.stroke();
+      }
+    }
+
+    var farGrad = g.createLinearGradient(0, 340, 0, SH);
+    farGrad.addColorStop(0.00, "#312e81");
+    farGrad.addColorStop(0.45, "#1e1b4b");
+    farGrad.addColorStop(1.00, "#0f172a");
+    ridgePoly(
+      [[-20, 490], [180, 412], [350, 466], [520, 356], [690, 444], [860, 420], [1040, 344], [1190, 410], [SW + 20, 382]],
+      farGrad,
+      "rgba(165, 180, 252, 0.32)"
+    );
+
+    var midGrad = g.createLinearGradient(0, 420, SW, SH);
+    midGrad.addColorStop(0.00, "#065f46");
+    midGrad.addColorStop(0.48, "#064e3b");
+    midGrad.addColorStop(1.00, "#0b272c");
+    ridgePoly(
+      [[-20, 540], [210, 468], [390, 526], [610, 434], [790, 514], [990, 448], [1140, 494], [SW + 20, 452]],
+      midGrad,
+      "rgba(52, 211, 153, 0.48)"
+    );
+
+    /* 7. 当代建筑光柱与棱镜反射条纹（翡翠 / 琥珀 / 珊瑚 / 靛蓝） */
+    var bars = [
+      { x: 560, y: 500, w: 184, h: 4, col: "rgba(251, 191, 36, 0.72)" },
+      { x: 642, y: 518, w: 268, h: 3, col: "rgba(251, 113, 133, 0.62)" },
+      { x: 710, y: 538, w: 196, h: 4, col: "rgba(52, 211, 153, 0.68)" },
+      { x: 760, y: 560, w: 280, h: 3, col: "rgba(129, 140, 248, 0.56)" },
+      { x: 690, y: 584, w: 224, h: 3, col: "rgba(253, 230, 138, 0.44)" },
+      { x: 810, y: 608, w: 170, h: 3, col: "rgba(52, 211, 153, 0.42)" },
+      { x: 740, y: 632, w: 230, h: 2.5, col: "rgba(251, 113, 133, 0.36)" }
+    ];
+    for (k = 0; k < bars.length; k++) {
+      roundRect(g, bars[k].x, bars[k].y, bars[k].w, bars[k].h, 2);
+      g.fillStyle = bars[k].col;
+      g.fill();
+    }
+
+    /* 左侧竖向翡翠/靛蓝建筑标尺条（增加画面纵深与图形节奏） */
+    for (k = 0; k < 5; k++) {
+      var bx = 148 + k * 24;
+      var bh = 46 + hash(k * 7.3 + 1.9) * 110;
+      var by = 438 - bh;
+      roundRect(g, bx, by, 10, bh, 5);
+      g.fillStyle = k % 2 === 0 ? "rgba(129, 140, 248, 0.34)" : "rgba(52, 211, 153, 0.32)";
+      g.fill();
+    }
+
+    /* 8. 细微边缘暗角 + 确定性胶片颗粒 */
+    var vig = g.createRadialGradient(SW / 2, SH / 2, 260, SW / 2, SH / 2, 880);
+    vig.addColorStop(0, "rgba(10,10,12,0)");
+    vig.addColorStop(1, "rgba(10,10,12,0.42)");
     g.fillStyle = vig; g.fillRect(0, 0, SW, SH);
 
     /* 胶片颗粒：整数 LCG，确定性；只做一次 */
@@ -280,7 +304,7 @@
     var d = id.data;
     for (var p = 0; p < d.length; p += 4) {
       var lcg = (p * 1103515245 + 12345) & 0x7fffffff;
-      var n = ((lcg >>> 9) % 11) - 5;
+      var n = ((lcg >>> 9) % 9) - 4;
       d[p] += n; d[p + 1] += n; d[p + 2] += n;
     }
     g.putImageData(id, 0, 0);
@@ -360,7 +384,7 @@
 
     /* 合成到成片画布 */
     vg.setTransform(1, 0, 0, 1, 0, 0);
-    vg.fillStyle = "#05070c";
+    vg.fillStyle = "#0a0a0c";
     vg.fillRect(0, 0, W, H);
     vg.imageSmoothingEnabled = true;
     vg.imageSmoothingQuality = "high";
@@ -375,72 +399,90 @@
   }
 
   /* ---------------- 场景内仪表：与块层同源，同一次插值 ---------------- */
+  var UI_FONT = '"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+  var MONO_FONT = '"SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "PingFang SC", "Microsoft YaHei UI", "Noto Sans Mono CJK SC", ui-monospace, monospace';
+
   function drawChrome(t, clearN, maxLv) {
     var total = NCELL;
     var pct = clearN / total;
     var blockPx = 1 << maxLv;
 
-    /* 上下压暗，保证文字对比 */
-    var sc = vg.createLinearGradient(0, 0, 0, 200);
-    sc.addColorStop(0, "rgba(4,7,13,0.72)");
-    sc.addColorStop(1, "rgba(4,7,13,0)");
-    vg.fillStyle = sc; vg.fillRect(0, 0, W, 200);
-    var sc2 = vg.createLinearGradient(0, H - 210, 0, H);
-    sc2.addColorStop(0, "rgba(4,7,13,0)");
-    sc2.addColorStop(1, "rgba(4,7,13,0.88)");
-    vg.fillStyle = sc2; vg.fillRect(0, H - 210, W, 210);
+    /* 上下柔暗，保证文字对比 */
+    var sc = vg.createLinearGradient(0, 0, 0, 190);
+    sc.addColorStop(0, "rgba(10,10,12,0.74)");
+    sc.addColorStop(1, "rgba(10,10,12,0)");
+    vg.fillStyle = sc; vg.fillRect(0, 0, W, 190);
+    var sc2 = vg.createLinearGradient(0, H - 200, 0, H);
+    sc2.addColorStop(0, "rgba(10,10,12,0)");
+    sc2.addColorStop(1, "rgba(10,10,12,0.84)");
+    vg.fillStyle = sc2; vg.fillRect(0, H - 200, W, 200);
 
     /* 标题 */
     vg.textAlign = "left";
     vg.textBaseline = "alphabetic";
-    vg.fillStyle = "#f6efe2";
-    vg.font = '700 36px "Noto Sans CJK SC", system-ui, sans-serif';
-    vg.fillText("马赛克揭示", 72, 104);
-    vg.fillStyle = "#f0a24a";
-    vg.fillRect(72, 118, 56, 3);
-    vg.fillStyle = "rgba(246,239,226,0.60)";
-    vg.font = '500 14px "Noto Sans Mono CJK SC", monospace';
-    vg.fillText("M O S A I C   R E V E A L", 74, 144);
+    vg.fillStyle = "#f5f5f7";
+    vg.font = "700 36px " + UI_FONT;
+    vg.fillText("马赛克揭示", 72, 100);
+    roundRect(vg, 72, 114, 48, 3, 1.5);
+    vg.fillStyle = "#34d399";
+    vg.fill();
+    vg.fillStyle = "rgba(245,245,247,0.62)";
+    vg.font = "500 12px " + MONO_FONT;
+    vg.fillText("MOSAIC REVEAL · PYRAMID LOD", 72, 140);
 
     /* 技术点：这一行就是本特效的全部机制 */
     vg.textAlign = "right";
-    vg.fillStyle = "rgba(246,239,226,0.52)";
-    vg.font = '500 14px "Noto Sans Mono CJK SC", monospace';
-    vg.fillText("清晰时刻 = hash(块坐标) · 与帧序无关", 1208, 144);
+    vg.fillStyle = "rgba(245,245,247,0.56)";
+    vg.font = "500 13px " + UI_FONT;
+    vg.fillText("清晰时刻 = hash(块坐标) · 与帧序无关", 1208, 100);
 
-    /* 仪表卡 */
+    /* 极简现代进度卡片（圆角 12px + 细边框） */
     vg.textAlign = "left";
-    roundRect(vg, 72, 556, 536, 100, 10);
-    vg.fillStyle = "rgba(8,12,20,0.74)";
+    roundRect(vg, 72, 558, 504, 96, 12);
+    vg.fillStyle = "rgba(10,10,12,0.78)";
     vg.fill();
-    vg.strokeStyle = "rgba(255,255,255,0.13)";
+    vg.strokeStyle = "rgba(255,255,255,0.12)";
     vg.lineWidth = 1;
     vg.stroke();
 
-    vg.fillStyle = "rgba(246,239,226,0.52)";
-    vg.font = '500 14px "Noto Sans Mono CJK SC", monospace';
-    vg.fillText("清晰块  CELLS CLEAR", 100, 592);
-    vg.fillText("最粗块  COARSEST", 348, 592);
-
-    vg.fillStyle = "#f6efe2";
-    vg.font = '700 30px "Noto Sans Mono CJK SC", monospace';
+    vg.fillStyle = "rgba(245,245,247,0.54)";
+    vg.font = "500 12px " + UI_FONT;
+    vg.fillText("清晰块 · CLEAR", 96, 588);
+    vg.fillText("当前粒度 · BLOCK", 272, 588);
     vg.textAlign = "right";
-    vg.fillText(String(clearN), 196, 632);
-    vg.textAlign = "left";
-    vg.font = '500 15px "Noto Sans Mono CJK SC", monospace';
-    vg.fillStyle = "rgba(246,239,226,0.55)";
-    vg.fillText("/ " + total, 202, 632);
+    vg.fillText("进度 · PROGRESS", 552, 588);
 
-    vg.fillStyle = "#f0a24a";
-    vg.font = '700 30px "Noto Sans Mono CJK SC", monospace';
-    vg.fillText(blockPx + "px", 348, 632);
+    vg.fillStyle = "#f5f5f7";
+    vg.font = "700 26px " + MONO_FONT;
+    vg.textAlign = "left";
+    var numStr = String(clearN);
+    vg.fillText(numStr, 96, 622);
+    var numW = vg.measureText(numStr).width;
+    vg.font = "500 13px " + MONO_FONT;
+    vg.fillStyle = "rgba(245,245,247,0.46)";
+    vg.fillText(" / " + total, 96 + numW, 622);
+
+    vg.fillStyle = blockPx === 1 ? "#34d399" : "#fbbf24";
+    vg.font = "700 26px " + MONO_FONT;
+    vg.fillText(blockPx + "px", 272, 622);
+
+    vg.textAlign = "right";
+    vg.fillStyle = pct >= 1 ? "#34d399" : "#818cf8";
+    vg.font = "700 26px " + MONO_FONT;
+    vg.fillText(Math.round(pct * 100) + "%", 552, 622);
 
     /* 进度条：与块层同源（clearN 就是同一遍循环里数出来的） */
-    roundRect(vg, 100, 646, 480, 6, 3);
-    vg.fillStyle = "rgba(255,255,255,0.13)"; vg.fill();
+    roundRect(vg, 96, 636, 456, 4, 2);
+    vg.fillStyle = "rgba(255,255,255,0.12)";
+    vg.fill();
     if (pct > 0) {
-      roundRect(vg, 100, 646, Math.max(6, 480 * pct), 6, 3);
-      vg.fillStyle = "#f0a24a"; vg.fill();
+      var barGrad = vg.createLinearGradient(96, 0, 552, 0);
+      barGrad.addColorStop(0, "#6366f1");
+      barGrad.addColorStop(0.55, "#34d399");
+      barGrad.addColorStop(1, "#fbbf24");
+      roundRect(vg, 96, 636, Math.max(4, 456 * pct), 4, 2);
+      vg.fillStyle = barGrad;
+      vg.fill();
     }
   }
 

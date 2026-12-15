@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 11 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 10 个颜色，是演示这套机制时搭的一套配色。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：C 类 —— 机制依赖色相关系，换色时保留相应的通道关系即可，其余照换。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,47 +10,50 @@
 <meta charset="utf-8" />
 <title>故障文字 · 主方案（节拍表 + 24Hz 时间量子 + 克隆切片）</title>
 <script>
-  window.REEL = { duration: 5, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; background: #05080c; }
+  html, body { margin: 0; background: #050608; }
   .stage {
-    position: relative;
     width: 1280px;
     height: 720px;
+    position: relative;
     overflow: hidden;
-    background: #0a0f16;
-    color: #f4f8fc;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: #090a0e;
+    color: #f5f5f7;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
     /* 关掉 LCD 次像素抗锯齿：本机实测，每帧重排的小号等宽读数（#tc）在 LCD AA 下
        抗锯齿覆盖率会随栅格化时机差 1/255，导致「同一 t 两次截帧」逐字节比对偶发失败。
        灰度 AA 只取决于字形轮廓与位置，稳定。 */
     -webkit-font-smoothing: antialiased;
   }
-  .mono { font-family: "Noto Sans Mono CJK SC", ui-monospace, monospace; }
+  .mono { font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "Microsoft YaHei UI", ui-monospace, monospace; }
 
   /* ---- 静止层：底色 + 网格 + 边框，全部不参与时间轴 ---- */
   .world { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
   .bg {
     position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
     background-image:
-      radial-gradient(760px 420px at 50% 42%, rgba(84,140,196,.14), rgba(0,0,0,0) 72%),
-      linear-gradient(to right, rgba(120,170,220,.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(120,170,220,.05) 1px, transparent 1px);
-    background-size: 100% 100%, 40px 40px, 40px 40px;
+      radial-gradient(780px 420px at 50% 42%, rgba(34,211,238,.08), rgba(0,0,0,0) 70%),
+      radial-gradient(560px 320px at 50% 48%, rgba(244,63,94,.05), rgba(0,0,0,0) 72%),
+      linear-gradient(to right, rgba(255,255,255,.036) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,.036) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
   }
   .frame {
     position: absolute; left: 28px; top: 28px; width: 1224px; height: 664px;
-    border: 1px solid rgba(140,185,230,.13); box-sizing: border-box;
+    border: 1px solid rgba(255,255,255,.09); border-radius: 12px; box-sizing: border-box;
   }
 
   .kicker {
-    position: absolute; left: 76px; top: 76px;
-    font-size: 18px; letter-spacing: .18em; color: #8ea0b8;
+    position: absolute; left: 76px; top: 74px;
+    font-size: 16px; font-weight: 600; letter-spacing: .16em; color: #9ca3af;
   }
   .kicker .tag {
-    display: inline-block; margin-right: 10px; padding: 2px 8px;
-    background: #ff2f4f; color: #0a0f16; font-weight: 700; letter-spacing: .06em;
+    display: inline-block; margin-right: 12px; padding: 2px 9px; border-radius: 4px;
+    background: #f43f5e; color: #090a0e; font-size: 13px; font-weight: 700; letter-spacing: .10em;
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "Microsoft YaHei UI", ui-monospace, monospace;
   }
   .status {
     position: absolute; right: 76px; top: 76px;
@@ -64,15 +67,15 @@
     position: absolute; left: 76px; top: 272px; width: 1128px; height: 148px;
     display: flex; align-items: center; justify-content: center;
     white-space: nowrap;
-    font-size: 120px; line-height: 148px; font-weight: 700; letter-spacing: .02em;
+    font-size: 118px; line-height: 148px; font-weight: 700; letter-spacing: .02em;
   }
-  .gl-r { color: #ff2f4f; mix-blend-mode: screen; }
-  .gl-c { color: #00dfe8; mix-blend-mode: screen; }
-  .gl-w { color: #f4f8fc; }
+  .gl-r { color: #f43f5e; mix-blend-mode: screen; }
+  .gl-c { color: #22d3ee; mix-blend-mode: screen; }
+  .gl-w { color: #f5f5f7; }
 
   .tear {
     position: absolute; left: 76px; top: 340px; width: 1128px; height: 3px;
-    background: #e2f4ff; opacity: 0;
+    background: #e0f2fe; opacity: 0;
   }
 
   /* ---- 扫描线：静态纹理，只覆盖文字带，左右两端羽化掉，只有 opacity 随时间变 ---- */
@@ -80,24 +83,24 @@
     position: absolute; left: 76px; top: 294px; width: 1128px; height: 112px;
     background-image: repeating-linear-gradient(
       to bottom,
-      rgba(255,255,255,.38) 0 1px,
+      rgba(255,255,255,.32) 0 1px,
       rgba(0,0,0,0) 1px 4px
     );
     -webkit-mask-image: linear-gradient(to right, rgba(0,0,0,0) 0, #000 9%, #000 91%, rgba(0,0,0,0) 100%);
     mask-image: linear-gradient(to right, rgba(0,0,0,0) 0, #000 9%, #000 91%, rgba(0,0,0,0) 100%);
     opacity: .04;
   }
-  .flash { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #dff3ff; opacity: 0; }
+  .flash { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; background: #e0f2fe; opacity: 0; }
 
   /* ---- 仪表：发条尺（节拍表的可视化）+ 读数 ---- */
-  .hairline { position: absolute; left: 76px; top: 512px; width: 1128px; height: 1px; background: rgba(150,190,230,.20); }
+  .hairline { position: absolute; left: 76px; top: 512px; width: 1128px; height: 1px; background: rgba(255,255,255,.10); }
   .ruler { position: absolute; left: 76px; top: 546px; width: 1128px; height: 26px; }
-  .track { position: absolute; left: 0; top: 12px; width: 1128px; height: 1px; background: rgba(150,190,230,.20); }
-  .tick { position: absolute; width: 2px; height: 12px; top: 7px; background: rgba(150,190,230,.42); }
-  .ph { position: absolute; top: 0; width: 2px; height: 26px; background: #00dfe8; box-shadow: 0 0 10px rgba(0,223,232,.55); }
+  .track { position: absolute; left: 0; top: 12px; width: 1128px; height: 1px; background: rgba(255,255,255,.14); }
+  .tick { position: absolute; width: 2px; height: 12px; top: 7px; background: rgba(255,255,255,.28); }
+  .ph { position: absolute; top: 0; width: 2px; height: 26px; background: #22d3ee; box-shadow: 0 0 12px rgba(34,211,238,.60); }
   .labels {
     position: absolute; left: 76px; top: 582px; width: 1128px; height: 22px;
-    font-size: 15px; letter-spacing: .10em; color: #74879f;
+    font-size: 15px; letter-spacing: .08em; color: #8b91a0;
   }
   /* 左边的说明是中文字面量、位置固定，留在 DOM；中间/右边的读数每帧改字，
      改画进 canvas —— DOM 文本每帧换字会踩到 Chromium 字形缓存栅格化的
@@ -112,7 +115,7 @@
     <div class="bg"></div>
     <div class="frame"></div>
 
-    <div class="kicker"><span class="tag">06</span>故障文字</div>
+    <div class="kicker"><span class="tag">RGB</span>故障文字</div>
     <canvas class="status" id="status" width="260" height="22"></canvas>
 
     <div class="band" id="band">
@@ -204,13 +207,13 @@
   var readEl = document.getElementById("readout");
   var readCtx = readEl.getContext("2d");
 
-  var MONO = '"Noto Sans Mono CJK SC", ui-monospace, monospace';
+  var MONO = '"SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "Microsoft YaHei UI", ui-monospace, monospace';
   /* 每帧改字的读数走 canvas 文本：画布每次整块重绘，不依赖字形缓存，
      不受合成层栅格化时机影响，同一 t 必然逐字节一致。 */
   function setStatus(text, color) {
     statusCtx.clearRect(0, 0, 260, 22);
-    statusCtx.font = "700 16px " + MONO;
-    if ("letterSpacing" in statusCtx) statusCtx.letterSpacing = "2.6px";
+    statusCtx.font = "700 15px " + MONO;
+    if ("letterSpacing" in statusCtx) statusCtx.letterSpacing = "2.4px";
     statusCtx.textAlign = "right";
     statusCtx.textBaseline = "middle";
     statusCtx.fillStyle = color;
@@ -218,10 +221,10 @@
   }
   function setReadout(tc, bc) {
     readCtx.clearRect(0, 0, 1128, 22);
-    readCtx.font = "15px " + MONO;
-    if ("letterSpacing" in readCtx) readCtx.letterSpacing = "1.5px";
+    readCtx.font = "500 15px " + MONO;
+    if ("letterSpacing" in readCtx) readCtx.letterSpacing = "1.2px";
     readCtx.textBaseline = "middle";
-    readCtx.fillStyle = "#74879f";
+    readCtx.fillStyle = "#8b91a0";
     readCtx.textAlign = "left";
     readCtx.fillText(tc, 537, 12);
     readCtx.textAlign = "right";
@@ -343,16 +346,16 @@
       var passed = t >= bk.t ? 1 : 0;
       TICKS[i].style.top = (hot ? 1 : 7) + "px";
       TICKS[i].style.height = (hot ? 24 : 12) + "px";
-      TICKS[i].style.background = hot ? "#ff2f4f" : (passed ? "#cfe4f5" : "rgba(150,190,230,.42)");
+      TICKS[i].style.background = hot ? "#f43f5e" : (passed ? "#d4d4d8" : "rgba(255,255,255,.28)");
     }
     phEl.style.left = (1128 * t / window.REEL.duration).toFixed(2) + "px";
     /* 状态与游标色看包络（ENV）而不是闸门后的 A：否则读数会在 24Hz 上疯狂闪，
        那是噪声不是信息。扫描线才跟着 A 抖，因为它本来就是「信号强度」本身。 */
-    phEl.style.background = ENV >= 0.5 ? "#ff2f4f" : "#00dfe8";
-    phEl.style.boxShadow = ENV >= 0.5 ? "0 0 10px rgba(255,47,79,.6)" : "0 0 10px rgba(0,223,232,.55)";
+    phEl.style.background = ENV >= 0.5 ? "#f43f5e" : "#22d3ee";
+    phEl.style.boxShadow = ENV >= 0.5 ? "0 0 12px rgba(244,63,94,.65)" : "0 0 12px rgba(34,211,238,.60)";
 
     setReadout("T+" + t.toFixed(2), "发作 " + beatIdx + " / " + BEATS.length);
-    setStatus(ENV >= 0.5 ? "SIGNAL LOST" : "SIGNAL OK", ENV >= 0.5 ? "#ff2f4f" : "#00dfe8");
+    setStatus(ENV >= 0.5 ? "SIGNAL LOST" : "SIGNAL OK", ENV >= 0.5 ? "#f43f5e" : "#22d3ee");
   };
 
   window.reelDraw(0);

@@ -1,0 +1,452 @@
+<!doctype html>
+<!--
+  配色说明：本文件硬编码了 12 个颜色（暗场底 #0a0a0c + 卡片 #121317 + 区间柱/拟合曲线/四阶段克制语义色）。
+  配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
+  分类：A 类 —— 机制与配色无关 —— 改顶部颜色常量即可，机制一行不用动。
+  哪些会随明度变、哪些不会：见 ../THEMING.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>指标图表切换 · 现代视频首选机制（区间柱+平滑拟合曲线 + 滑动 Tab 切换分段视图）</title>
+<script>
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = { duration: 5.8, fps: (q > 0 && q <= 60) ? Math.round(q) : 60, width: 1280, height: 720 };
+  })();
+</script>
+<style>
+  html, body { margin: 0; background: #0a0a0c; }
+  .stage {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0a0a0c;
+    color: #f5f5f7;
+    font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 顶部左对齐标题裁切换句槽 */
+  .head-slot {
+    position: absolute;
+    left: 112px;
+    top: 66px;
+    width: 1056px;
+    height: 64px;
+    overflow: hidden;
+  }
+  .head-line {
+    position: absolute;
+    left: 0; top: 0;
+    font-size: 44px;
+    font-weight: 700;
+    line-height: 64px;
+    letter-spacing: -0.015em;
+  }
+
+  /* 持久暗场应用卡片外壳（切换视图时零跳动） */
+  .app-card {
+    position: absolute;
+    left: 112px;
+    top: 156px;
+    width: 1056px;
+    height: 492px;
+    background: #121317;
+    border: 1px solid rgba(255, 255, 255, 0.085);
+    border-radius: 22px;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.48);
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .card-bar {
+    position: relative;
+    height: 76px;
+    padding: 0 34px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ticker {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+  }
+  .t-sym { font-size: 24px; font-weight: 700; letter-spacing: 0.01em; }
+  .t-val {
+    font-size: 22px;
+    font-weight: 600;
+    color: #2fd496;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 分段 Tab 栏 + 滑动胶囊指示器 */
+  .tabs {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 4px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .tab-pill {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 64px;
+    height: 32px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-sizing: border-box;
+  }
+  .tab-btn {
+    position: relative;
+    z-index: 2;
+    width: 64px;
+    height: 32px;
+    line-height: 32px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: rgba(245, 245, 247, 0.45);
+  }
+
+  /* 卡片内主画布（区间柱+拟合曲线 与 四阶段折线共用同一坐标系） */
+  #mainCanvas {
+    position: absolute;
+    left: 34px;
+    top: 82px;
+    width: 988px;
+    height: 378px;
+    display: block;
+  }
+
+  .footnote {
+    position: absolute;
+    right: 40px;
+    bottom: 24px;
+    font-size: 12px;
+    color: rgba(245, 245, 247, 0.30);
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="head-slot">
+    <div class="head-line" id="h1">区间柱、平滑曲线、多视图。</div>
+    <div class="head-line" id="h2">分阶段趋势，同容器丝滑切换。</div>
+  </div>
+
+  <div class="app-card" id="appCard">
+    <div class="card-bar">
+      <div class="ticker">
+        <span class="t-sym">Lucky Reel Library</span>
+        <span class="t-val" id="tFps">60 fps</span>
+      </div>
+      <div class="tabs">
+        <div class="tab-pill" id="tabPill"></div>
+        <div class="tab-btn" id="tb0">分段</div>
+        <div class="tab-btn" id="tb1">区间</div>
+        <div class="tab-btn" id="tb2">趋势</div>
+        <div class="tab-btn" id="tb3">总览</div>
+      </div>
+    </div>
+    <canvas id="mainCanvas" width="1976" height="756"></canvas>
+  </div>
+
+  <div class="footnote">Lucky Reel Library · 多视图图表切换演示</div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  document.getElementById("tFps").textContent = window.REEL.fps + " fps";
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) {
+    if (!(b > a)) return t >= b ? 1 : 0;
+    return clamp((t - a) / (b - a), 0, 1);
+  }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function cubicInOut(u) {
+    u = clamp(u, 0, 1);
+    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  }
+
+  /* 34 组确定性区间波动柱数据 [start, end, low, high]，归一化到 [0.05..0.95] */
+  var CANDLES = [
+    [0.35, 0.32, 0.29, 0.38], [0.32, 0.30, 0.27, 0.34], [0.30, 0.33, 0.28, 0.35],
+    [0.33, 0.29, 0.26, 0.34], [0.29, 0.26, 0.22, 0.31], [0.26, 0.28, 0.24, 0.30],
+    [0.28, 0.24, 0.20, 0.29], [0.24, 0.22, 0.18, 0.27], [0.22, 0.25, 0.20, 0.27],
+    [0.25, 0.23, 0.19, 0.28], [0.23, 0.24, 0.20, 0.26], [0.24, 0.21, 0.17, 0.25],
+    [0.21, 0.23, 0.18, 0.26], [0.23, 0.25, 0.21, 0.28], [0.25, 0.22, 0.19, 0.26],
+    [0.22, 0.26, 0.20, 0.28], [0.26, 0.24, 0.21, 0.28], [0.24, 0.30, 0.23, 0.33],
+    [0.30, 0.37, 0.29, 0.40], [0.37, 0.46, 0.35, 0.49], [0.46, 0.56, 0.44, 0.59],
+    [0.56, 0.54, 0.50, 0.59], [0.54, 0.59, 0.52, 0.62], [0.59, 0.62, 0.56, 0.65],
+    [0.62, 0.59, 0.55, 0.64], [0.59, 0.63, 0.57, 0.66], [0.63, 0.61, 0.58, 0.67],
+    [0.61, 0.66, 0.59, 0.69], [0.66, 0.70, 0.64, 0.73], [0.70, 0.68, 0.65, 0.74],
+    [0.68, 0.74, 0.67, 0.77], [0.74, 0.77, 0.72, 0.80], [0.77, 0.81, 0.75, 0.84],
+    [0.81, 0.90, 0.79, 0.94]
+  ];
+
+  function rollingAvg(arr, win) {
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var s = 0, c = 0;
+      for (var j = Math.max(0, i - win + 1); j <= i; j++) { s += arr[j][1]; c++; }
+      out.push(s / c);
+    }
+    return out;
+  }
+  var MA5  = rollingAvg(CANDLES, 5);
+  var MA10 = rollingAvg(CANDLES, 10);
+  var MA20 = rollingAvg(CANDLES, 18);
+
+  /* 四阶段分段折线 */
+  var PHASES = [
+    { name: "时间原语", color: "#7c8cff", rgb: "124,140,255" },
+    { name: "交互变形", color: "#e8a849", rgb: "232,168,73"  },
+    { name: "图表切换", color: "#2fd496", rgb: "47,212,150"  },
+    { name: "看板收束", color: "#ee6a5e", rgb: "238,106,94"  }
+  ];
+  var INTRADAY = [
+    0.34,0.35,0.33,0.36,0.38,0.34,0.31,0.33,0.35,0.37,0.36,0.41,0.40,0.36,0.38,0.35,
+    0.33,0.31,0.28,0.29,0.26,0.28,0.30,0.32,0.30,0.33,0.36,0.39,0.37,0.40,0.36,0.31,
+    0.27,0.31,0.36,0.38,0.35,0.41,0.48,0.55,0.61,0.68,0.74,0.79,0.84,0.87,0.88,0.85,
+    0.83,0.84,0.81,0.79,0.76,0.73,0.70,0.68,0.65,0.64,0.61,0.59,0.58
+  ];
+
+  var canvas = document.getElementById("mainCanvas");
+  var ctx = canvas.getContext("2d");
+  var elH1 = document.getElementById("h1");
+  var elH2 = document.getElementById("h2");
+  var elCard = document.getElementById("appCard");
+  var elTabPill = document.getElementById("tabPill");
+  var tb0 = document.getElementById("tb0");
+  var tb1 = document.getElementById("tb1");
+
+  var CW = 988, CH = 378, DPR = 2;
+
+  function drawLineSeries(vals, prog, color, width, x0, plotW, yTop, plotH) {
+    if (prog <= 0.001) return;
+    var n = vals.length - 1;
+    var limitX = x0 + prog * plotW;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0 - 2, yTop - 6, limitX - x0 + 4, plotH + 12);
+    ctx.clip();
+
+    ctx.beginPath();
+    for (var i = 0; i <= n; i++) {
+      var x = x0 + (i / n) * plotW;
+      var y = yTop + (1 - vals[i]) * plotH;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  window.reelDraw = function (t) {
+    /* 卡片外壳微浮入场（t=0 已基本完整可见，避免空屏） */
+    var cardIn = quintOut(span(t, -0.05, 0.45));
+    elCard.style.opacity = lerp(0.85, 1, cardIn).toFixed(4);
+    elCard.style.transform = "translate3d(0," + lerp(16, 0, cardIn).toFixed(2) + "px,0)";
+
+    /* 标题裁切入场 + 3.05s 切 24H 同步换句 */
+    var h1In  = quintOut(span(t, 0.06, 0.66));
+    var swOut = cubicInOut(span(t, 3.00, 3.44));
+    var h2In  = quintOut(span(t, 3.16, 3.78));
+    elH1.style.transform = "translate3d(0," + (lerp(112, 0, h1In) - lerp(0, 115, swOut)).toFixed(2) + "%,0)";
+    elH1.style.opacity = (clamp(span(t, 0.06, 0.32), 0, 1) * (1 - span(t, 3.08, 3.38))).toFixed(4);
+    elH2.style.transform = "translate3d(0," + lerp(112, 0, h2In).toFixed(2) + "%,0)";
+    elH2.style.opacity = clamp(span(t, 3.16, 3.48), 0, 1).toFixed(4);
+
+    /* Tab 指示胶囊从 index=1 (区间) 滑动到 index=0 (分段) */
+    var tabSlide = cubicInOut(span(t, 3.08, 3.56));
+    var pillX = lerp(64, 0, tabSlide);
+    elTabPill.style.transform = "translate3d(" + pillX.toFixed(2) + "px,0,0)";
+    tb1.style.color = "rgba(245,245,247," + lerp(0.95, 0.45, tabSlide).toFixed(3) + ")";
+    tb0.style.color = "rgba(245,245,247," + lerp(0.45, 0.95, tabSlide).toFixed(3) + ")";
+
+    /* 画布绘制：视图 1（区间柱+拟合曲线）淡出，视图 2（四阶段折线）绘制 */
+    var kOut = span(t, 3.08, 3.46);
+    var v1Alpha = 1 - kOut;
+    var v2Alpha = span(t, 3.32, 3.62);
+
+    ctx.save();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, CW, CH);
+
+    /* 极克制水平参考线（视图 2 时止步于末段右沿，不延伸到状态胶囊背后） */
+    var gridW = v2Alpha > 0.5 ? (CW - 92) : CW;
+    ctx.strokeStyle = "rgba(255,255,255,0.045)";
+    ctx.lineWidth = 1;
+    for (var g = 1; g <= 3; g++) {
+      var gy = Math.round((CH - 40) * g / 4) + 0.5;
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(gridW, gy); ctx.stroke();
+    }
+
+    /* ----- 视图 1：区间柱错峰生长 + 平滑拟合曲线描边 ----- */
+    if (v1Alpha > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = v1Alpha;
+      var xPad = 14, plotW = CW - xPad * 2, yTop = 18, plotH = CH - 52;
+      var step = plotW / CANDLES.length;
+      var bodyW = Math.max(8, step * 0.54);
+
+      for (var i = 0; i < CANDLES.length; i++) {
+        var c = CANDLES[i];
+        var cu = quintOut(span(t, 0.20 + i * 0.042, 0.62 + i * 0.042));
+        if (cu <= 0.001) continue;
+
+        var cx = xPad + (i + 0.5) * step;
+        var yOpen  = yTop + (1 - c[0]) * plotH;
+        var yClose = yTop + (1 - c[1]) * plotH;
+        var yLow   = yTop + (1 - c[2]) * plotH;
+        var yHigh  = yTop + (1 - c[3]) * plotH;
+        var mid = (yOpen + yClose) * 0.5;
+
+        var up = c[1] >= c[0];
+        var col = up ? "#2fd496" : "#ee6a5e";
+
+        /* 影线从中心上下展开 */
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx, lerp(mid, yHigh, cu));
+        ctx.lineTo(cx, lerp(mid, yLow, cu));
+        ctx.stroke();
+
+        /* 实体柱 */
+        var topY = Math.min(yOpen, yClose);
+        var hRaw = Math.max(3, Math.abs(yClose - yOpen));
+        var hCur = hRaw * cu;
+        var yCur = lerp(mid, topY, cu);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.roundRect(cx - bodyW / 2, yCur, bodyW, Math.max(2, hCur), 2);
+        ctx.fill();
+      }
+
+      /* 三条平滑拟合曲线同步绘制（1.55s → 2.75s） */
+      var maP = cubicInOut(span(t, 1.55, 2.75));
+      var xStart = xPad + 0.5 * step;
+      var maW = plotW - step;
+      drawLineSeries(MA5,  maP, "#e8a849", 2.2, xStart, maW, yTop, plotH);
+      drawLineSeries(MA10, maP, "#a78bfa", 2.0, xStart, maW, yTop, plotH);
+      drawLineSeries(MA20, maP, "#60a5fa", 1.8, xStart, maW, yTop, plotH);
+
+      /* 左下微图例（带色条标识 + 无衬线字体，杜绝宋体回退） */
+      if (maP > 0.05) {
+        ctx.globalAlpha = v1Alpha * clamp(maP * 2, 0, 1);
+        ctx.font = '600 12px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+        var leg = [["CURVE-1", "#e8a849"], ["CURVE-2", "#a78bfa"], ["CURVE-3", "#60a5fa"]];
+        for (var l = 0; l < leg.length; l++) {
+          var lx = 14 + l * 96;
+          ctx.fillStyle = leg[l][1];
+          ctx.fillRect(lx, CH - 16, 12, 2.5);
+          ctx.fillText(leg[l][0], lx + 17, CH - 10);
+        }
+      }
+      ctx.restore();
+    }
+
+    /* ----- 视图 2：24H 四段走势 + 跟随价格胶囊 ----- */
+    if (v2Alpha > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = v2Alpha;
+      var headU = quintOut(span(t, 3.42, 5.10));
+      var pPlotW = CW - 92;
+      var pPlotH = CH - 52;
+      var colW = pPlotW / 4;
+
+      for (var p = 0; p < 4; p++) {
+        var x0 = p * colW;
+        var en = span(headU, p * 0.25 - 0.02, p * 0.25 + 0.08);
+        if (en <= 0) continue;
+        var gr = ctx.createLinearGradient(0, 12, 0, pPlotH);
+        gr.addColorStop(0, "rgba(" + PHASES[p].rgb + "," + (0.02 * en).toFixed(4) + ")");
+        gr.addColorStop(1, "rgba(" + PHASES[p].rgb + "," + (0.18 * en).toFixed(4) + ")");
+        ctx.fillStyle = gr;
+        ctx.fillRect(x0, 12, colW, pPlotH - 12);
+
+        if (p > 0) {
+          ctx.strokeStyle = "rgba(255,255,255," + (0.07 * en).toFixed(4) + ")";
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x0 + 0.5, 12); ctx.lineTo(x0 + 0.5, pPlotH); ctx.stroke();
+        }
+        ctx.fillStyle = PHASES[p].color;
+        ctx.globalAlpha = v2Alpha * en * 0.9;
+        ctx.font = '600 14px "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+        ctx.fillText(PHASES[p].name, x0 + 6, CH - 12);
+        ctx.globalAlpha = v2Alpha;
+      }
+
+      /* 四色分段折线 */
+      var n2 = INTRADAY.length - 1;
+      for (var s = 0; s < 4; s++) {
+        var s0 = s * 0.25, s1 = (s + 1) * 0.25;
+        if (headU <= s0) break;
+        var lim = Math.min(headU, s1);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(s0 * pPlotW - 1, 0, (lim - s0) * pPlotW + 2, pPlotH + 4);
+        ctx.clip();
+        ctx.beginPath();
+        for (var k = 0; k <= n2; k++) {
+          var kx = (k / n2) * pPlotW;
+          var ky = 18 + (1 - INTRADAY[k]) * (pPlotH - 30);
+          if (k === 0) ctx.moveTo(kx, ky);
+          else ctx.lineTo(kx, ky);
+        }
+        ctx.strokeStyle = PHASES[s].color;
+        ctx.lineWidth = 2.6;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      /* 端点圆点 + 跟随价格胶囊 */
+      var posF = headU * n2;
+      var i0 = Math.floor(posF);
+      var i1 = Math.min(n2, i0 + 1);
+      var hv = lerp(INTRADAY[i0], INTRADAY[i1], posF - i0);
+      var hx = headU * pPlotW;
+      var hy = 18 + (1 - hv) * (pPlotH - 30);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(hx, hy, 5, 0, Math.PI * 2); ctx.fill();
+
+      var badgeOp = span(headU, 0.82, 1.0);
+      if (badgeOp > 0.01) {
+        ctx.globalAlpha = v2Alpha * badgeOp;
+        ctx.fillStyle = "#1f9d6c";
+        ctx.beginPath();
+        ctx.roundRect(hx + 12, hy - 14, 68, 28, 7);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = '700 14px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillText("100%", hx + 46, hy + 5);
+        ctx.textAlign = "left";
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 9 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 11 个颜色（Warm Alabaster Light + 现代语义条形配色），是演示这套机制时搭的一套配色。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,58 +10,93 @@
 <meta charset="utf-8" />
 <title>条形竞赛 · 主方案（排名插值 rankLerp）</title>
 <script>
-  window.REEL = { duration: 5, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; background: #ddd8cd; }
+  html, body { margin: 0; background: #f5f5f3; }
   .stage {
     position: relative; width: 1280px; height: 720px; overflow: hidden;
-    background: #f4f1ea; color: #22303a;
-    font-family: "Noto Sans CJK SC", system-ui, sans-serif;
+    background: #f5f5f3; color: #111214;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
   }
-  .kicker { position: absolute; left: 64px; top: 42px; font-size: 17px;
-            letter-spacing: .14em; color: #8a97a0; }
-  .title  { position: absolute; left: 64px; top: 68px; font-size: 36px;
-            font-weight: 700; letter-spacing: .01em; }
-  .sub    { position: absolute; left: 64px; top: 120px; font-size: 18px; color: #7b8891; }
-  .rule   { position: absolute; left: 64px; top: 158px; width: 1152px; height: 1px;
-            background: rgba(34,48,58,.22); }
-  .src    { position: absolute; left: 64px; top: 640px; font-size: 15px; color: #8a97a0; }
-  .chip   { position: absolute; right: 64px; top: 630px; padding: 6px 14px;
-            background: #cf4a1c; color: #fbf8f3; font-size: 16px; font-weight: 700;
-            letter-spacing: .08em; border-radius: 3px; opacity: 0; }
+  .card {
+    position: absolute; left: 36px; top: 28px; width: 1208px; height: 664px;
+    box-sizing: border-box;
+    border-radius: 22px;
+    background: #ffffff;
+    border: 1px solid rgba(15,17,21,0.06);
+    box-shadow: 0 12px 32px rgba(15,17,21,0.055);
+    z-index: 0;
+  }
+  .kicker {
+    position: absolute; left: 72px; top: 54px; z-index: 7;
+    font-size: 13px; font-weight: 600; letter-spacing: .16em; color: #6b7078;
+  }
+  .title {
+    position: absolute; left: 72px; top: 80px; z-index: 7;
+    font-size: 32px; font-weight: 700; letter-spacing: -.01em; color: #111214;
+  }
+  .sub {
+    position: absolute; left: 72px; top: 124px; z-index: 7;
+    font-size: 15px; color: #6b7078;
+  }
+  .rule {
+    position: absolute; left: 72px; top: 158px; width: 1136px; height: 1px; z-index: 7;
+    background: rgba(15,17,21,0.08);
+  }
+  .src {
+    position: absolute; left: 72px; top: 646px; z-index: 7;
+    font-size: 13px; color: #8b909a;
+  }
+  .chip {
+    position: absolute; right: 72px; top: 636px; z-index: 7;
+    padding: 6px 16px; border-radius: 999px;
+    background: #0fa968; color: #ffffff;
+    font-size: 14px; font-weight: 600; letter-spacing: .06em;
+    opacity: 0;
+  }
   canvas { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
   #cback { z-index: 1; }
   #cfront { z-index: 6; }
   #bars  { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; z-index: 2; }
   #names { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; z-index: 3; }
   /* 条高 = 行距的一半：名次交换途中相邻两条最多「相切」，不会糊成一团 */
-  .row { position: absolute; left: 0; top: 178px; width: 1280px; height: 30px; }
-  /* 名字只有 200px 宽的不透明底：交叉的那 2~3 帧里干净地互相遮蔽，不会糊字 */
-  .nm  { position: absolute; left: 86px; top: 178px; width: 200px; height: 30px;
-         text-align: right; font-size: 21px; font-weight: 700; line-height: 30px;
-         background: #f4f1ea; }
-  .track { position: absolute; left: 302px; top: 0; width: 790px; height: 30px;
-           background: rgba(34,48,58,.055); border-radius: 2px; }
-  .bar { position: absolute; left: 302px; top: 0; width: 0; height: 30px; border-radius: 2px; }
-  .bin, .bacc { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
-                border-radius: 2px; }
-  .bin  { background: #41525d; }
-  .bacc { background: #cf4a1c; opacity: 0; }
+  .row { position: absolute; left: 0; top: 184px; width: 1280px; height: 30px; }
+  /* 名字用紧致不透明白底：交叉的那 2~3 帧里干净地互相遮蔽，不会糊字，且留在卡片内 */
+  .nm {
+    position: absolute; left: 160px; top: 184px; width: 120px; height: 30px;
+    text-align: right; font-size: 19px; font-weight: 600; line-height: 30px;
+    color: #111214; background: #ffffff;
+  }
+  .track {
+    position: absolute; left: 296px; top: 0; width: 816px; height: 30px;
+    background: rgba(15,17,21,0.045); border-radius: 7px;
+  }
+  .bar {
+    position: absolute; left: 296px; top: 0; width: 0; height: 30px; border-radius: 7px;
+  }
+  .bin, .bacc {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    border-radius: 7px;
+  }
+  .bin  { background: #64748b; }
+  .bacc { background: #0fa968; opacity: 0; }
 </style>
 </head>
 <body>
 <div class="stage">
+  <div class="card"></div>
   <canvas id="cback" width="1280" height="720"></canvas>
   <div id="bars"></div>
   <div id="names"></div>
   <canvas id="cfront" width="1280" height="720"></canvas>
 
-  <div class="kicker">特效 20 &nbsp;/&nbsp; 条形竞赛 · 排名插值</div>
+  <div class="kicker">RANKING RACE · 季度排名追踪</div>
   <div class="title">月活跃用户 · 六期排名竞赛</div>
-  <div class="sub">单位 万 &nbsp;·&nbsp; 示意数据，非实测；条长、右侧数值、顶部合计 同源</div>
+  <div class="sub">单位：万 &nbsp;·&nbsp; 示意数据，条长、右侧数值与顶部合计同源驱动</div>
   <div class="rule"></div>
-  <div class="src">条长 = 值 ÷ 当期最大刻度；名次由 rankLerp 逐帧插值，不做瞬移</div>
+  <div class="src">条长 = 值 ÷ 当期最大刻度；名次由 rankLerp 逐帧连续插值</div>
   <div class="chip" id="chip">最终排名</div>
 </div>
 <script>
@@ -90,6 +125,7 @@
      ① 数据（字面量）与时间轴常量
      ================================================================== */
   var NAMES = ["星图", "云枢", "墨盒", "长亭", "拾光", "白露"];
+  var BAR_COLORS = ["#4f46e5", "#64748b", "#475569", "#e8a849", "#4f46e5", "#ee6a5e"];
   var QTR   = ["2024 Q1", "2024 Q2", "2024 Q3", "2024 Q4", "2025 Q1", "2025 Q2"];
   var V = [
     [ 34, 30, 26, 21, 17, 12],   /* 2024 Q1 */
@@ -233,12 +269,12 @@
   /* ==================================================================
      ④ 几何
      ================================================================== */
-  var ROW_H = 60, BAR_H = 30, CHART_TOP = 178, BAR_X = 302, BAR_W = 790;
-  var AXIS_Y = 534, TICK_Y = 552, TL_Y = 596, TL_LABEL_Y = 616;
-  var INK_TXT = "#22303a", ACCENT = "#cf4a1c", GRAY = "#8a97a0";
-  var ON_BAR = "#f8f5ef";
-  var SANS = "\"Noto Sans CJK SC\", system-ui, sans-serif";
-  var MONO = "\"Noto Sans Mono CJK SC\", monospace";
+  var ROW_H = 58, BAR_H = 30, CHART_TOP = 184, BAR_X = 296, BAR_W = 816;
+  var AXIS_Y = 532, TICK_Y = 552, TL_Y = 594, TL_LABEL_Y = 616;
+  var INK_TXT = "#111214", ACCENT = "#0fa968", GRAY = "#6b7078";
+  var ON_BAR = "#ffffff";
+  var SANS = '"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+  var MONO = '"SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace';
 
   /* ==================================================================
      ⑤ 建 DOM：条与名字分成两层（名字要单独做「让位」位移，条不能动）
@@ -257,6 +293,7 @@
       bar.className = "bar";
       var bin = document.createElement("div");
       bin.className = "bin";
+      bin.style.background = BAR_COLORS[e];
       var bacc = document.createElement("div");
       bacc.className = "bacc";
       bar.appendChild(bin); bar.appendChild(bacc);
@@ -319,8 +356,8 @@
       rows[e].acc.style.opacity = R.clamp((1.6 - rk[e]) / 0.6, 0, 1).toFixed(3);
       var hi = riserHi(e, t);
       rows[e].bar.style.boxShadow = hi > 0.005
-        ? "0 0 0 3px rgba(207,74,28," + (0.50 * hi).toFixed(3) + ")," +
-          " 0 0 20px rgba(207,74,28," + (0.26 * hi).toFixed(3) + ")"
+        ? "0 0 0 3px rgba(15,169,104," + (0.45 * hi).toFixed(3) + ")," +
+          " 0 0 18px rgba(15,169,104," + (0.24 * hi).toFixed(3) + ")"
         : "none";
       var dx = stepAside(e, t);
       nms[e].style.transform = "translate(" + dx.toFixed(2) + "px," + y.toFixed(2) + "px)";
@@ -334,30 +371,30 @@
     var g, gx;
     for (g = 1; g <= 4; g++) {
       gx = Math.round(BAR_X + (g / 4) * BAR_W) + 0.5;
-      cb.strokeStyle = g === 4 ? "rgba(34,48,58,.20)" : "rgba(34,48,58,.10)";
+      cb.strokeStyle = g === 4 ? "rgba(15,17,21,0.12)" : "rgba(15,17,21,0.06)";
       cb.beginPath(); cb.moveTo(gx, CHART_TOP); cb.lineTo(gx, AXIS_Y); cb.stroke();
     }
-    cb.strokeStyle = "rgba(34,48,58,.34)";
+    cb.strokeStyle = "rgba(15,17,21,0.18)";
     cb.beginPath(); cb.moveTo(BAR_X, AXIS_Y + 0.5); cb.lineTo(BAR_X + BAR_W, AXIS_Y + 0.5); cb.stroke();
     cb.fillStyle = GRAY;
-    cb.font = "400 15px " + MONO;
+    cb.font = "500 13px " + MONO;
     cb.textAlign = "center"; cb.textBaseline = "alphabetic";
     for (g = 1; g <= 4; g++) {
       /* 刻度值 = 当期最大刻度 × 分数；位置也按同一分数 → 标签与位置严格同源 */
       cb.fillText(String(Math.round(axisMax * g / 4)), BAR_X + (g / 4) * BAR_W, TICK_Y);
     }
     var step = BAR_W / (NP - 1), tx;
-    cb.strokeStyle = "rgba(34,48,58,.16)";
+    cb.strokeStyle = "rgba(15,17,21,0.10)";
     cb.beginPath(); cb.moveTo(BAR_X, TL_Y + 0.5); cb.lineTo(BAR_X + BAR_W, TL_Y + 0.5); cb.stroke();
     for (kk = 0; kk < NP; kk++) {
       tx = BAR_X + kk * step;
       var on = kk === cur;
-      cb.strokeStyle = on ? ACCENT : "rgba(34,48,58,.28)";
+      cb.strokeStyle = on ? ACCENT : "rgba(15,17,21,0.22)";
       cb.lineWidth = on ? 3 : 1;
       cb.beginPath(); cb.moveTo(tx, TL_Y - 7); cb.lineTo(tx, TL_Y + 1); cb.stroke();
       cb.lineWidth = 1;
       cb.fillStyle = on ? ACCENT : GRAY;
-      cb.font = (on ? "700 " : "400 ") + "14px " + MONO;
+      cb.font = (on ? "700 " : "500 ") + "13px " + MONO;
       cb.textAlign = kk === 0 ? "left" : (kk === NP - 1 ? "right" : "center");
       cb.fillText(QTR[kk], tx, TL_LABEL_Y);
     }
@@ -368,28 +405,28 @@
     cf.globalAlpha = headOn;
     cf.textAlign = "right"; cf.textBaseline = "alphabetic";
     cf.fillStyle = INK_TXT;
-    cf.font = "700 36px " + SANS;
-    cf.fillText(QTR[cur], 1216, 104);
+    cf.font = "700 32px " + SANS;
+    cf.fillText(QTR[cur], 1208, 104);
     var numStr = String(Math.floor(total));          /* floor：真正到位前绝不显示终值 */
-    cf.font = "400 22px " + SANS;
-    var wTail = cf.measureText(" 万").width, wHead = cf.measureText("合计 ").width;
-    cf.font = "700 22px " + SANS;
+    cf.font = "500 18px " + SANS;
+    var wTail = cf.measureText(" 万").width;
+    cf.font = "700 20px " + MONO;
     var wNum = cf.measureText(numStr).width;
-    var xNum = 1216 - wTail;
-    cf.font = "400 22px " + SANS;
+    var xNum = 1208 - wTail;
+    cf.font = "500 18px " + SANS;
     cf.fillStyle = GRAY;
-    cf.fillText(" 万", 1216, 138);
-    cf.fillText("合计 ", xNum - wNum - wHead, 138);
+    cf.fillText(" 万", 1208, 136);
+    cf.fillText("合计 ", xNum - wNum, 136);
     cf.fillStyle = INK_TXT;
-    cf.font = "700 22px " + SANS;
-    cf.fillText(numStr, xNum, 138);
+    cf.font = "700 20px " + MONO;
+    cf.fillText(numStr, xNum, 136);
     cf.restore();
 
-    /* 数值标签：贴条端内侧（白字），太短才挂到条右侧。
+    /* 数值标签：贴条端内侧，太短才挂到条右侧。
        层序与条完全一致：名次相同的 2~3 帧里只画上层那一个，绝不出现
        「标签写着 A 的数、下面却是 B 的条」这种自相矛盾。 */
     cf.textBaseline = "middle";
-    cf.font = "700 22px " + SANS;
+    cf.font = "700 18px " + MONO;
     var claimed = [], drawing = [], oi;
     for (oi = 0; oi < NE; oi++) {               /* 名次高的先占位（与 z 序同源） */
       var cy0 = CHART_TOP + (rk[ord[oi]] - 1) * ROW_H + BAR_H / 2, hit = 0;
@@ -402,13 +439,14 @@
       var bw = vals[e] / axisMax * BAR_W;
       var str = String(Math.floor(vals[e]));
       var tw = cf.measureText(str).width;
-      if (bw >= tw + 34) {
-        cf.textAlign = "right"; cf.fillStyle = ON_BAR;
-        cf.fillText(str, Math.round(BAR_X + bw - 13), cy);
+      if (bw >= tw + 30) {
+        cf.textAlign = "right";
+        cf.fillStyle = (BAR_COLORS[e] === "#e8a849" && rk[e] >= 1.5) ? INK_TXT : ON_BAR;
+        cf.fillText(str, Math.round(BAR_X + bw - 12), cy + 0.5);
       } else {
         cf.textAlign = "left";
         cf.fillStyle = rk[e] < 1.5 ? ACCENT : INK_TXT;
-        cf.fillText(str, Math.round(BAR_X + bw + 13), cy);
+        cf.fillText(str, Math.round(BAR_X + bw + 12), cy + 0.5);
       }
     }
     /* 名次上升最多的那个：左侧栏 ▲n，重排落定瞬间出现、0.48s 内衰减掉 */
@@ -416,13 +454,13 @@
       var ha = riserHi(tt.e, t);
       if (ha > 0.02) {
         var ay = CHART_TOP + (rk[tt.e] - 1) * ROW_H + BAR_H / 2;
-        cf.fillStyle = "rgba(207,74,28," + ha.toFixed(3) + ")";
+        cf.fillStyle = "rgba(15,169,104," + ha.toFixed(3) + ")";
         cf.beginPath();
-        cf.moveTo(96, ay + 5); cf.lineTo(107, ay - 6); cf.lineTo(118, ay + 5);
+        cf.moveTo(96, ay + 5); cf.lineTo(106, ay - 6); cf.lineTo(116, ay + 5);
         cf.closePath(); cf.fill();
         cf.textAlign = "left";
-        cf.font = "700 17px " + SANS;
-        cf.fillText(String(tt.gain), 120, ay);
+        cf.font = "700 16px " + MONO;
+        cf.fillText(String(tt.gain), 120, ay + 0.5);
       }
     }
   };

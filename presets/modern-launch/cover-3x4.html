@@ -1,0 +1,167 @@
+<!doctype html>
+<!--
+  封面模板：modern-launch / cover-3x4.html（1080×1440 竖版封面，如小红书 / 抖音）
+  契约：REEL.duration = 1，reelDraw(0) 即完整静帧，按 3:4 独立重排，不含进度条、字幕与时长。
+  出图：node tools/capture.mjs presets/modern-launch/cover-3x4.html --at 0 --qa-dir reel-out/cover-3x4
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>modern-launch · 3:4 现代竖版封面模板</title>
+<script>
+  window.REEL = { duration: 1, fps: 60, width: 1080, height: 1440 };
+</script>
+<style>
+  html, body { margin: 0; background: #f5f5f3; }
+  .stage {
+    position: relative;
+    width: 1080px;
+    height: 1440px;
+    overflow: hidden;
+    background: #f5f5f3;
+    color: #111214;
+    font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC",
+                 "SF Pro Display", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .header {
+    position: absolute;
+    left: 88px;
+    top: 112px;
+    width: 904px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 28px;
+    border-radius: 999px;
+    background: #111214;
+    color: #f5f5f7;
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 44px;
+    box-shadow: 0 16px 36px rgba(17, 18, 20, 0.18);
+  }
+  .pill-dot { width: 12px; height: 12px; border-radius: 50%; background: #2fd496; }
+  .h1 {
+    font-size: 104px;
+    font-weight: 800;
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+  }
+  .h1 em { font-style: normal; color: #0fa968; }
+  .sub {
+    margin-top: 28px;
+    font-size: 34px;
+    color: #6b7078;
+    line-height: 1.45;
+  }
+
+  /* 下半区：纯白 2×2 Bento 精选展示 */
+  .bento {
+    position: absolute;
+    left: 88px;
+    top: 646px;
+    width: 904px;
+    height: 696px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 28px;
+  }
+  .card {
+    background: #ffffff;
+    border: 1px solid rgba(15, 17, 21, 0.06);
+    border-radius: 32px;
+    box-shadow: 0 18px 46px rgba(15, 17, 21, 0.06);
+    padding: 36px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .card-dark {
+    background: #111214;
+    color: #f5f5f7;
+    box-shadow: 0 22px 54px rgba(17, 18, 20, 0.22);
+  }
+  .ck { font-size: 24px; font-weight: 600; color: #6b7078; }
+  .card-dark .ck { color: rgba(245, 245, 247, 0.55); }
+  .cv {
+    font-size: 68px; font-weight: 800; letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .bar-row { margin-top: 14px; }
+  .bar-meta { display: flex; justify-content: space-between; font-size: 22px; font-weight: 600; margin-bottom: 8px; }
+  .bar-bg { height: 14px; border-radius: 99px; background: #ecece8; overflow: hidden; }
+  .bar-fg { height: 100%; border-radius: 99px; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="header">
+    <div class="pill"><span class="pill-dot"></span>Lucky Reel Library · 26 套动效</div>
+    <div class="h1">预置一整套<br/><em>直接出成片</em></div>
+    <div class="sub">区间柱曲线 · 灵动胶囊 · Bento 看板 · 任意画幅</div>
+  </div>
+
+  <div class="bento">
+    <div class="card">
+      <div class="ck">分段仪表盘</div>
+      <svg width="366" height="132" viewBox="0 0 366 132" fill="none" style="margin:2px 0 -6px 0;">
+        <path d="M87 118 A96 96 0 0 1 279 118" stroke="#ecece8" stroke-width="16" stroke-linecap="round"/>
+        <path d="M87 118 A96 96 0 0 1 244.2 44.0" stroke="url(#covG)" stroke-width="16" stroke-linecap="round"/>
+        <circle cx="244.2" cy="44.0" r="7" fill="#15b878" stroke="#ffffff" stroke-width="3"/>
+        <defs>
+          <linearGradient id="covG" x1="87" y1="118" x2="279" y2="118" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#ef6458"/><stop offset="0.52" stop-color="#e8a849"/><stop offset="1" stop-color="#15b878"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <div class="cv" style="color:#0fa968;font-size:56px;text-align:center;">进度 72%</div>
+    </div>
+
+    <div class="card card-dark">
+      <div class="ck">分段时序折线</div>
+      <svg width="366" height="170" viewBox="0 0 366 170" fill="none">
+        <path d="M4 134 L56 126 L104 138 L158 118 L206 130 L256 76 L306 34 L356 54"
+              stroke="#2fd496" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="356" cy="54" r="10" fill="#ffffff"/>
+      </svg>
+    </div>
+
+    <div class="card">
+      <div class="ck">阈值参考线</div>
+      <div style="display:flex;flex-direction:column;gap:18px;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;">
+        <div style="display:flex;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #ecece8;"><span style="color:#0fa968;">上限阈值</span><span>90.0</span></div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #ecece8;"><span>锚定基准</span><span>84.8</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#dc4c41;">下限阈值</span><span>62.4</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ck">水平占比条</div>
+      <div>
+        <div class="bar-row">
+          <div class="bar-meta"><span>现代首选</span><span>48%</span></div>
+          <div class="bar-bg"><div class="bar-fg" style="width:48%;background:#15b878;"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span>通用数据</span><span>34%</span></div>
+          <div class="bar-bg"><div class="bar-fg" style="width:34%;background:#111214;"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-meta"><span>风格特效</span><span>18%</span></div>
+          <div class="bar-bg"><div class="bar-fg" style="width:18%;background:#e5564c;"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  window.reelDraw = function () {};
+</script>
+</body>
+</html>

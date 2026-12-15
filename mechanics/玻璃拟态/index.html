@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 14 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 12 个颜色，是演示这套机制时搭的一套配色。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：C 类 —— 机制依赖色相关系，换色时保留相应的通道关系即可，其余照换。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,28 +10,30 @@
 <meta charset="utf-8" />
 <title>玻璃拟态 · 主方案（真 backdrop-filter）</title>
 <script>
-  window.REEL = { duration: 5.0, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5.0, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; background: #05070f; }
+  html, body { margin: 0; background: #05060a; }
   /* 宽高必须是第一条 .stage 规则里的前两条声明（verify 的静态检查取第一条 .stage 规则） */
   .stage {
     width: 1280px;
     height: 720px;
     position: relative;
     overflow: hidden;
-    background: #070a18;
-    color: #eef4ff;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: #08090e;
+    color: #f5f5f7;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
   }
 
   /* ---------- 0. 底色（不参与运镜，避免边缘露底） ---------- */
   .base {
     position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
     background:
-      radial-gradient(125% 95% at 18% 6%, #16205a 0%, rgba(10,14,36,0) 60%),
-      radial-gradient(105% 90% at 88% 96%, #2b103f 0%, rgba(10,14,36,0) 58%),
-      linear-gradient(158deg, #070b1c 0%, #0b1230 52%, #04060d 100%);
+      radial-gradient(118% 92% at 16% 8%, rgba(99,102,241,.24) 0%, rgba(8,9,14,0) 58%),
+      radial-gradient(104% 88% at 86% 92%, rgba(244,63,94,.18) 0%, rgba(8,9,14,0) 56%),
+      linear-gradient(160deg, #08090e 0%, #0d0f18 52%, #06070b 100%);
   }
 
   /* ---------- 1. 背景各层：全部超画 80px，运镜时不会露边 ---------- */
@@ -42,126 +44,131 @@
   /* 环靶：13px 周期的 1px 细环 —— 卡片底下最容易被「模糊」证伪的高频图案 */
   .rings {
     background-image: repeating-radial-gradient(circle at 720px 440px,
-      rgba(255,255,255,.30) 0 1px, rgba(255,255,255,0) 1px 13px);
+      rgba(255,255,255,.22) 0 1px, rgba(255,255,255,0) 1px 13px);
   }
   .rings2 {
     background-image: repeating-radial-gradient(circle at 720px 440px,
-      rgba(150,225,255,.42) 0 2px, rgba(150,225,255,0) 2px 52px);
+      rgba(199,210,254,.30) 0 2px, rgba(199,210,254,0) 2px 52px);
   }
   /* 7px 节距的点阵 */
   .dots {
-    background-image: radial-gradient(rgba(255,255,255,.30) 1.5px, rgba(255,255,255,0) 1.6px);
+    background-image: radial-gradient(rgba(255,255,255,.24) 1.5px, rgba(255,255,255,0) 1.6px);
     background-size: 7px 7px;
   }
   /* 4px 周期的 45° 细斜线 */
   .hatch {
     background-image: repeating-linear-gradient(45deg,
-      rgba(255,255,255,.10) 0 1px, rgba(255,255,255,0) 1px 4px);
+      rgba(255,255,255,.08) 0 1px, rgba(255,255,255,0) 1px 4px);
   }
 
   /* ---------- 2. 测试卡色带：滚动的高频主体，卡片整个压在它上面 ---------- */
   .stripwrap {
     position: absolute; left: -80px; top: 200px; width: 1440px; height: 340px;
     overflow: hidden;
-    border-top: 1px solid rgba(255,255,255,.24);
-    border-bottom: 1px solid rgba(255,255,255,.24);
+    border-top: 1px solid rgba(255,255,255,.16);
+    border-bottom: 1px solid rgba(255,255,255,.16);
   }
   .strip { position: absolute; left: 0; top: 0; height: 338px; }
   .bar {
     position: absolute; top: 0; height: 338px;
-    border-right: 1px solid rgba(255,255,255,.70);
+    border-right: 1px solid rgba(255,255,255,.36);
     box-sizing: border-box;
     opacity: .78;   /* 让底下的色斑透上来 —— 否则毛玻璃里只剩一块死灰 */
   }
   .bar i {
     position: absolute; left: 5px; top: 14px; font-style: normal;
-    font-family: "Noto Sans Mono CJK SC", monospace; font-size: 10px; letter-spacing: .02em;
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "Microsoft YaHei UI", ui-monospace, monospace;
+    font-size: 10px; font-weight: 600; letter-spacing: .03em;
   }
   /* 横贯色带的 6px 细横纹：把「高频」再抬一档 */
   .striplines {
     position: absolute; left: 0; top: 0; width: 1440px; height: 338px;
     background-image: repeating-linear-gradient(0deg,
-      rgba(255,255,255,.28) 0 1px, rgba(255,255,255,0) 1px 6px);
+      rgba(255,255,255,.22) 0 1px, rgba(255,255,255,0) 1px 6px);
   }
 
-  /* ---------- 3. 玻璃卡片：唯一主体 ---------- */
+  /* ---------- 3. 玻璃卡片：唯一主体（VisionOS / macOS Sequoia 磨砂玻璃） ---------- */
   .card {
-    position: absolute; left: 330px; top: 210px;
+    position: absolute; left: 330px; top: 200px;
     width: 620px; height: 320px;
     box-sizing: border-box;
-    border-radius: 26px;
-    background-color: rgba(12,18,40,.20);
-    background-image: linear-gradient(180deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,.03) 46%, rgba(4,8,20,.26) 100%);
+    border-radius: 22px;
+    background-color: rgba(16,18,28,.26);
+    background-image: linear-gradient(168deg, rgba(255,255,255,.18) 0%, rgba(255,255,255,.04) 44%, rgba(8,9,14,.26) 100%);
     -webkit-backdrop-filter: blur(22px) saturate(1.7);
     backdrop-filter: blur(22px) saturate(1.7);
-    border: 1px solid rgba(255,255,255,.36);
-    box-shadow: 0 24px 60px rgba(0,0,0,.42), inset 0 2px 0 rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.16);
+    box-shadow: 0 30px 72px rgba(0,0,0,.54), 0 0 0 0.5px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.06);
   }
   /* 1px 内高光 */
   .card::before {
     content: "";
-    position: absolute; left: 20px; right: 20px; top: 0; height: 1px;
+    position: absolute; left: 22px; right: 22px; top: 0; height: 1px;
     background: linear-gradient(90deg,
-      rgba(255,255,255,0), rgba(255,255,255,.92) 24%, rgba(255,255,255,.92) 76%, rgba(255,255,255,0));
+      rgba(255,255,255,0), rgba(255,255,255,.72) 26%, rgba(255,255,255,.72) 74%, rgba(255,255,255,0));
   }
   /* 万一 backdrop-filter 不被支持：退成实底，保证文字可读（不允许灰底灰字） */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .card { background-image: none; background-color: rgba(10,16,38,.86); }
+    .card { background-image: none; background-color: rgba(14,16,24,.90); }
   }
 
   .card, .card .kicker, .card .title, .card .srow, .card .rlab {
-    text-shadow: 0 1px 7px rgba(0,0,0,.50);
+    text-shadow: 0 1px 8px rgba(0,0,0,.46);
   }
   .kicker {
     position: absolute; left: 40px; top: 28px;
-    font-size: 17px; letter-spacing: .10em; color: rgba(230,240,255,.90);
+    font-size: 14px; font-weight: 600; letter-spacing: .14em; color: rgba(245,245,247,.76);
   }
-  .kicker i { font-style: normal; color: rgba(150,225,255,.60); padding: 0 7px; }
+  .kicker i { font-style: normal; color: #818cf8; padding: 0 8px; }
   .title {
     position: absolute; left: 40px; top: 54px;
-    font-size: 42px; line-height: 1.1; font-weight: 600; letter-spacing: .01em;
+    font-size: 40px; line-height: 1.12; font-weight: 600; letter-spacing: -.01em;
     color: #ffffff;
   }
   .title em {
-    font-style: normal; font-size: 19px; font-weight: 500; letter-spacing: .03em;
-    color: #a8f2e6; padding-left: 14px;
-    font-family: "Noto Sans Mono CJK SC", monospace;
+    font-style: normal; font-size: 16px; font-weight: 600; letter-spacing: .02em;
+    color: #34d399; margin-left: 14px; padding: 4px 11px; vertical-align: 6px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.15);
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "Microsoft YaHei UI", ui-monospace, monospace;
   }
   .srow {
     position: absolute; left: 40px; right: 40px;
     display: flex; align-items: baseline; justify-content: space-between;
-    font-size: 18px; color: rgba(232,241,255,.92);
+    font-size: 17px; color: rgba(245,245,247,.82);
   }
-  .r1 { top: 126px; }
-  .r2 { top: 156px; }
+  .r1 { top: 124px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.09); }
+  .r2 { top: 162px; }
   .srow b {
-    font-weight: 600; font-size: 21px; color: #ffffff;
-    font-family: "Noto Sans Mono CJK SC", monospace;
+    font-weight: 600; font-size: 19px; color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "Microsoft YaHei UI", ui-monospace, monospace;
   }
   .rlab {
-    position: absolute; left: 40px; top: 194px;
-    font-size: 17px; letter-spacing: .08em; color: rgba(232,241,255,.86);
+    position: absolute; left: 40px; top: 204px;
+    font-size: 14px; font-weight: 600; letter-spacing: .12em; color: rgba(245,245,247,.68);
   }
-  #read { position: absolute; left: 40px; top: 220px; width: 540px; height: 60px; display: block; }
+  #read { position: absolute; left: 40px; top: 228px; width: 540px; height: 60px; display: block; }
 </style>
 </head>
 <body>
 <div class="stage">
   <div class="base"></div>
 
-  <!-- 色斑层（最远，视差 0.30） -->
+  <!-- 色斑层（最远，视差 0.30）：电光靛蓝 / 珊瑚玫红 / 琥珀 / 翡翠极光球 -->
   <div class="layer" id="layBlob">
     <div class="blob" id="b0" style="width:780px;height:780px;
-      background: radial-gradient(closest-side, rgba(46,230,214,.50), rgba(46,230,214,.15) 52%, rgba(46,230,214,0) 100%);"></div>
+      background: radial-gradient(closest-side, rgba(99,102,241,.58), rgba(99,102,241,.18) 52%, rgba(99,102,241,0) 100%);"></div>
     <div class="blob" id="b1" style="width:720px;height:720px;
-      background: radial-gradient(closest-side, rgba(255,77,157,.46), rgba(255,77,157,.14) 52%, rgba(255,77,157,0) 100%);"></div>
+      background: radial-gradient(closest-side, rgba(244,63,94,.54), rgba(244,63,94,.16) 52%, rgba(244,63,94,0) 100%);"></div>
     <div class="blob" id="b2" style="width:860px;height:860px;
-      background: radial-gradient(closest-side, rgba(255,180,84,.38), rgba(255,180,84,.11) 52%, rgba(255,180,84,0) 100%);"></div>
+      background: radial-gradient(closest-side, rgba(245,158,11,.46), rgba(245,158,11,.13) 52%, rgba(245,158,11,0) 100%);"></div>
     <!-- 这两团刻意在卡片底下慢速游走：保证毛玻璃里始终有「颜色在流动」可看 -->
     <div class="blob" id="b3" style="width:760px;height:760px;
-      background: radial-gradient(closest-side, rgba(64,226,255,.44), rgba(64,226,255,.12) 52%, rgba(64,226,255,0) 100%);"></div>
+      background: radial-gradient(closest-side, rgba(16,185,129,.52), rgba(16,185,129,.16) 52%, rgba(16,185,129,0) 100%);"></div>
     <div class="blob" id="b4" style="width:800px;height:800px;
-      background: radial-gradient(closest-side, rgba(232,84,180,.42), rgba(232,84,180,.11) 52%, rgba(232,84,180,0) 100%);"></div>
+      background: radial-gradient(closest-side, rgba(99,102,241,.48), rgba(99,102,241,.14) 52%, rgba(99,102,241,0) 100%);"></div>
   </div>
 
   <!-- 高频图案层（中景，视差 0.65） -->
@@ -180,7 +187,7 @@
 
   <!-- 玻璃卡片（主体，不参与运镜） -->
   <div class="card">
-    <div class="kicker">特效 11 <i>/</i> 玻璃拟态</div>
+    <div class="kicker">玻璃拟态 <i>/</i> GLASSMORPHISM</div>
     <div class="title">背景模糊<em>backdrop-filter</em></div>
     <div class="srow r1"><span>模糊半径</span><b>22 px</b></div>
     <div class="srow r2"><span>饱和度</span><b>1.7 ×</b></div>
@@ -210,18 +217,18 @@
   ];
 
   /* ============ 测试卡：高【亮度】对比、低【彩度】的 8 条一组 ============
-     模糊要看得见靠的是明暗硬边，不是彩虹；所以 4 条近黑 + 2 条冷白 + 2 条低饱和强调色。
-     整片主色 = 青 / 琥珀 / 品红（品红只出现在色斑里），加中性冷白作强调。 */
-  var BAR_FILL = ["#0b1026", "#cfe2f7", "#0b1026", "#17b0a2",
-                  "#0b1026", "#cfe2f7", "#0b1026", "#c9913f"];
-  var BAR_TAG  = ["DRK", "LGT", "DRK", "TEA", "DRK", "LGT", "DRK", "AMB"];
+     模糊要看得见靠的是明暗硬边，不是彩虹；所以 4 条曜石黑 + 2 条柔白 + 2 条极光强调色。
+     整片主色 = 靛蓝 / 翡翠 / 珊瑚玫红 / 琥珀（珊瑚与琥珀融入极光色斑），加中性柔白作高对比。 */
+  var BAR_FILL = ["#0e1018", "#e8eaf0", "#0e1018", "#6366f1",
+                  "#0e1018", "#e8eaf0", "#0e1018", "#10b981"];
+  var BAR_TAG  = ["DRK", "LGT", "DRK", "IND", "DRK", "LGT", "DRK", "EMR"];
 
   var $ = function (id) { return document.getElementById(id); };
   var stripEl = $("strip"), cv = $("read"), ctx = cv.getContext("2d");
   var layBlob = $("layBlob"), layPat = $("layPat"), layStrip = $("layStrip");
   var blobEls = BLOBS.map(function (b) { return $(b.el); });
 
-  var MONO = '"Noto Sans Mono CJK SC", monospace';
+  var MONO = '"SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "Microsoft YaHei UI", ui-monospace, monospace';
 
   /* 只在 load 时建一次，不进时间轴（用 DOM API 而非 innerHTML：本片没有任何每帧改文本的动作） */
   function build() {
@@ -235,7 +242,7 @@
       bar.style.background = BAR_FILL[c];
       tag = document.createElement("i");
       tag.textContent = BAR_TAG[c];
-      tag.style.color = dark ? "rgba(230,240,255,.66)" : "rgba(8,12,28,.78)";
+      tag.style.color = dark ? "rgba(245,245,247,.58)" : "rgba(8,9,14,.80)";
       bar.appendChild(tag);
       stripEl.appendChild(bar);
     }
@@ -244,12 +251,17 @@
 
   /* ============ 唯一的动画函数：画面 = f(t) ============ */
   window.reelDraw = function (t) {
+    var R = window.reel || {
+      span: function (x, a, b) { return b > a ? Math.max(0, Math.min(1, (x - a) / (b - a))) : (x >= b ? 1 : 0); },
+      easeInOut: function (u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; },
+      lerp: function (a, b, u) { return a + (b - a) * u; }
+    };
     /* ---- 真值 1：滚动进度 e（0→1）。位移、仪表、条宽、状态文案全部出自它 ---- */
-    var e = reel.easeInOut(reel.span(t, T_S0, T_S1));
+    var e = R.easeInOut(R.span(t, T_S0, T_S1));
     var off = OFF_MAX * e;
 
     /* ---- 唯一相机：一个值，三层按景深共用（每层各写一套关键帧是失同步的根源） ---- */
-    var camX = reel.lerp(0, -26, e), camY = reel.lerp(0, 8, e);
+    var camX = R.lerp(0, -26, e), camY = R.lerp(0, 8, e);
     layBlob.style.transform  = "translate(" + (camX * 0.30).toFixed(3) + "px," + (camY * 0.30).toFixed(3) + "px)";
     layPat.style.transform   = "translate(" + (camX * 0.65).toFixed(3) + "px," + (camY * 0.65).toFixed(3) + "px)";
     layStrip.style.transform = "translate(" + camX.toFixed(3) + "px," + camY.toFixed(3) + "px)";
@@ -276,17 +288,20 @@
     ctx.textBaseline = "alphabetic";
     /* 状态文案与读数共用同一基线（左：状态 · 右：位移），条在下 —— 三者同一个 off */
     ctx.font = "600 26px " + MONO;
-    ctx.fillStyle = "rgba(232,241,255,.78)";
+    ctx.fillStyle = "rgba(245,245,247,.76)";
     ctx.textAlign = "left";
     ctx.fillText(phase, 0, 52);
     ctx.font = "700 50px " + MONO;
-    ctx.fillStyle = "#a8f2e6";
+    ctx.fillStyle = "#34d399";
     ctx.textAlign = "right";
     ctx.fillText(Math.round(shown) + " px", 1080, 52);
     var w = 1080 * (shown / OFF_MAX);
-    ctx.fillStyle = "rgba(255,255,255,.22)";
+    ctx.fillStyle = "rgba(255,255,255,.18)";
     ctx.fillRect(0, 96, 1080, 8);
-    ctx.fillStyle = "#a8f2e6";
+    var grad = ctx.createLinearGradient(0, 0, 1080, 0);
+    grad.addColorStop(0, "#6366f1");
+    grad.addColorStop(1, "#10b981");
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 96, w, 8);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(Math.max(0, w - 3), 86, 4, 28);

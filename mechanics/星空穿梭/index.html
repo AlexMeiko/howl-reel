@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 13 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 9 个颜色，是演示这套机制时搭的一套 2026 深空曜石配色（Obsidian #07080d + 银白 #eef2ff + 电感靛蓝 #7c8cff + 暖香槟金 #f3d59b）。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：B 类 —— 用到加色混合 / 发光，换浅底时把 screen 改 multiply、发光改投影，机制不变。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,18 +10,19 @@
 <meta charset="utf-8" />
 <title>星空穿梭 · STARFIELD WARP</title>
 <script>
-  window.REEL = { duration: 5.0, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5.0, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; padding: 0; background: #02030a; }
+  html, body { margin: 0; padding: 0; background: #07080d; }
   .stage {
     position: relative;
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: #02030a;
-    color: #e9f2ff;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: #07080d;
+    color: #eef2ff;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
   }
   #cv { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
 </style>
@@ -122,7 +123,7 @@
      分档是为了把 780 颗星 5 段拖尾压成十几个批量 stroke；但档位必须含 0，
      否则回绕时那颗星会以最低档的 alpha（原来的 0.28）突然出现 —— 就是「爆点」。 */
   var NCOL = 3, NAL = 5;
-  var COLS = ['#cfe0ff', '#8fd8ff', '#ffd2a0'];
+  var COLS = ['#eef2ff', '#7c8cff', '#f3d59b'];
   var ALV = [0, 0.28, 0.46, 0.68, 0.95];
   var WK = [0, 1.0, 0.60, 0.36, 0.20, 0.10];   // 每段的衰减（下标= k）
   var LWK = [0, 1.75, 1.50, 1.25, 1.00, 0.78]; // 每段的线宽
@@ -195,20 +196,23 @@
   }
 
   /* ---------- 画布 ---------- */
+  var FONT_UI = '"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+  var FONT_MONO = '"SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace';
+
   var cv = document.getElementById('cv');
   var ctx = cv.getContext('2d');
   var BGG = null, NEB = [], SPR = [];
-  var SPR_RGB = ['207,224,255', '143,216,255', '255,210,160'];
+  var SPR_RGB = ['238,242,255', '124,140,255', '243,213,155'];
 
   function buildArt() {
     BGG = ctx.createRadialGradient(CX, CY, 0, CX, CY, 780);
-    BGG.addColorStop(0, '#0a1430');
-    BGG.addColorStop(0.45, '#050a1c');
-    BGG.addColorStop(1, '#02030a');
+    BGG.addColorStop(0, '#111324');
+    BGG.addColorStop(0.45, '#0a0c15');
+    BGG.addColorStop(1, '#07080d');
     var nb = [
-      [286, 168, 430, '60,112,205', 0.055],
-      [1010, 566, 470, '122,74,190', 0.045],
-      [770, 124, 360, '44,140,184', 0.040]
+      [286, 168, 440, '124,140,255', 0.052],
+      [1010, 566, 480, '138,108,220', 0.038],
+      [770, 124, 360, '243,213,155', 0.024]
     ];
     for (var i = 0; i < nb.length; i++) {
       var g = ctx.createRadialGradient(nb[i][0], nb[i][1], 0, nb[i][0], nb[i][1], nb[i][2]);
@@ -293,8 +297,8 @@
     if (fa <= 0.003) return;
     var g = ctx.createRadialGradient(CX, CY, 0, CX, CY, 830);
     g.addColorStop(0, 'rgba(255,255,255,' + fa.toFixed(4) + ')');
-    g.addColorStop(0.55, 'rgba(228,240,255,' + fa.toFixed(4) + ')');
-    g.addColorStop(1, 'rgba(150,192,255,' + fa.toFixed(4) + ')');
+    g.addColorStop(0.55, 'rgba(238,242,255,' + fa.toFixed(4) + ')');
+    g.addColorStop(1, 'rgba(124,140,255,' + fa.toFixed(4) + ')');
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     ctx.fillStyle = g;
@@ -305,7 +309,7 @@
      两者不可能各说各话。 */
   var PH_CN = ['静止', '加速', '峰值', '减速', '跃迁', '巡航'];
   var PH_EN = ['STILL', 'ACCEL', 'PEAK', 'DECEL', 'JUMP', 'CRUISE'];
-  var PH_C = ['#5c7492', '#8fd8ff', '#e9f2ff', '#ffb46a', '#ffffff', '#8fd8ff'];
+  var PH_C = ['#6b7288', '#7c8cff', '#eef2ff', '#f3d59b', '#ffffff', '#7c8cff'];
 
   function drawHUD(t) {
     var i;
@@ -314,39 +318,39 @@
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
-    ctx.fillStyle = '#e9f2ff';
-    ctx.font = '800 44px "Noto Sans CJK SC", system-ui, sans-serif';
-    ctx.fillText('星空穿梭', 64, 104);
+    ctx.fillStyle = '#eef2ff';
+    ctx.font = '700 40px ' + FONT_UI;
+    ctx.fillText('星空穿梭', 64, 98);
 
-    ctx.fillStyle = '#6c86a8';
-    ctx.font = '500 12px "Noto Sans Mono CJK SC", monospace';
-    ctx.fillText('STARFIELD WARP / ANALYTIC PHASE INTEGRAL', 64, 128);
+    ctx.fillStyle = '#7d859c';
+    ctx.font = '500 11px ' + FONT_MONO;
+    ctx.fillText('STARFIELD WARP / ANALYTIC PHASE INTEGRAL', 64, 122);
 
     /* 速度表 */
     var vv = vel(t);
     var prog = clamp(vv / V1, 0, 1);
-    ctx.fillStyle = '#6c86a8';
-    ctx.font = '500 11px "Noto Sans Mono CJK SC", monospace';
+    ctx.fillStyle = '#7d859c';
+    ctx.font = '500 11px ' + FONT_MONO;
     ctx.fillText('跃迁速度 VELOCITY  ×10³ u/s', 64, 618);
-    var SEG = 18, sw = 15, sh = 9, y = 628, x0 = 64;
+    var SEG = 18, sw = 15, sh = 7, y = 630, x0 = 64;
     var lit = Math.round(prog * SEG);
     for (i = 0; i < SEG; i++) {
-      ctx.fillStyle = i < lit ? '#8fd8ff' : '#172440';
+      ctx.fillStyle = i < lit ? (i >= 14 ? '#f3d59b' : '#7c8cff') : 'rgba(255,255,255,0.08)';
       ctx.fillRect(x0 + i * (sw + 3), y, sw, sh);
     }
-    ctx.fillStyle = '#cfe0f2';
-    ctx.font = '600 16px "Noto Sans Mono CJK SC", monospace';
-    ctx.fillText((vv / 1000).toFixed(2), x0 + SEG * (sw + 3) + 14, 638);
+    ctx.fillStyle = '#eef2ff';
+    ctx.font = '600 16px ' + FONT_MONO;
+    ctx.fillText((vv / 1000).toFixed(2), x0 + SEG * (sw + 3) + 14, 639);
 
     /* 阶段 */
     var pi = t < T0 ? 0 : t < T1 ? 1 : t < T2 ? 2 : t < T3 ? 3 : t < T4 ? 4 : 5;
     ctx.textAlign = 'right';
     ctx.fillStyle = PH_C[pi];
-    ctx.font = '800 24px "Noto Sans CJK SC", system-ui, sans-serif';
+    ctx.font = '700 24px ' + FONT_UI;
     ctx.fillText(PH_CN[pi], 1216, 626);
-    ctx.fillStyle = '#6c86a8';
-    ctx.font = '500 11px "Noto Sans Mono CJK SC", monospace';
-    ctx.fillText(PH_EN[pi], 1216, 648);
+    ctx.fillStyle = '#7d859c';
+    ctx.font = '500 11px ' + FONT_MONO;
+    ctx.fillText(PH_EN[pi], 1216, 647);
     ctx.textAlign = 'left';
   }
 

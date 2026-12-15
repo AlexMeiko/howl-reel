@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 16 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 12 个颜色（Raycast/Warp Dark + 现代语法高亮配色），是演示这套机制时搭的一套配色。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,17 +10,18 @@
 <meta charset="utf-8" />
 <title>终端回放 · terminal playback</title>
 <script>
-  window.REEL = { duration: 5, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; background: #070a0e; }
+  html, body { margin: 0; background: #0a0a0c; }
   .stage {
     position: relative;
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: #0a0e14;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: #0a0a0c;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
   }
   .stage canvas { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; display: block; }
 </style>
@@ -42,27 +43,32 @@
   var cv = document.getElementById("cv");
   var ctx = cv.getContext("2d");
   var W = 1280, H = 720;
-  var MONO = '"Noto Sans Mono CJK SC", monospace';
-  var SANS = 'system-ui, "Noto Sans CJK SC", sans-serif';
+  var MONO = '"SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace';
+  var SANS = '"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
 
-  var WIN = { x: 100, y: 107, w: 1080, h: 506, r: 14 };
-  var TITLE_H = 46;
-  var PAD_X = 26, PAD_T = 14, PAD_B = 14;
-  var LINE_H = 36, FS = 22;
-  var CX = WIN.x + PAD_X;                       // 126
-  var CY = WIN.y + TITLE_H + PAD_T;             // 167
-  var CW = WIN.w - PAD_X * 2;                   // 1028
-  var VIEW_H = WIN.h - TITLE_H - PAD_T - PAD_B; // 432
+  var WIN = { x: 100, y: 100, w: 1080, h: 520, r: 18 };
+  var TITLE_H = 48;
+  var PAD_X = 28, PAD_T = 18, PAD_B = 18;
+  var LINE_H = 36, FS = 20;
+  var CX = WIN.x + PAD_X;                       // 128
+  var CY = WIN.y + TITLE_H + PAD_T;             // 166
+  var CW = WIN.w - PAD_X * 2;                   // 1024
+  var VIEW_H = WIN.h - TITLE_H - PAD_T - PAD_B; // 436
   var VISIBLE = Math.floor(VIEW_H / LINE_H);    // 12 行
   var PROMPT = "$ ";
 
-  var C_BG0 = "#0b1016", C_BG1 = "#06090d";
-  var C_WIN = "#0c1219", C_WIN_LINE = "#212b37";
-  var C_TITLE = "#131b24", C_TITLE_LINE = "#1e2833", C_TITLE_TXT = "#7b8a9b";
-  var C_DOT1 = "#f2686b", C_DOT2 = "#e3b341", C_DOT3 = "#4ec9b0";
-  var C_HIST = "#55606d", C_TXT = "#e8eef5", C_OUT = "#bcc8d4";
-  var C_ACC = "#4ec9b0", C_ACC_DIM = "#2f6f64", C_ERR = "#f2686b";
-  var C_SEL = "rgba(78,201,176,0.10)";
+  var C_BG = "#0a0a0c";
+  var C_WIN = "#121317";
+  var C_WIN_LINE = "rgba(255,255,255,0.09)";
+  var C_TITLE = "#171920";
+  var C_TITLE_LINE = "rgba(255,255,255,0.07)";
+  var C_TITLE_TXT = "#8b909e";
+  var C_DOT1 = "#ee6a5e", C_DOT2 = "#e8a849", C_DOT3 = "#2fd496";
+  var C_HIST = "#5c6270", C_TXT = "#f5f5f7", C_OUT = "#c8cdd8";
+  var C_ACC = "#2fd496", C_ACC_DIM = "#3c6e5c", C_INDIGO = "#7c8cff";
+  var C_AMBER = "#e8a849", C_ERR = "#ee6a5e";
+  var C_SEL = "rgba(47,212,150,0.075)";
+  var C_ERR_BG = "rgba(238,106,94,0.085)";
 
   /* ---------- 1. 时间轴：唯一的字面量来源 ---------- */
   var TYPE_CPS = 34;      // 逐字速率（> 帧率 30 → 每帧至少落一个新字符，见 README §2.2）
@@ -109,8 +115,59 @@
     SCRIPT.push({ kind: "mark", text: "已选中 " + OUTS.length + " 行输出", dur: MARK_BOX + MARK_TAG });
   })();
 
+  /* ---------- 1.5 语法高亮分词（load 时一次性展开，不随打字进度跳色） ---------- */
+  function tokenizeEntry(e) {
+    var s = e.text;
+    if (!s) return [];
+    if (e.kind === "prompt") return [{ t: s, c: C_ACC }];
+    if (e.kind === "pre") {
+      if (s.slice(0, 2) === PROMPT) {
+        return [{ t: PROMPT, c: C_ACC_DIM }, { t: s.slice(2), c: C_HIST }];
+      }
+      return [{ t: s, c: C_HIST }];
+    }
+    if (e.kind === "type") {
+      var parts = s.match(/\S+|\s+/g) || [s];
+      var out = [], seenCmd = false;
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i], col = C_TXT;
+        if (!/^\s+$/.test(p)) {
+          if (!seenCmd) { col = C_ACC; seenCmd = true; }
+          else if (p.charAt(0) === "-") { col = C_INDIGO; }
+          else if (p.indexOf(".") >= 0 || p.indexOf("/") >= 0) { col = C_TXT; }
+          else if (/^\d/.test(p) || p === "all") { col = C_AMBER; }
+        }
+        out.push({ t: p, c: col });
+      }
+      return out;
+    }
+    if (e.kind === "err") {
+      var reErr = /(data\/[A-Za-z0-9_./:-]+)|(\S+|\s+)/g;
+      var m, res = [];
+      while ((m = reErr.exec(s)) !== null) {
+        if (m[1]) res.push({ t: m[1], c: C_AMBER });
+        else res.push({ t: m[0], c: C_ERR });
+      }
+      return res;
+    }
+    if (e.kind === "out") {
+      var reOut = /(完成|通过|7\/7)|([A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+)|(\d[\d,.-]*(?:%|s| KB)?)/g;
+      var tokens = [], last = 0, mm;
+      while ((mm = reOut.exec(s)) !== null) {
+        if (mm.index > last) tokens.push({ t: s.slice(last, mm.index), c: C_OUT });
+        if (mm[1]) tokens.push({ t: mm[1], c: C_ACC });
+        else if (mm[2]) tokens.push({ t: mm[2], c: C_INDIGO });
+        else if (mm[3]) tokens.push({ t: mm[3], c: C_AMBER });
+        last = reOut.lastIndex;
+      }
+      if (last < s.length) tokens.push({ t: s.slice(last), c: C_OUT });
+      return tokens;
+    }
+    return [{ t: s, c: C_OUT }];
+  }
+
   /* ---------- 2. load 时把 SCRIPT 展开成时间表（纯计算，只跑一次） ----------
-     每条：{ row 行号, kind 类型, text 文本, t0 起始时刻, t1 结束时刻, cps 逐字速率 }
+     每条：{ row 行号, kind 类型, text 文本, t0 起始时刻, t1 结束时刻, cps 逐字速率, tokens 语法分词 }
      kind: pre 历史 / prompt 提示符 / type 逐字敲入 / pause 停顿 / out 逐行输出
            / err 报错行 / mark 框选高亮
      pre 与 prompt 在 t=0 就存在（t0=t1=0）；prompt 与紧随的 type 共用同一行号。 */
@@ -125,7 +182,9 @@
       else if (kind === "pause") { r = Math.max(0, row - 1); t0 = t; t1 = t + s.dur; t = t1; }
       else if (kind === "mark") { r = Math.max(0, row - 1); t0 = t; t1 = t + s.dur; t = t1; }
       else { r = row; row += 1; t0 = t; t1 = t + s.dur; t = t1; }   // out / err
-      L.push({ row: r, kind: kind, text: s.text, t0: t0, t1: t1, cps: s.cps || 0 });
+      var entry = { row: r, kind: kind, text: s.text, t0: t0, t1: t1, cps: s.cps || 0 };
+      entry.tokens = tokenizeEntry(entry);
+      L.push(entry);
     }
     return L;
   }
@@ -169,6 +228,16 @@
   function span(t, a, b) { if (!(b > a)) return t >= b ? 1 : 0; return clamp((t - a) / (b - a), 0, 1); }
   function easeOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 3); }
   function textW(s) { return ctx.measureText(s).width; }
+  function tokensWidth(tokens, maxChars) {
+    var rem = maxChars, w = 0;
+    for (var i = 0; i < tokens.length && rem > 0; i++) {
+      var seg = tokens[i].t;
+      if (seg.length > rem) seg = seg.slice(0, rem);
+      w += textW(seg);
+      rem -= seg.length;
+    }
+    return w;
+  }
 
   /* ---------- 5. 绘制小工具 ---------- */
   function pathRound(x, y, w, h, r) {
@@ -193,7 +262,10 @@
     ctx.closePath();
   }
   function dot(x, y, c) {
-    ctx.beginPath(); ctx.arc(x, y, 6, 0, 6.2832); ctx.fillStyle = c; ctx.fill();
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 6.2832); ctx.fillStyle = c; ctx.fill();
+    ctx.restore();
   }
 
   /* ---------- 6. 主绘制：唯一的时间入口 ---------- */
@@ -215,8 +287,8 @@
       var mt = LINES[N - 1];
       var vr0 = OUT_ROW0 - scrollRows, vr1 = OUT_ROW1 - scrollRows;
       sel = {
-        top: CY + vr0 * LINE_H + 3,
-        bot: CY + (vr1 + 1) * LINE_H - 3,
+        top: CY + vr0 * LINE_H + 2,
+        bot: CY + (vr1 + 1) * LINE_H - 2,
         u: span(t, mt.t0, mt.t0 + MARK_BOX),
         ut: span(t, mt.t0 + MARK_BOX, mt.t0 + MARK_BOX + MARK_TAG),
         tag: mt.text
@@ -224,19 +296,21 @@
       sel.h = (sel.bot - sel.top) * easeOut(sel.u);
     }
 
-    /* --- 6.1 背景 --- */
-    var g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, C_BG0); g.addColorStop(1, C_BG1);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    /* --- 6.1 背景（Obsidian Dark + 极轻环境顶光） --- */
+    ctx.fillStyle = C_BG;
+    ctx.fillRect(0, 0, W, H);
+    var glow = ctx.createRadialGradient(W * 0.5, 110, 40, W * 0.5, 220, 640);
+    glow.addColorStop(0, "rgba(124,140,255,0.065)");
+    glow.addColorStop(1, "rgba(10,10,12,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
 
     /* --- 6.2 终端窗口 --- */
     ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 28; ctx.shadowOffsetY = 12;
+    ctx.shadowColor = "rgba(0,0,0,0.62)"; ctx.shadowBlur = 48; ctx.shadowOffsetY = 22;
     pathRound(WIN.x, WIN.y, WIN.w, WIN.h, WIN.r);
     ctx.fillStyle = C_WIN; ctx.fill();
     ctx.restore();
-    pathRound(WIN.x, WIN.y, WIN.w, WIN.h, WIN.r);
-    ctx.strokeStyle = C_WIN_LINE; ctx.lineWidth = 1; ctx.stroke();
 
     /* --- 6.3 标题栏 --- */
     pathTop(WIN.x, WIN.y, WIN.w, TITLE_H, WIN.r);
@@ -245,17 +319,22 @@
     ctx.moveTo(WIN.x, WIN.y + TITLE_H + 0.5);
     ctx.lineTo(WIN.x + WIN.w, WIN.y + TITLE_H + 0.5);
     ctx.strokeStyle = C_TITLE_LINE; ctx.lineWidth = 1; ctx.stroke();
-    dot(WIN.x + 26, WIN.y + 23, C_DOT1);
-    dot(WIN.x + 46, WIN.y + 23, C_DOT2);
-    dot(WIN.x + 66, WIN.y + 23, C_DOT3);
-    ctx.font = "15px " + SANS;
+
+    // 窗口外框描边（画在标题栏之上保证圆角处干净闭合）
+    pathRound(WIN.x + 0.5, WIN.y + 0.5, WIN.w - 1, WIN.h - 1, WIN.r);
+    ctx.strokeStyle = C_WIN_LINE; ctx.lineWidth = 1; ctx.stroke();
+
+    dot(WIN.x + 26, WIN.y + 24, C_DOT1);
+    dot(WIN.x + 45, WIN.y + 24, C_DOT2);
+    dot(WIN.x + 64, WIN.y + 24, C_DOT3);
+    ctx.font = "500 14px " + SANS;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = C_TITLE_TXT;
-    ctx.fillText("build_report · zsh · ~/proj/demo", WIN.x + WIN.w / 2, WIN.y + 24);
+    ctx.fillText("build_report — zsh · ~/proj/demo", WIN.x + WIN.w / 2, WIN.y + 24);
 
     /* --- 6.4 框选底色（画在文字下面，像真正的选区） --- */
     if (sel && sel.h > 1) {
-      pathRound(CX - 12, sel.top, CW + 20, sel.h, 6);
+      pathRound(CX - 12, sel.top, CW + 24, sel.h, 10);
       ctx.fillStyle = C_SEL; ctx.fill();
     }
 
@@ -267,24 +346,33 @@
       if (e.kind === "pause" || e.kind === "mark") continue;
       var vr = e.row - scrollRows;
       if (vr < 0 || vr >= VISIBLE) continue;
-      var show = e.text;
+      var len = e.text.length;
       if (j === i && (e.kind === "type" || e.kind === "out" || e.kind === "err")) {
-        show = e.text.slice(0, charsShown(j, t, i));
+        len = charsShown(j, t, i);
       }
-      drawEntry(e, show, vr);
+      drawEntry(e, len, vr);
     }
 
-    /* --- 6.6 框选描边 + 标签 --- */
+    /* --- 6.6 框选描边 + 胶囊标签 --- */
     if (sel && sel.h > 1) {
-      pathRound(CX - 12, sel.top, CW + 20, sel.h, 6);
-      ctx.strokeStyle = C_ACC; ctx.lineWidth = 2; ctx.stroke();
+      pathRound(CX - 12, sel.top, CW + 24, sel.h, 10);
+      ctx.strokeStyle = C_ACC; ctx.lineWidth = 1.5; ctx.stroke();
       if (sel.ut > 0) {
         ctx.save();
         ctx.globalAlpha = sel.ut;
-        ctx.font = "16px " + SANS;
-        ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        ctx.font = "600 14px " + SANS;
+        var tw = textW(sel.tag);
+        var pw = tw + 24, ph = 28;
+        var px = CX + CW - pw - 4 + (1 - easeOut(sel.ut)) * 12;
+        var py = sel.top + 10;
+        pathRound(px, py, pw, ph, 14);
+        ctx.fillStyle = "rgba(18,19,23,0.92)"; ctx.fill();
+        pathRound(px, py, pw, ph, 14);
+        ctx.fillStyle = "rgba(47,212,150,0.14)"; ctx.fill();
+        ctx.strokeStyle = "rgba(47,212,150,0.45)"; ctx.lineWidth = 1; ctx.stroke();
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillStyle = C_ACC;
-        ctx.fillText(sel.tag, CX + CW + 8 - 18 + (1 - easeOut(sel.ut)) * 12, sel.top + 24);
+        ctx.fillText(sel.tag, px + pw / 2, py + ph / 2 + 0.5);
         ctx.restore();
       }
     }
@@ -292,36 +380,37 @@
     /* --- 6.7 方块光标：方波 floor(t*2)%2，不是 CSS 动画 --- */
     ctx.font = FS + "px " + MONO;
     var cy = CY + (ce.row - scrollRows) * LINE_H + LINE_H / 2;
-    var cx = CX + (ce.kind === "type" ? Math.round(textW(PROMPT)) : 0)
-              + Math.round(textW(ce.text.slice(0, shown)));
+    var cx = CX + (ce.kind === "type" ? textW(PROMPT) : 0)
+              + tokensWidth(ce.tokens, shown);
     if (Math.floor(t * 2) % 2 === 0) {
-      ctx.fillStyle = C_ACC;
-      ctx.fillRect(cx, cy - 12, 12, 24);
+      pathRound(cx + 1, cy - 11, 10, 22, 2);
+      ctx.fillStyle = C_ACC; ctx.fill();
     } else {
-      ctx.strokeStyle = C_ACC_DIM; ctx.lineWidth = 2;
-      ctx.strokeRect(cx + 1, cy - 11, 10, 22);
+      pathRound(cx + 1.5, cy - 10.5, 9, 21, 2);
+      ctx.strokeStyle = C_ACC_DIM; ctx.lineWidth = 1.5; ctx.stroke();
     }
   }
 
-  function drawEntry(e, show, vr) {
+  function drawEntry(e, maxChars, vr) {
+    if (maxChars <= 0) return;
     var y = CY + vr * LINE_H + LINE_H / 2;
     var x = CX;
-    if (e.kind === "type") {
-      x = CX + Math.round(textW(PROMPT));            // 提示符由 prompt 条目负责画
-      ctx.fillStyle = C_TXT;
-    } else if (e.kind === "err") { ctx.fillStyle = C_ERR; }
-    else if (e.kind === "out") { ctx.fillStyle = C_OUT; }
-    else if (e.kind === "prompt") { ctx.fillStyle = C_ACC; }
-    else {
-      if (show.slice(0, 2) === PROMPT) {             // 历史里的提示符用暗青
-        ctx.fillStyle = C_ACC_DIM; ctx.fillText(PROMPT, x, y);
-        ctx.fillStyle = C_HIST;
-        ctx.fillText(show.slice(2), x + Math.round(textW(PROMPT)), y);
-        return;
-      }
-      ctx.fillStyle = C_HIST;
+    if (e.kind === "type") x = CX + textW(PROMPT);    // 提示符由 prompt 条目负责画
+    if (e.kind === "err" && maxChars > 2) {
+      var indW = textW("  ");
+      var ew = Math.min(CW - indW + 8, Math.max(0, tokensWidth(e.tokens, maxChars) - indW) + 18);
+      pathRound(CX + indW - 9, y - 14, ew, 28, 6);
+      ctx.fillStyle = C_ERR_BG; ctx.fill();
     }
-    if (show) ctx.fillText(show, x, y);
+    var rem = maxChars;
+    for (var k = 0; k < e.tokens.length && rem > 0; k++) {
+      var tok = e.tokens[k];
+      var seg = tok.t.length > rem ? tok.t.slice(0, rem) : tok.t;
+      ctx.fillStyle = tok.c;
+      ctx.fillText(seg, x, y);
+      x += textW(seg);
+      rem -= seg.length;
+    }
   }
 
   window.reelDraw = reelDraw;
