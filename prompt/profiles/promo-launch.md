@@ -57,4 +57,4 @@
 - **全片模板**：
   - [../../presets/modern-launch/template-adaptive.html](../../presets/modern-launch/template-adaptive.html)（通用产品发布 / 任意偶数画幅自适应模板，原生 1920×1080 · 12s @ 60fps）
   - [../../presets/modern-launch/template-showcase.html](../../presets/modern-launch/template-showcase.html)（多特性/全库快剪展示，2×2 宽屏 + 1×2 双屏大卡混合版式，22s @ 60fps）
-- **首选 12 套现代动效**：`标题裁切揭示`、`分段时序折线`、`胶囊变形浮层`、`极性匹配转场`、`指标图表切换`、`Bento数据看板`、`几何品牌演绎`、`鼠标点击变焦`、`前后对比滑块`、`代码演进聚光`、`文本荧光标注`、`3D透视分层`。
+- **首选 11 套现代动效**：`标题裁切揭示`、`分段时序折线`、`极性匹配转场`、`指标图表切换`、`Bento数据看板`、`几何品牌演绎`、`鼠标点击变焦`、`前后对比滑块`、`代码演进聚光`、`文本荧光标注`、`3D透视分层`。
