@@ -13,9 +13,8 @@
 |---|---|---|
 | [modern-launch/tokens.css](modern-launch/tokens.css) | 现代双极性设计令牌（Dark `#0A0A0C` ↔ Light `#F5F5F3`、发丝边框、柔和阴影、克制语义色、字幕/进度条联动变量） | 样式规范（抄入单文件 `<style>`） |
 | [modern-launch/motion.js](modern-launch/motion.js) | 现代动效曲线与纯函数原语（`expoOut`/`quintOut`/`springOut`、错峰、三阶贝塞尔光标、基线裁切、路径长度采样） | 脚本原语（抄入单文件 `<script>`） |
-| [modern-launch/template-launch.html](modern-launch/template-launch.html) | **啸月 · Howl 现代全片模板**（冷开场 → 原点延伸 X/Y 坐标轴与折线面积图 → 极性翻白+灵动胶囊展开 → 胶囊铺屏 啸月 · Howl 标版 → 暗场区间柱与拟合曲线 Tab 切换 → 垂幕翻白 2×2 Bento 看板 → Howl 常驻 + 三句诗意收尾） | 1280×720 网格（`--scale 1.5` 原生 1080P）· 60fps · 19s |
+| [modern-launch/template-adaptive.html](modern-launch/template-adaptive.html) | **通用发布 / 任意画幅自适应模板**（默认原生 1920×1080，原点延伸坐标折线 + 垂幕翻白 2×2 Bento 看板 + Howl 三句终场；只改 `REEL.width/height` 自动重排 16:9 / 21:9 / 4:3 / 1:1 / 3:4 / 4:5 / 9:16 任意偶数画幅） | 原生 1920×1080 · 任意偶数宽高 · 60fps · 12s |
 | [modern-launch/template-explainer.html](modern-launch/template-explainer.html) | **现代科普 / 观点 / 数据讲解模板**（大字裁切定调 → 多阶段数据趋势对比 → 2×2 核心结论 Bento 卡，预置 `reel.cue()` 接入示范） | 1280×720 网格（`--scale 1.5` 原生 1080P）· 60fps · 12s |
-| [modern-launch/template-adaptive.html](modern-launch/template-adaptive.html) | **任意画幅自适应模板**（默认 1920×1080，只改 `REEL.width/height` 即可自动重排 16:9 / 21:9 / 4:3 / 1:1 / 3:4 / 4:5 / 9:16 等任意偶数画幅，终场 Howl 常驻 + 三句切换） | 默认 1920×1080 · 任意偶数宽高 · 60fps · 12s |
 | [modern-launch/template-concept.html](modern-launch/template-concept.html) | **L3 概念片参考样例（暗夜星海题材示范）**（仅供学习一镜到底多目标态形变、羽化光幕、连续流光带与去色带工艺；其他品牌请按自身意象重造世界观，勿生搬硬套星空皮肤） | 原生 1920×1080 · 60fps · 20s |
 | [modern-launch/template-showcase.html](modern-launch/template-showcase.html) | **26 套特效 60fps 混合快剪总览**（一镜全览全部 26 套可 Seek 动效：按画幅比混合排布 4 屏横屏四宫格 `2×2` + 5 屏双屏大卡 `1×2` + 啸月银狼片头与 Howl 三句收束） | 1280×720 网格（`--scale 1.5` 原生 1080P）· 60fps · 22s |
 | [modern-launch/cover-16x9.html](modern-launch/cover-16x9.html) | 配套 16:9 横版**静帧**封面模板（`duration: 1`，用于导出 PNG 封面图，不播放动画） | 1920×1080 · 静帧 |
