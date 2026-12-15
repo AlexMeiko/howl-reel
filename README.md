@@ -1,8 +1,8 @@
-# reel-skill
+# 啸月 · Howl（reel-skill）
 
-> 把可 `seek(t)` 的 HTML/CSS/JS/SVG 逐帧截成 MP4 的 Agent Skill。
+> **by guwolf** — 把可 `seek(t)` 的 HTML/CSS/JS/SVG 逐帧截成 1080P 60fps MP4 的 Agent Skill 与纯函数动效引擎。
 
-给 Agent 的一套出片流程：从选题到成片，每一步都有规范，主模型照着走。
+**啸月 · Howl**（底层技能标识保持 `reel` 兼容）给 Agent 提供一套端到端出片流程：支持科普讲解、产品宣传发布、L3 概念创意三大片型与三档视觉写实度分级，从规格确认到 1080P 60fps 成片，每一步都有硬规范，主模型照着走。
 
 ## 它做什么
 
@@ -67,7 +67,7 @@ node tools/panel.mjs --dir "$PWD/reel-out" --port 8766
 # 关键节点探针，不出 MP4
 node tools/capture.mjs "$PWD/reel-out/part-01.html" --probe --qa-dir "$PWD/reel-out/part-01-probe"
 
-# 全量导出，单段也打满核
+# 全量导出，单段也打满核（横屏默认推荐 1920×1080 · 60fps；旧 720p 逻辑网格模板可加 --scale 1.5 原生光栅化输出 1080p）
 node tools/capture.mjs "$PWD/reel-out/part-01.html" \
   --out "$PWD/reel-out/part-01.mp4" \
   --qa-dir "$PWD/reel-out/part-01-qa" --jobs "$(nproc)"
@@ -112,11 +112,11 @@ reel-out/cover-3x4.png         3:4 封面（如抖音，1080×1440）
 - `SKILL.md` — 公共工作流、硬契约与片型路由入口（模型加载的入口）
 - `prompt/generation.md` — 公共技术与画面规范（HTML / `window.REEL` / 运动与多画幅）
 - `prompt/voiceover.md` — 公共可选口播模块（台词定稿 → TTS → 量时 → srt → `reel.cue` → 混音）
-- `prompt/profiles/` — 片型导演手册（`explainer.md` 科普讲解 / `promo-launch.md` 宣传发布，开工按需加载）
+- `prompt/profiles/` — 片型导演手册（`explainer.md` 科普讲解 / `promo-launch.md` 宣传发布 / `concept-creative.md` 概念创意，开工按需加载）
 - `runtime/` — seek 与 kit（字幕、进度条注入）
-- `tools/` — preflight（环境与字体预检） / capture（含 `--probe` / `--check-determinism`） / layout-audit / concat / mux / subs / panel
-- `examples/` — 契约样例，只抄结构不抄皮肤
-- `presets/` — 现代视频预置套系（`modern-launch` 令牌、缓动原语、全片与封面模板）
+- `tools/` — preflight（环境与字体预检） / capture（含 `--probe` / `--check-determinism` / `--scale` 原生 HiDPI 缩放） / layout-audit / concat / mux / subs / panel
+- `examples/` — 契约样例（`contract.html`，只抄结构不抄皮肤）与 L3 概念实战范例（`hesper-concept-l3.html` 纯黑星海 / `howl-concept-l3.html` 纯白→纯黑月蚀，均 1080P 60fps）
+- `presets/` — 现代视频预置套系（`modern-launch` 令牌、缓动原语、发布/科普/自适应/L3 概念/26 特效全览与封面模板）
 - `mechanics/` — 可 seek 的运动参考（7 个现代首选机制 + 19 个传统/特定题材机制）
 
 ## 不是什么

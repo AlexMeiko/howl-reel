@@ -5,13 +5,13 @@
   结构：四幕黑白双极性叙事闭环（全部纯函数 f(t)，100% 可 seek，零外链依赖）：
     Act 1 (0.00-4.10s, Dark)  : 冷开场光点 → 四阶段时序折线 + 同步时钟 + 单相机全景拉远
     Act 2 (4.10-7.95s, Light) : 极性翻白 → 桌面窗口 + 灵动胶囊轮播 + 贝塞尔光标展开浮层
-    Act 3 (7.95-11.90s, Dark) : 胶囊铺屏转暗 → Lucky Reel Library 标版 → 暗场区间柱与趋势曲线 Tab 切换
-    Act 4 (11.90-19.00s, L→D) : 垂幕拉起翻白 → 左文右 2×2 Bento 看板 → 多卡收束胶囊 → Lucky 常驻与三句终场
+    Act 3 (7.95-11.90s, Dark) : 胶囊铺屏转暗 → 啸月 · Howl 标版 → 暗场区间柱与趋势曲线 Tab 切换
+    Act 4 (11.90-19.00s, L→D) : 垂幕拉起翻白 → 左文右 2×2 Bento 看板 → 多卡收束胶囊 → Howl 常驻与三句终场
 -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<title>Lucky Reel Library · 现代全片预置模板</title>
+<title>啸月 · Howl · 现代全片预置模板</title>
 <script>
   (function () {
     var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
@@ -324,7 +324,7 @@
             <g id="a3Stars"></g>
           </g>
         </svg>
-        <div class="a3-wmask" id="a3Wmask"><div class="a3-word" id="a3Word">Lucky Reel Library</div></div>
+        <div class="a3-wmask" id="a3Wmask"><div class="a3-word" id="a3Word">啸月 · Howl</div></div>
       </div>
       <div class="a3-sub" id="a3Sub">26 套可 Seek 动效与任意画幅视频模板库</div>
     </div>
@@ -337,7 +337,7 @@
       <div class="a3-app">
         <div class="a3-bar">
           <div style="display:flex;align-items:baseline;gap:14px;">
-            <span style="font-size:23px;font-weight:700;">Lucky Reel Library</span>
+            <span style="font-size:23px;font-weight:700;">啸月 · Howl</span>
             <span id="a3Fps" style="font-size:20px;font-weight:600;color:#2fd496;font-variant-numeric:tabular-nums;">60 fps · f(t)</span>
           </div>
           <div class="a3-tabs" id="a3Tabs">
@@ -384,7 +384,7 @@
           <g id="outStars"></g>
         </g>
       </svg>
-      <div style="padding-left:18px;font-size:68px;font-weight:700;letter-spacing:-0.03em;color:#ffffff;">Lucky</div>
+      <div style="padding-left:18px;font-size:68px;font-weight:700;letter-spacing:-0.03em;color:#ffffff;">Howl</div>
     </div>
     <div class="out-meta" id="outMeta">
       <div class="out-quote-slot">
@@ -810,7 +810,7 @@
     act3.style.opacity = vis ? (1 - span(t, 12.28, 12.42)).toFixed(4) : "0";
     if (!vis) return;
 
-    /* 8.25-9.65: 啸月银狼月蚀揭示 + Lucky Reel Library 水平锁排 */
+    /* 8.25-9.65: 啸月银狼月蚀揭示 + 啸月 · Howl 水平锁排 */
     var lWrap = document.getElementById("a3LogoWrap");
     var lOut = span(t, 9.48, 9.75);
     lWrap.style.opacity = (1 - lOut).toFixed(4);
@@ -1053,7 +1053,7 @@
     }
     drawBentoWidgets(lt);
 
-    /* 终场扩张暗幕与落版（14.66-19.00s）：Lucky 常驻 + 下方一行三句依次基线裁切切换 */
+    /* 终场扩张暗幕与落版（14.66-19.00s）：Howl 常驻 + 下方一行三句依次基线裁切切换 */
     var fB = quartInOut(span(t, 14.66, 15.18));
     var flB = document.getElementById("floodB");
     if (fB <= 0.001) {

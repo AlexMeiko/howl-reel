@@ -13,8 +13,9 @@
   --ml-font-mono: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono",
                   "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Microsoft YaHei UI", "Noto Sans CJK SC", monospace;
 
-  /* ---------- Dark 暗场极性（专注、专业图表、品牌标版） ---------- */
+  /* ---------- Dark 暗场极性（也支持直接使用纯黑 #000000 打造 OLED 极致对比） ---------- */
   --ml-dark-bg: #0a0a0c;
+  --ml-dark-pure: #000000;
   --ml-dark-surface: #121317;
   --ml-dark-surface-2: #191b21;
   --ml-dark-border: rgba(255, 255, 255, 0.085);
@@ -23,8 +24,9 @@
   --ml-dark-muted: rgba(245, 245, 247, 0.56);
   --ml-dark-subtle: rgba(245, 245, 247, 0.32);
 
-  /* ---------- Light 浅场极性（轻量交互、桌面情境、Bento 看板） ---------- */
+  /* ---------- Light 浅场极性（暖白便于衬托白底卡片；极简画廊/概念片可直接用纯白 #ffffff） ---------- */
   --ml-light-bg: #f5f5f3;
+  --ml-light-pure: #ffffff;
   --ml-light-surface: #ffffff;
   --ml-light-surface-2: #ecece8;
   --ml-light-border: rgba(15, 17, 21, 0.07);

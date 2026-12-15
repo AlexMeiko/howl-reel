@@ -2,7 +2,7 @@
 
 > 本文档是**所有片型共用**的 HTML / `window.REEL` / 动画 / 布局 / 自检规范。
 > - 需要配音/口播/字幕对齐时，叠加阅读 [voiceover.md](voiceover.md)。
-> - 按视频类型叠加对应的导演手册：科普/讲解类读 [profiles/explainer.md](profiles/explainer.md)，宣传片/发布片读 [profiles/promo-launch.md](profiles/promo-launch.md)。
+> - 按视频类型叠加对应的导演手册：科普/讲解类读 [profiles/explainer.md](profiles/explainer.md)，宣传片/发布片读 [profiles/promo-launch.md](profiles/promo-launch.md)，概念片/创意短片读 [profiles/concept-creative.md](profiles/concept-creative.md)。
 
 每段输出**一个完整 HTML 文档**，不要 markdown 围栏，不要解释。写入当前工作区 `reel-out/part-NN.html`（单段可用 `scene.html`），不要写进技能目录。有口播时必须先走完 [voiceover.md](voiceover.md) 的定稿 → TTS → 量时 → srt 流程后再写本文件。
 
@@ -10,7 +10,7 @@
 
 ## 骨架
 
-宽高、时长、帧率写在 `window.REEL`；画面只放进 `.stage`。底色是占位，按题材换掉。推荐默认 `fps: 60`（且支持 `?fps=` / `capture.mjs --fps` 覆盖，画内若有帧率字样须动态读取 `window.REEL.fps`）。
+宽高、时长、帧率写在 `window.REEL`；画面只放进 `.stage`。底色是占位，按题材换掉。**开工前须与用户确认画幅比例、分辨率与帧率**：横屏默认 **`1920×1080`（1080P）**、默认推荐 **`fps: 60`**（且支持 `?fps=` / `capture.mjs --fps` 覆盖，画内仅在业务本身展示帧率指标时才动态读取 `window.REEL.fps`）。
 
 ```html
 <!doctype html>
@@ -23,8 +23,8 @@
       window.REEL = {
         duration: 8,
         fps: (q > 0 && q <= 60) ? Math.round(q) : 60,
-        width: 1280,
-        height: 720
+        width: 1920,
+        height: 1080
         // offset：启用 gbar.json 全片进度条时填写；口播写 sidecar srt；不要手画底栏
       };
     })();
@@ -33,8 +33,8 @@
     html, body { margin: 0; }
     .stage {
       position: relative;
-      width: 1280px;
-      height: 720px;
+      width: 1920px;
+      height: 1080px;
       overflow: hidden;
       font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif;
     }
@@ -63,18 +63,18 @@
 
 视觉由内容和所选片型决定，公共硬约束只有可读性与确定性：
 
-- 底字要有对比；不要纯黑配纯灰、浅灰配浅灰。
+- **底色与极性完全自由**：不要被 `modern-launch` 的 `#0A0A0C / #F5F5F3` 锁死——**纯黑 `#000000`**（OLED 极致对比）、**纯白 `#FFFFFF`**（画廊/苹果极简高光）、暖米白/炭黑，或克制的高饱和纯色底（克莱因蓝、正红、森绿等）均可按片子气质自由选择；唯一底线是底字保持高对比可读（避免纯黑配暗灰、浅灰配浅灰）。
 - 同一时刻信息密度克制（一般 ≤ 3 个焦点）；主标题简洁不溢出。
-- 安全边距 ≥ 64px（按画幅同比缩放），内容不要顶死上沿，不要压进字幕和进度条。
+- 安全边距：`layout-audit.mjs` 默认安全区为垂直 `13%`（1080P 下精确为 **`y[140, 944]`**，720P 下 `y[94, 629]`），且 `--strict` 同时校验底部留白 **`下空档 ≤ 15% × height`**（1080P 下 `≤ 162px`）；水平安全边距建议 `≥ 96px`（1080P）/ `≥ 64px`（720P），内容不要顶死上沿，不要压进字幕和进度条。
 - **跨平台字体回退避坑（Windows + Linux）**：
   - 正文/UI：`"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif` + `font-variant-numeric: tabular-nums`。
   - 等宽/代码：`"SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Microsoft YaHei UI", "Noto Sans CJK SC", monospace`。**不要**把裸 `ui-monospace` 放在 Linux 字体名之前（缺 `Consolas` 的 Linux Chromium 会回退成衬线体；Windows 裸 `monospace` 会回退锯齿宋体 `NSimSun`）。
-  - 严禁把商业系统字体拷贝进仓库；若目标渲染机缺少优质简体中文黑体（如 Linux 仅剩 `Droid Sans Fallback`）或有更佳 SIL OFL 1.1 开源字体可选，按 `SKILL.md` 先询问用户装入系统还是仅留在工作目录（`$PWD/.reel-tools/fonts/`）。
+  - 严禁把商业系统字体拷贝进仓库；若**实际执行 MP4 导出的渲染机**（跨机渲染时务必在该渲染机也跑 `preflight.mjs`）缺少优质简体中文黑体或中等字重（如 Linux 仅剩 `Droid Sans Fallback`），按 `SKILL.md` 先询问用户装入系统还是仅留在工作目录（`$PWD/.reel-tools/fonts/`）。
 - 不要 emoji 当主视觉；不要外链字体 / `<video>`。
 - 贴合皮肤只改 kit 变量：
   ```css
   .stage {
-    --reel-caption-size: 20px;
+    --reel-caption-size: 30px; /* 1080 高默认 30px，720 高默认 20px */
     --reel-caption-fg: currentColor;
     /* 默认不加底。要托底再设 --reel-caption-bg / radius / pad */
     --reel-bar-fill: currentColor;
@@ -101,7 +101,7 @@
 ```
 
 ```js
-window.REEL = { duration: 22, fps: 60, width: 1280, height: 720, offset: 52.1 };
+window.REEL = { duration: 22, fps: 60, width: 1920, height: 1080, offset: 52.1 };
 ```
 
 颜色可换，布局不要改：`--reel-gbar-fill` / `--reel-gbar-track` / `--reel-gbar-fg` / `--reel-gbar-fg-on`。条高默认是画面高度的 5%（`--reel-gbar-h`），字号默认是条高的一半（`--reel-gbar-fs`），换分辨率同比缩放。填充改成浅色时必须同时设 `--reel-gbar-fg-on`，盖住的字才会看得见。不要自动配色。
@@ -152,7 +152,7 @@ window.REEL = { duration: 22, fps: 60, width: 1280, height: 720, offset: 52.1 };
 
 ## 通用短片型、封面与多画幅
 
-> 科普/架构讲解与数据叙事细则见 [profiles/explainer.md](profiles/explainer.md)；宣传片/产品发布/快剪细则见 [profiles/promo-launch.md](profiles/promo-launch.md)。
+> 科普/架构讲解与数据叙事细则见 [profiles/explainer.md](profiles/explainer.md)；宣传片/产品发布/快剪细则见 [profiles/promo-launch.md](profiles/promo-launch.md)；概念片/创意短片细则见 [profiles/concept-creative.md](profiles/concept-creative.md)。
 
 ### 短指标 / UI 演示（4–8 秒，无配音参考）
 
@@ -169,14 +169,14 @@ window.REEL = { duration: 22, fps: 60, width: 1280, height: 720, offset: 52.1 };
 
 `REEL.duration` 取 1，`reelDraw(0)` 画出完整封面。不放进度条、字幕、时长。用 `capture.mjs --at 0` 出 PNG。
 
-### 多画幅与任意比例（不限于 16:9 与 9:16）
+### 多画幅与任意比例（默认 1080P，不限于 16:9 与 9:16）
 
-`window.REEL` 支持**任意偶数 `width × height`**，不限制在 16:9 或 9:16 —— 按投放场景自由选择：
-- **横屏 / 超宽**：16:9（1280×720 / 1920×1080）、21:9（1680×720 / 2560×1080）、4:3（1440×1080）
-- **方屏 / 信息流竖卡**：1:1（1080×1080）、4:5（1080×1350）、3:4（1080×1440）
-- **全屏竖屏 / 自定义**：9:16（1080×1920）或任意 UI/文档嵌入偶数尺寸（如 1200×900）
+`window.REEL` 支持**任意偶数 `width × height`**，不限制在 16:9 或 9:16 —— **开工前须先与用户确认画幅比例、分辨率与帧率（默认推荐 1080P · 60fps）**：
+- **横屏 / 超宽**：16:9（**`1920×1080` 默认推荐**；`1280×720` 仅作轻量化草稿备选）、21:9（`2560×1080`）、4:3（`1440×1080`）
+- **方屏 / 信息流竖卡**：1:1（`1080×1080`）、4:5（`1080×1350`）、3:4（`1080×1440`）
+- **全屏竖屏 / 自定义**：9:16（`1080×1920`）或任意 UI/文档嵌入偶数尺寸（如 `1200×900`）
 
-默认只出用户指定的一种画幅；需要一次出多套画幅时**先跟用户确认**要哪几种、各多大，不要擅自多出。
+默认只出用户确认的一种画幅；需要一次出多套画幅时**先跟用户确认**要哪几种、各多大，不要擅自多出。若复用了 720P 逻辑坐标网格的旧模板（且 Canvas 已用 2× Retina 绘制），导出时可用 `capture.mjs --scale 1.5` 通过 Chromium HiDPI 原生光栅化直出 `1920×1080`。
 
 **自适应写法（推荐）**：直接参考 [../presets/modern-launch/template-adaptive.html](../presets/modern-launch/template-adaptive.html) 与 `adaptLayout(REEL.width, REEL.height)`，所有字号、边距、网格列数与 Canvas 尺寸全部从 `REEL.width/height` 计算（仍禁止 `vw/vh`），只改 `REEL.width/height` 就能在超宽（4×1 横排）、常规横屏（左文右图）、方屏/3:4（上文下 2×2）与 9:16（底部自动避让平台 UI）之间无缝切换。**时刻一个都不要动**：有配音时画面时刻统一写 `reel.cue(n, d)`，所有画幅天然共享同一条时间轴与 `srt` / `gbar.json`。
 
@@ -185,7 +185,8 @@ window.REEL = { duration: 22, fps: 60, width: 1280, height: 720, offset: 52.1 };
 ## 公共自检（写完过一遍）
 
 **通用必检**：
-- 有 `window.REEL`，宽高与 `.stage` 一致且为偶数；无口播宣传片已填 `probeAt`；仅当业务本身展示帧率指标时才动态读取 `window.REEL.fps`
+- 开工前已确认画幅比例、分辨率（默认 `1920×1080`）、帧率（推荐 `60 fps`）以及视觉写实度等级（未私自虚构与真实产品不符的软件界面）
+- 有 `window.REEL`，宽高与 `.stage` 一致且为偶数；无口播宣传片/概念片已填 `probeAt`；仅当业务本身展示帧率指标时才动态读取 `window.REEL.fps`
 - CSS 动画带 `both`、有限次、delay+duration 落在 `duration` 内；无 `infinite`、`transition` 主时间轴、`Date.now()`
 - 数字/条/游标走同一次 `reelDraw(t)`；壳内元素是壳的子节点；悬浮气泡/光斑标好 `data-reel-overlay`
 - t=0 要么全空，要么完整静态壳（折线/进度必须还没长出来）；末帧是稳定结束态

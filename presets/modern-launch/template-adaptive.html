@@ -2,8 +2,8 @@
 <!--
   模板：modern-launch / template-adaptive.html（任意画幅自适应现代视频模板）
   不限制 16:9 或 9:16 —— 修改下方 window.REEL 的 width / height 为任意偶数宽高即可自动重排：
-    · 16:9 横屏   : 1280×720 / 1920×1080  (mode = wide)
-    · 21:9 超宽   : 1680×720 / 2560×1080  (mode = ultrawide，Bento 自动展开为 4×1 横排)
+    · 16:9 横屏   : 1920×1080（默认 1080P） / 1280×720  (mode = wide)
+    · 21:9 超宽   : 2560×1080 / 1680×720               (mode = ultrawide，Bento 自动展开为 4×1 横排)
     · 4:3  经典   : 1440×1080             (mode = wide)
     · 1:1  方形   : 1080×1080             (mode = square，上下结构 + 2×2 紧凑看板)
     · 3:4 / 4:5   : 1080×1440 / 1080×1350 (mode = portrait，信息流竖卡结构)
@@ -13,16 +13,22 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<title>Lucky Reel Library · 任意画幅自适应模板</title>
+<title>啸月 · Howl · 任意画幅自适应模板</title>
 <script>
   /* 只需改这里任意偶数宽高，整片自动重排（也可预览时加 ?w=1080&h=1080 快速看不同比例） */
   (function () {
     var q = typeof location !== "undefined" ? new URLSearchParams(location.search) : null;
-    var w = q && Number(q.get("w")) > 0 ? Math.round(Number(q.get("w")) / 2) * 2 : 1280;
-    var h = q && Number(q.get("h")) > 0 ? Math.round(Number(q.get("h")) / 2) * 2 : 720;
+    var w = q && Number(q.get("w")) > 0 ? Math.round(Number(q.get("w")) / 2) * 2 : 1920;
+    var h = q && Number(q.get("h")) > 0 ? Math.round(Number(q.get("h")) / 2) * 2 : 1080;
     var qf = q ? Number(q.get("fps")) : 0;
     var fps = (qf > 0 && qf <= 60) ? Math.round(qf) : 60;
-    window.REEL = { duration: 12.0, fps: fps, width: w, height: h };
+    window.REEL = {
+      duration: 12.0,
+      fps: fps,
+      width: w,
+      height: h,
+      probeAt: [0, 1.5, 3.0, 5.2, 6.8, 8.3, 9.5, 11.2, 11.98]
+    };
   })();
 </script>
 <style>
@@ -82,11 +88,15 @@
     background: #0a0a0c;
     z-index: 12;
   }
-  #act3 { z-index: 16; color: #f5f5f7; }
+  #act3 {
+    z-index: 16;
+    color: #f5f5f7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
   .a3-center {
-    position: absolute;
-    left: 50%; top: 50%;
-    transform: translate(-50%, -50%);
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -99,6 +109,27 @@
     position: absolute; left: 0; top: 0; width: 100%;
     font-weight: 500; letter-spacing: 0.08em;
     color: rgba(245, 245, 247, 0.82); white-space: nowrap;
+  }
+  .a3-meta {
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Microsoft YaHei UI", monospace;
+    letter-spacing: 0.08em;
+    color: rgba(245, 245, 247, 0.36);
+    white-space: nowrap;
+  }
+  .a3-ratios {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+  }
+  .a3-rpill {
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(245, 245, 247, 0.62);
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Microsoft YaHei UI", monospace;
+    font-weight: 600;
+    white-space: nowrap;
   }
 </style>
 </head>
@@ -132,31 +163,43 @@
     </div>
   </div>
 
-  <!-- ACT 3：Lucky 常驻 + 下方一行三句依次切换 -->
+  <!-- ACT 3：Howl 常驻 + 下方一行三句依次切换 -->
   <div id="flood"></div>
   <div class="scene" id="act3">
     <div class="a3-center" id="a3Center">
       <div class="a3-lockup" id="a3Lockup">
-        <svg id="a3Mark" viewBox="36 54 428 396" fill="none" style="overflow:visible;">
-          <defs>
-            <linearGradient id="adWGrad" x1="120" y1="220" x2="420" y2="260" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#ffffff"/><stop offset="52%" stop-color="#ecfbff"/><stop offset="100%" stop-color="#d4f4ff"/>
-            </linearGradient>
-          </defs>
-          <g id="adWolfG" transform="translate(250,252) rotate(0) translate(-250,-252)">
-            <path fill="url(#adWGrad)" d="M233.8 76.2 Q247.5 75.0 253.2 74.8 Q259.0 74.5 271.5 76.0 Q284.0 77.5 300.0 82.5 Q316.0 87.5 334.5 98.0 Q353.0 108.5 364.8 119.2 Q376.5 130.0 387.5 145.0 Q398.5 160.0 403.0 169.0 Q407.5 178.0 411.0 188.0 Q414.5 198.0 417.5 213.5 Q420.5 229.0 420.5 247.0 Q420.5 265.0 417.0 282.5 Q413.5 300.0 406.0 317.0 Q398.5 334.0 391.5 344.5 Q384.5 355.0 373.2 366.8 Q362.0 378.5 347.8 364.8 Q333.5 351.0 333.8 350.2 Q334.0 349.5 338.2 349.2 Q342.5 349.0 335.0 342.0 Q327.5 335.0 324.0 329.0 Q320.5 323.0 333.8 318.2 Q347.0 313.5 349.8 310.8 Q352.5 308.0 351.8 306.2 Q351.0 304.5 327.0 292.0 Q303.0 279.5 303.2 278.2 Q303.5 277.0 296.8 270.2 Q290.0 263.5 284.0 258.5 Q278.0 253.5 272.5 250.5 Q267.0 247.5 253.5 247.5 Q240.0 247.5 225.5 236.0 Q211.0 224.5 209.5 226.5 Q208.0 228.5 204.5 229.5 Q201.0 230.5 199.0 230.0 Q197.0 229.5 195.2 236.8 Q193.5 244.0 201.0 254.5 Q208.5 265.0 211.5 273.0 Q214.5 281.0 213.2 281.2 Q212.0 281.5 199.0 276.0 Q186.0 270.5 184.8 270.8 Q183.5 271.0 183.0 274.0 Q182.5 277.0 184.0 280.0 Q185.5 283.0 197.5 295.0 Q209.5 307.0 213.0 313.5 Q216.5 320.0 217.5 324.0 Q218.5 328.0 218.5 336.5 Q218.5 345.0 217.0 351.0 Q215.5 357.0 219.0 355.5 Q222.5 354.0 220.5 364.0 Q218.5 374.0 218.5 382.5 Q218.5 391.0 221.5 387.5 Q224.5 384.0 225.0 394.5 Q225.5 405.0 227.5 411.5 Q229.5 418.0 232.0 422.5 Q234.5 427.0 233.2 427.2 Q232.0 427.5 228.2 423.8 Q224.5 420.0 220.0 411.5 Q215.5 403.0 214.0 397.5 Q212.5 392.0 213.0 378.5 Q213.5 365.0 209.0 365.0 Q204.5 365.0 208.0 356.5 Q211.5 348.0 212.0 342.0 Q212.5 336.0 211.0 328.5 Q209.5 321.0 205.5 314.0 Q201.5 307.0 192.0 298.0 Q182.5 289.0 179.5 283.0 Q176.5 277.0 177.5 272.5 Q178.5 268.0 181.2 265.8 Q184.0 263.5 185.0 263.5 Q186.0 263.5 187.0 265.5 Q188.0 267.5 189.5 266.0 Q191.0 264.5 192.5 267.0 Q194.0 269.5 195.2 269.2 Q196.5 269.0 192.0 257.5 Q187.5 246.0 188.0 241.0 Q188.5 236.0 191.5 227.0 Q194.5 218.0 197.2 215.2 Q200.0 212.5 201.5 212.5 Q203.0 212.5 222.5 227.0 Q242.0 241.5 253.0 241.0 Q264.0 240.5 272.5 244.0 Q281.0 247.5 293.5 259.0 Q306.0 270.5 309.5 271.5 Q313.0 272.5 312.8 274.8 Q312.5 277.0 313.2 277.8 Q314.0 278.5 321.5 282.0 Q329.0 285.5 332.8 280.2 Q336.5 275.0 341.5 264.5 Q346.5 254.0 350.0 238.5 Q353.5 223.0 353.0 206.5 Q352.5 190.0 349.0 179.0 Q345.5 168.0 337.5 153.5 Q329.5 139.0 320.2 128.8 Q311.0 118.5 298.0 109.0 Q285.0 99.5 273.5 94.5 Q262.0 89.5 248.5 86.5 Q235.0 83.5 217.8 83.2 Q200.5 83.0 210.2 80.2 Q220.0 77.5 233.8 76.2 Z"/>
-            <path fill="url(#adWGrad)" d="M84.5 277.0 Q83.5 263.0 87.5 276.5 Q91.5 290.0 95.5 298.5 Q99.5 307.0 105.5 316.0 Q111.5 325.0 119.2 333.2 Q127.0 341.5 135.5 348.0 Q144.0 354.5 152.0 359.0 Q160.0 363.5 172.5 368.0 Q185.0 372.5 194.2 373.8 Q203.5 375.0 203.5 383.0 Q203.5 391.0 204.5 396.0 Q205.5 401.0 210.8 412.8 Q216.0 424.5 205.0 421.5 Q194.0 418.5 180.0 412.0 Q166.0 405.5 152.5 395.5 Q139.0 385.5 129.2 375.2 Q119.5 365.0 112.0 354.0 Q104.5 343.0 98.5 330.0 Q92.5 317.0 89.0 304.0 Q85.5 291.0 84.5 277.0 Z"/>
-            <path fill="#ffffff" d="M305.8 301.8 Q302.5 291.0 303.8 290.8 Q305.0 290.5 315.0 295.0 Q325.0 299.5 328.5 301.5 Q332.0 303.5 333.8 305.8 Q335.5 308.0 322.2 310.2 Q309.0 312.5 305.8 301.8 Z"/>
-            <path fill="#ffffff" d="M252.8 260.2 Q250.5 257.0 255.2 257.2 Q260.0 257.5 262.2 261.8 Q264.5 266.0 259.8 264.8 Q255.0 263.5 252.8 260.2 Z"/>
+        <div id="a3MarkWrap" style="position:relative;flex:0 0 auto;">
+          <svg id="a3Mark" viewBox="36 54 428 396" fill="none" style="display:block;overflow:hidden;transform:translateZ(0);will-change:transform;">
+            <defs>
+              <linearGradient id="adWGrad" x1="120" y1="220" x2="420" y2="260" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffffff"/><stop offset="52%" stop-color="#ecfbff"/><stop offset="100%" stop-color="#d4f4ff"/>
+              </linearGradient>
+            </defs>
+            <g id="adWolfG" transform="translate(250,252) rotate(0) translate(-250,-252)">
+              <path fill="url(#adWGrad)" d="M233.8 76.2 Q247.5 75.0 253.2 74.8 Q259.0 74.5 271.5 76.0 Q284.0 77.5 300.0 82.5 Q316.0 87.5 334.5 98.0 Q353.0 108.5 364.8 119.2 Q376.5 130.0 387.5 145.0 Q398.5 160.0 403.0 169.0 Q407.5 178.0 411.0 188.0 Q414.5 198.0 417.5 213.5 Q420.5 229.0 420.5 247.0 Q420.5 265.0 417.0 282.5 Q413.5 300.0 406.0 317.0 Q398.5 334.0 391.5 344.5 Q384.5 355.0 373.2 366.8 Q362.0 378.5 347.8 364.8 Q333.5 351.0 333.8 350.2 Q334.0 349.5 338.2 349.2 Q342.5 349.0 335.0 342.0 Q327.5 335.0 324.0 329.0 Q320.5 323.0 333.8 318.2 Q347.0 313.5 349.8 310.8 Q352.5 308.0 351.8 306.2 Q351.0 304.5 327.0 292.0 Q303.0 279.5 303.2 278.2 Q303.5 277.0 296.8 270.2 Q290.0 263.5 284.0 258.5 Q278.0 253.5 272.5 250.5 Q267.0 247.5 253.5 247.5 Q240.0 247.5 225.5 236.0 Q211.0 224.5 209.5 226.5 Q208.0 228.5 204.5 229.5 Q201.0 230.5 199.0 230.0 Q197.0 229.5 195.2 236.8 Q193.5 244.0 201.0 254.5 Q208.5 265.0 211.5 273.0 Q214.5 281.0 213.2 281.2 Q212.0 281.5 199.0 276.0 Q186.0 270.5 184.8 270.8 Q183.5 271.0 183.0 274.0 Q182.5 277.0 184.0 280.0 Q185.5 283.0 197.5 295.0 Q209.5 307.0 213.0 313.5 Q216.5 320.0 217.5 324.0 Q218.5 328.0 218.5 336.5 Q218.5 345.0 217.0 351.0 Q215.5 357.0 219.0 355.5 Q222.5 354.0 220.5 364.0 Q218.5 374.0 218.5 382.5 Q218.5 391.0 221.5 387.5 Q224.5 384.0 225.0 394.5 Q225.5 405.0 227.5 411.5 Q229.5 418.0 232.0 422.5 Q234.5 427.0 233.2 427.2 Q232.0 427.5 228.2 423.8 Q224.5 420.0 220.0 411.5 Q215.5 403.0 214.0 397.5 Q212.5 392.0 213.0 378.5 Q213.5 365.0 209.0 365.0 Q204.5 365.0 208.0 356.5 Q211.5 348.0 212.0 342.0 Q212.5 336.0 211.0 328.5 Q209.5 321.0 205.5 314.0 Q201.5 307.0 192.0 298.0 Q182.5 289.0 179.5 283.0 Q176.5 277.0 177.5 272.5 Q178.5 268.0 181.2 265.8 Q184.0 263.5 185.0 263.5 Q186.0 263.5 187.0 265.5 Q188.0 267.5 189.5 266.0 Q191.0 264.5 192.5 267.0 Q194.0 269.5 195.2 269.2 Q196.5 269.0 192.0 257.5 Q187.5 246.0 188.0 241.0 Q188.5 236.0 191.5 227.0 Q194.5 218.0 197.2 215.2 Q200.0 212.5 201.5 212.5 Q203.0 212.5 222.5 227.0 Q242.0 241.5 253.0 241.0 Q264.0 240.5 272.5 244.0 Q281.0 247.5 293.5 259.0 Q306.0 270.5 309.5 271.5 Q313.0 272.5 312.8 274.8 Q312.5 277.0 313.2 277.8 Q314.0 278.5 321.5 282.0 Q329.0 285.5 332.8 280.2 Q336.5 275.0 341.5 264.5 Q346.5 254.0 350.0 238.5 Q353.5 223.0 353.0 206.5 Q352.5 190.0 349.0 179.0 Q345.5 168.0 337.5 153.5 Q329.5 139.0 320.2 128.8 Q311.0 118.5 298.0 109.0 Q285.0 99.5 273.5 94.5 Q262.0 89.5 248.5 86.5 Q235.0 83.5 217.8 83.2 Q200.5 83.0 210.2 80.2 Q220.0 77.5 233.8 76.2 Z"/>
+              <path fill="url(#adWGrad)" d="M84.5 277.0 Q83.5 263.0 87.5 276.5 Q91.5 290.0 95.5 298.5 Q99.5 307.0 105.5 316.0 Q111.5 325.0 119.2 333.2 Q127.0 341.5 135.5 348.0 Q144.0 354.5 152.0 359.0 Q160.0 363.5 172.5 368.0 Q185.0 372.5 194.2 373.8 Q203.5 375.0 203.5 383.0 Q203.5 391.0 204.5 396.0 Q205.5 401.0 210.8 412.8 Q216.0 424.5 205.0 421.5 Q194.0 418.5 180.0 412.0 Q166.0 405.5 152.5 395.5 Q139.0 385.5 129.2 375.2 Q119.5 365.0 112.0 354.0 Q104.5 343.0 98.5 330.0 Q92.5 317.0 89.0 304.0 Q85.5 291.0 84.5 277.0 Z"/>
+              <path fill="#ffffff" d="M305.8 301.8 Q302.5 291.0 303.8 290.8 Q305.0 290.5 315.0 295.0 Q325.0 299.5 328.5 301.5 Q332.0 303.5 333.8 305.8 Q335.5 308.0 322.2 310.2 Q309.0 312.5 305.8 301.8 Z"/>
+              <path fill="#ffffff" d="M252.8 260.2 Q250.5 257.0 255.2 257.2 Q260.0 257.5 262.2 261.8 Q264.5 266.0 259.8 264.8 Q255.0 263.5 252.8 260.2 Z"/>
+            </g>
+          </svg>
+          <svg id="a3StarsSvg" viewBox="36 54 428 396" fill="none" data-reel-overlay style="position:absolute;left:0;top:0;display:block;overflow:hidden;pointer-events:none;">
             <g id="adStars"></g>
-          </g>
-        </svg>
-        <div class="a3-word" id="a3Word">Lucky</div>
+          </svg>
+        </div>
+        <div class="a3-word" id="a3Word">Howl</div>
       </div>
       <div class="a3-qslot" id="a3Qslot">
         <div class="a3-quote" id="a3Q1">生活就像海洋</div>
         <div class="a3-quote" id="a3Q2">只有意志坚强的人</div>
         <div class="a3-quote" id="a3Q3">才能到达彼岸</div>
+      </div>
+      <div class="a3-meta" id="a3Meta">Pure f(t) · 100% Seekable Adaptive Motion</div>
+      <div class="a3-ratios" id="a3Ratios">
+        <span class="a3-rpill">16:9</span>
+        <span class="a3-rpill">21:9</span>
+        <span class="a3-rpill">1:1</span>
+        <span class="a3-rpill">3:4</span>
+        <span class="a3-rpill">9:16</span>
       </div>
     </div>
   </div>
@@ -194,8 +237,8 @@
            : "tall";
   var u = Math.min(W, H) / 720;
   var safeX = Math.round(clamp(W * 0.068, 44 * u, 112 * u));
-  var safeTop = Math.round(mode === "tall" ? H * 0.09 : clamp(H * 0.095, 48 * u, 96 * u));
-  var safeBot = Math.round(mode === "tall" ? H * 0.19 : clamp(H * 0.095, 48 * u, 96 * u));
+  var safeTop = Math.round(mode === "tall" ? H * 0.09 : clamp(H * 0.134, 96 * u, 146 * u));
+  var safeBot = Math.round(mode === "tall" ? H * 0.19 : clamp(H * 0.130, 94 * u, 142 * u));
   var innerW = W - safeX * 2;
   var innerH = H - safeTop - safeBot;
 
@@ -205,7 +248,7 @@
 
   var NUM_FONT = '"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
   var CN_FONT  = '"PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
-  var MONO_FONT = '"SF Mono", "Cascadia Mono", "Consolas", "Microsoft YaHei UI", ui-monospace, monospace';
+  var MONO_FONT = '"SF Mono", "Cascadia Mono", "Consolas", "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Microsoft YaHei UI", monospace';
 
   /* 折线面积图主色一键切换：默认 "green" 翡翠绿，改为 "red" 即切换珊瑚红（亦支持 ?tone=red 预览） */
   var CHART_TONE = (typeof location !== "undefined" && new URLSearchParams(location.search).get("tone") === "red") ? "red" : "green";
@@ -373,11 +416,18 @@
     cvCtxs.push(cv.getContext("2d"));
   }
 
-  /* ---------- 按画幅计算 ACT 3 标版几何（啸月银狼 + Lucky 常驻 + 下方单行三句切换） ---------- */
-  var markH = Math.round(124 * u), markW = Math.round(markH * 428 / 396);
+  /* ---------- 按画幅计算 ACT 3 标版几何（啸月银狼 + Howl 常驻 + 下方单行三句切换） ---------- */
+  var markH = Math.round((152 * u) / 2) * 2, markW = Math.round((markH * 428 / 396) / 2) * 2;
+  var a3MarkWrap = document.getElementById("a3MarkWrap");
+  a3MarkWrap.style.width = markW + "px";
+  a3MarkWrap.style.height = markH + "px";
   var a3Mark = document.getElementById("a3Mark");
   a3Mark.setAttribute("width", String(markW));
   a3Mark.setAttribute("height", String(markH));
+  var a3StarsSvg = document.getElementById("a3StarsSvg");
+  a3StarsSvg.setAttribute("width", String(markW));
+  a3StarsSvg.setAttribute("height", String(markH));
+  document.getElementById("a3Lockup").style.height = markH + "px";
   var AD_STARS = [
     [159.0, 93.0, 9.2], [330.5, 76.5, 5.6], [437.0, 195.5, 9.0], [362.0, 417.0, 9.2],
     [116.0, 387.0, 5.5], [60.0, 281.0, 7.4], [79.0, 226.0, 5.3], [179.0, 196.5, 5.2]
@@ -390,15 +440,29 @@
     adStarsHost.appendChild(c);
     return c;
   });
+  var a3Center = document.getElementById("a3Center");
+  a3Center.style.marginTop = "0px";
   var a3Word = document.getElementById("a3Word");
-  a3Word.style.fontSize = Math.round(clamp(W * 0.068, 44 * u, 68 * u)) + "px";
-  a3Word.style.paddingLeft = Math.round(18 * u) + "px";
+  a3Word.style.fontSize = Math.round(clamp(W * 0.072, 48 * u, 74 * u)) + "px";
+  a3Word.style.paddingLeft = Math.round(20 * u) + "px";
   var qFs = Math.round(clamp(W * 0.028, 20 * u, 28 * u));
-  var qLh = Math.round(qFs * 1.6);
+  var qLh = Math.round((qFs * 1.6) / 2) * 2;
   var a3Qslot = document.getElementById("a3Qslot");
-  a3Qslot.style.width = innerW + "px";
+  a3Qslot.style.width = (Math.round(innerW / 2) * 2) + "px";
   a3Qslot.style.height = qLh + "px";
-  a3Qslot.style.marginTop = Math.round(22 * u) + "px";
+  a3Qslot.style.marginTop = (Math.round((36 * u) / 2) * 2) + "px";
+  var a3Meta = document.getElementById("a3Meta");
+  a3Meta.style.fontSize = Math.max(12, Math.round(14 * u)) + "px";
+  a3Meta.style.marginTop = (Math.round((26 * u) / 2) * 2) + "px";
+  var a3Ratios = document.getElementById("a3Ratios");
+  a3Ratios.style.gap = Math.round(10 * u) + "px";
+  a3Ratios.style.marginTop = (Math.round((32 * u) / 2) * 2) + "px";
+  a3Ratios.style.maxWidth = innerW + "px";
+  var rPills = a3Ratios.querySelectorAll(".a3-rpill");
+  for (var ri = 0; ri < rPills.length; ri++) {
+    rPills[ri].style.fontSize = Math.max(11, Math.round(12.5 * u)) + "px";
+    rPills[ri].style.padding = Math.round(6 * u) + "px " + Math.round(14 * u) + "px";
+  }
   ["a3Q1", "a3Q2", "a3Q3"].forEach(function (id) {
     var el = document.getElementById(id);
     el.style.fontSize = qFs + "px";
@@ -668,7 +732,7 @@
       drawWidgets(l2);
     }
 
-    /* ===== ACT 3 (7.20-12.00s)：Lucky 常驻 + 三句逐次切换 ===== */
+    /* ===== ACT 3 (7.20-12.00s)：Howl 常驻 + 三句逐次切换 ===== */
     var maxSpan = Math.hypot(W, H) * 1.15;
     if (f3 <= 0.001) {
       flood.style.opacity = "0"; flood.style.width = "0px"; flood.style.height = "0px";
@@ -680,15 +744,16 @@
       flood.style.borderRadius = lerp(34*u, 0, span(f3, 0.52, 1.0)).toFixed(2) + "px";
       var oIn = quintOut(span(t, 7.62, 8.26));
       act3.style.opacity = clamp(span(t, 7.62, 7.96), 0, 1).toFixed(4);
-      document.getElementById("a3Center").style.transform = "translate(-50%,-50%) scale(" + lerp(0.92, 1.0, oIn).toFixed(4) + ")";
+      document.getElementById("a3Center").style.transform = oIn >= 0.999 ? "none" : "scale(" + lerp(0.92, 1.0, oIn).toFixed(4) + ")";
       document.getElementById("adWolfG").setAttribute("transform",
         "translate(250,252) rotate(" + lerp(-14, 0, oIn).toFixed(2) + ") translate(-250,-252)");
       for (var si = 0; si < adStarEls.length; si++) {
-        var su = springOut(span(t, 7.70 + si * 0.06, 8.18 + si * 0.06));
-        var tw = 0.68 + 0.32 * Math.sin(t * 3.0 + si * 1.05);
-        adStarEls[si].setAttribute("r", (AD_STARS[si][2] * su * (0.88 + 0.14 * Math.cos(t * 2.3 + si * 0.9))).toFixed(2));
+        var su = quintOut(span(t, 7.70 + si * 0.06, 8.18 + si * 0.06));
+        var tw = 0.72 + 0.28 * Math.sin(t * 2.4 + si * 1.05);
         adStarEls[si].setAttribute("opacity", (clamp(su, 0, 1) * tw).toFixed(4));
       }
+      a3Meta.style.opacity = clamp(span(t, 7.95, 8.45), 0, 1).toFixed(4);
+      a3Ratios.style.opacity = clamp(span(t, 8.15, 8.65), 0, 1).toFixed(4);
 
       function placeQ(id, a0, a1, b0, b1) {
         var el = document.getElementById(id);
@@ -696,7 +761,8 @@
         var qo = b0 != null ? cubicInOut(span(t, b0, b1)) : 0;
         var oi = clamp(span(t, a0, a0 + 0.24), 0, 1);
         var oo = b0 != null ? (1 - span(t, b0 + 0.06, b1 - 0.04)) : 1;
-        el.style.transform = "translate3d(0," + (lerp(115, 0, qi) - lerp(0, 118, qo)).toFixed(2) + "%,0)";
+        var dyPx = Math.round(lerp(qLh * 1.15, 0, qi) - lerp(0, qLh * 1.18, qo));
+        el.style.transform = dyPx === 0 ? "none" : ("translateY(" + dyPx + "px)");
         el.style.opacity = clamp(oi * oo, 0, 1).toFixed(4);
       }
       placeQ("a3Q1", 7.88, 8.42, 9.05, 9.45);

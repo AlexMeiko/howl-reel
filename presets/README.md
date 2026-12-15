@@ -13,10 +13,11 @@
 |---|---|---|
 | [modern-launch/tokens.css](modern-launch/tokens.css) | 现代双极性设计令牌（Dark `#0A0A0C` ↔ Light `#F5F5F3`、发丝边框、柔和阴影、克制语义色、字幕/进度条联动变量） | 样式规范（抄入单文件 `<style>`） |
 | [modern-launch/motion.js](modern-launch/motion.js) | 现代动效曲线与纯函数原语（`expoOut`/`quintOut`/`springOut`、错峰、三阶贝塞尔光标、基线裁切、路径长度采样） | 脚本原语（抄入单文件 `<script>`） |
-| [modern-launch/template-launch.html](modern-launch/template-launch.html) | **Lucky Reel Library 现代全片模板**（冷开场 → 原点延伸 X/Y 坐标轴与折线面积图 → 极性翻白+灵动胶囊展开 → 胶囊铺屏 Lucky Reel Library 标版 → 暗场区间柱与拟合曲线 Tab 切换 → 垂幕翻白 2×2 Bento 看板 → Lucky 常驻 + 三句诗意收尾） | 1280×720 · 60fps · 19s |
-| [modern-launch/template-explainer.html](modern-launch/template-explainer.html) | **现代科普 / 观点 / 数据讲解模板**（大字裁切定调 → 多阶段数据趋势对比 → 2×2 核心结论 Bento 卡，预置 `reel.cue()` 接入示范） | 1280×720 · 60fps · 12s |
-| [modern-launch/template-adaptive.html](modern-launch/template-adaptive.html) | **任意画幅自适应模板**（只改 `REEL.width/height` 即可自动重排 16:9 / 21:9 / 4:3 / 1:1 / 3:4 / 4:5 / 9:16 等任意偶数画幅，终场 Lucky 常驻 + 三句切换） | 任意偶数宽高 · 60fps · 12s |
-| [modern-launch/template-showcase.html](modern-launch/template-showcase.html) | **26 套特效 60fps 混合快剪总览**（一镜全览全部 26 套可 Seek 动效：按画幅比混合排布 4 屏横屏四宫格 `2×2` + 5 屏双屏大卡 `1×2` + 啸月银狼片头与 Lucky 三句收束） | 1280×720 · 60fps · 22s |
+| [modern-launch/template-launch.html](modern-launch/template-launch.html) | **啸月 · Howl 现代全片模板**（冷开场 → 原点延伸 X/Y 坐标轴与折线面积图 → 极性翻白+灵动胶囊展开 → 胶囊铺屏 啸月 · Howl 标版 → 暗场区间柱与拟合曲线 Tab 切换 → 垂幕翻白 2×2 Bento 看板 → Howl 常驻 + 三句诗意收尾） | 1280×720 网格（`--scale 1.5` 原生 1080P）· 60fps · 19s |
+| [modern-launch/template-explainer.html](modern-launch/template-explainer.html) | **现代科普 / 观点 / 数据讲解模板**（大字裁切定调 → 多阶段数据趋势对比 → 2×2 核心结论 Bento 卡，预置 `reel.cue()` 接入示范） | 1280×720 网格（`--scale 1.5` 原生 1080P）· 60fps · 12s |
+| [modern-launch/template-adaptive.html](modern-launch/template-adaptive.html) | **任意画幅自适应模板**（默认 1920×1080，只改 `REEL.width/height` 即可自动重排 16:9 / 21:9 / 4:3 / 1:1 / 3:4 / 4:5 / 9:16 等任意偶数画幅，终场 Howl 常驻 + 三句切换） | 默认 1920×1080 · 任意偶数宽高 · 60fps · 12s |
+| [modern-launch/template-concept.html](modern-launch/template-concept.html) | **L3 概念片参考样例（暗夜星海题材示范）**（仅供学习一镜到底多目标态形变、羽化光幕、连续流光带与去色带工艺；其他品牌请按自身意象重造世界观，勿生搬硬套星空皮肤） | 原生 1920×1080 · 60fps · 20s |
+| [modern-launch/template-showcase.html](modern-launch/template-showcase.html) | **26 套特效 60fps 混合快剪总览**（一镜全览全部 26 套可 Seek 动效：按画幅比混合排布 4 屏横屏四宫格 `2×2` + 5 屏双屏大卡 `1×2` + 啸月银狼片头与 Howl 三句收束） | 1280×720 网格（`--scale 1.5` 原生 1080P）· 60fps · 22s |
 | [modern-launch/cover-16x9.html](modern-launch/cover-16x9.html) | 配套 16:9 横版**静帧**封面模板（`duration: 1`，用于导出 PNG 封面图，不播放动画） | 1920×1080 · 静帧 |
 | [modern-launch/cover-3x4.html](modern-launch/cover-3x4.html) | 配套 3:4 竖版**静帧**封面模板（`duration: 1`，用于导出 PNG 封面图，不播放动画） | 1080×1440 · 静帧 |
 
@@ -38,7 +39,8 @@
 
 ## 任意画幅自适应约定（不限于 16:9 与 9:16）
 
-- `window.REEL = { width, height }` 支持**任意偶数宽高**，不必局限在 16:9 或 9:16：常见比例含 **16:9**（1280×720 / 1920×1080）、**21:9 超宽**（1680×720 / 2560×1080）、**4:3**（1440×1080）、**1:1 方形**（1080×1080）、**3:4 / 4:5**（1080×1440 / 1080×1350）、**9:16 竖屏**（1080×1920）及任意自定义尺寸。
+- `window.REEL = { width, height }` 支持**任意偶数宽高**（**默认推荐 1080P `1920×1080` · `60 fps`**），不必局限在 16:9 或 9:16：常见比例含 **16:9**（`1920×1080` 默认 / `1280×720`）、**21:9 超宽**（`2560×1080`）、**4:3**（`1440×1080`）、**1:1 方形**（`1080×1080`）、**3:4 / 4:5**（`1080×1440` / `1080×1350`）、**9:16 竖屏**（`1080×1920`）及任意自定义尺寸。
+- 复用 720p 逻辑网格且带 2× Retina Canvas 的模板时，可在导出阶段加 `capture.mjs --scale 1.5` 通过 Chromium HiDPI 原生光栅化直出 `1920×1080`。
 - 推荐用 [motion.js](modern-launch/motion.js) 中的 `adaptLayout(REEL.width, REEL.height)` 按真实宽高比划分五档版式：
   - `ultrawide`（`W/H ≥ 2.05`）：顶部横排标题 + 4×1 单行 Bento 展开
   - `wide`（`1.28 ≤ W/H < 2.05`）：左文右图 / 左右双栏
@@ -51,7 +53,7 @@
 
 ## 现代视频视觉六条原则（从参考片提炼）
 
-1. **双极性呼吸节奏**：用深黑（`#0A0A0C`）讲宏大/专注/专业细节，用暖白（`#F5F5F3`）讲轻量交互/清晰结论，场景切换自带情绪起伏，不需要五彩渐变背景。
+1. **极性呼吸节奏（底色完全自由）**：暗场可直用**纯黑 `#000000`**（OLED 极致对比）或炭黑 `#0A0A0C`，浅场可直用**纯白 `#FFFFFF`**（画廊极简高光）或暖白 `#F5F5F3`（衬托白底卡片），也可按品牌气质使用高定纯色底板——核心是靠明暗极性起伏制造情绪节奏，不局限于米白或深灰。
 2. **一幕只讲一件事**：主标题 ≤ 12 字（单行或短双行），靠**基线裁切上浮**入场，告别霓虹描边、扫描线、赛博网格和多余 HUD 角标。
 3. **语义色高度克制**：画布保持 90% 中性黑白灰，仅在数据分段、涨跌/正负指标、主强调点使用柔和饱和的 4 组语义色（靛蓝 `#7C8CFF`、暖琥珀 `#E8A849`、翡翠绿 `#34D399` / `#10B981`、珊瑚红 `#F06A5E` / `#EF4444`）。
 4. **物理感减速曲线**：抛弃生硬线性匀速与夸张弹跳，统一使用快起慢收的 `quintOut` / `expoOut` 及轻微阻尼回弹 `springOut`，让 UI 变形与图表生长具备「顺滑且笃定」的手感。
