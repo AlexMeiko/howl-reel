@@ -1,0 +1,1095 @@
+<!doctype html>
+<!--
+  配色说明：本文件硬编码了 16 个颜色（纯黑 OLED 虚空 #000000 + 曜石命令面板 #10131A + 冰青 #38BDF8 + 翡翠绿 #2FD496 + 靛蓝微光 #818CF8）。
+  配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
+  分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
+  哪些会随明度变、哪些不会：见 ../THEMING.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>快捷键提示与命令面板 · Keycap &amp; Command Palette</title>
+<script>
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = {
+      duration: 6.4,
+      fps: (q > 0 && q <= 60) ? Math.round(q) : 60,
+      width: 1920,
+      height: 1080,
+      probeAt: [0.55, 1.15, 2.2, 3.55, 4.9, 5.9]
+    };
+  })();
+</script>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #000000;
+  }
+  #stage {
+    display: block;
+    width: 1920px;
+    height: 1080px;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+(function () {
+  "use strict";
+
+  var W = 1920;
+  var H = 1080;
+  var TAU = Math.PI * 2;
+
+  /* ---------- 字体栈与色彩常量（A 类：换配色只改此处） ---------- */
+  var FONT_UI = '"SF Pro Display", "PingFang SC", "Segoe UI", "Microsoft YaHei UI", "Noto Sans CJK SC", "Liberation Sans", sans-serif';
+  var FONT_MONO = '"SF Mono", "Cascadia Mono", "Consolas", "Noto Sans Mono", "Liberation Mono", monospace';
+
+  var C_VOID = "#000000";
+  var C_WELL = "#0B0E14";
+  var C_PALETTE = "#10131A";
+  var C_CAP_BOT = "#151B28";
+  var C_SKIRT = "#1D2434";
+  var C_CAP_TOP = "#262F42";
+  var C_BEVEL = "#2D374E";
+  var C_CYAN = "#38BDF8";
+  var C_EMERALD = "#2FD496";
+  var C_INDIGO = "#818CF8";
+  var C_TEXT = "#F8FAFC";
+  var C_TEXT2 = "#CBD5E1";
+  var C_MUTED = "#94A3B8";
+  var C_DIM = "#5A657A";
+
+  /* ---------- 纯函数时间原语 ---------- */
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) {
+    if (!(b > a)) return t >= b ? 1 : 0;
+    return clamp((t - a) / (b - a), 0, 1);
+  }
+  function easeOutCubic(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 3); }
+  function easeOutQuint(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function easeInOutCubic(u) {
+    u = clamp(u, 0, 1);
+    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  }
+  function springOut(u) {
+    u = clamp(u, 0, 1);
+    if (u <= 0) return 0;
+    if (u >= 1) return 1;
+    return 1 - Math.exp(-7.4 * u) * Math.cos(10.5 * u);
+  }
+  function mixHex(hexA, hexB, u) {
+    u = clamp(u, 0, 1);
+    var a = parseInt(hexA.slice(1), 16);
+    var b = parseInt(hexB.slice(1), 16);
+    var r = Math.round(lerp((a >> 16) & 255, (b >> 16) & 255, u));
+    var g = Math.round(lerp((a >> 8) & 255, (b >> 8) & 255, u));
+    var bl = Math.round(lerp(a & 255, b & 255, u));
+    return "rgb(" + r + "," + g + "," + bl + ")";
+  }
+
+  /* ---------- 预计算单调字符输入时间表（纯函数查找） ---------- */
+  var QUERY_TEXT = "export 1080";
+  var CHAR_T = [
+    2.36, /* e */
+    2.50, /* x */
+    2.64, /* p */
+    2.78, /* o */
+    2.92, /* r */
+    3.06, /* t */
+    3.22, /* space */
+    3.42, /* 1  <- 触发第二阶段过滤（淘汰 4K） */
+    3.62, /* 0 */
+    3.82, /* 8 */
+    4.00  /* 0 */
+  ];
+
+  function typedCountAt(t) {
+    var n = 0;
+    for (var i = 0; i < CHAR_T.length; i++) {
+      if (t >= CHAR_T[i]) n = i + 1;
+      else break;
+    }
+    return n;
+  }
+
+  /* ---------- 命令数据与分阶段 rankLerp 过滤定义 ---------- */
+  /* Stage 0: t < 2.36 (5项) -> Stage 1: t >= 2.36 ("e", 3项) -> Stage 2: t >= 3.42 ("1", 2项) */
+  var T_FILT_1 = CHAR_T[0]; /* 2.36s */
+  var T_FILT_2 = CHAR_T[7]; /* 3.42s */
+  var FILT_DUR = 0.40;
+
+  var COMMANDS = [
+    {
+      title: "导出 1080P · 60fps MP4",
+      sub: "export 1080p mp4 · 满帧无损寻址编码",
+      key: "E",
+      icon: "video",
+      ranks: [0, 0, 0],
+      vis:   [1, 1, 1]
+    },
+    {
+      title: "新建时间线分镜画布",
+      sub: "new scene · 初始化纯函数 f(t) 舞台",
+      key: "N",
+      icon: "layers",
+      ranks: [1, 1, 1],
+      vis:   [1, 0, 0]
+    },
+    {
+      title: "正反寻址确定性校验",
+      sub: "verify sha256 · 比特级一致自动化核验",
+      key: "D",
+      icon: "shield",
+      ranks: [2, 2, 2],
+      vis:   [1, 0, 0]
+    },
+    {
+      title: "导出 4K · ProRes 母版",
+      sub: "export 4k prores · 影院级高码率归档",
+      key: "4",
+      icon: "film",
+      ranks: [3, 1, 1],
+      vis:   [1, 1, 0]
+    },
+    {
+      title: "导出 1080P · 探针静帧",
+      sub: "export 1080p probe · 关键节点零损抽检",
+      key: "P",
+      icon: "camera",
+      ranks: [4, 2, 1],
+      vis:   [1, 1, 1]
+    }
+  ];
+
+  /* 关键事件时刻 */
+  var T_KEY1_DN = 0.86;
+  var T_KEY2_DN = 0.94;
+  var T_KEY_HOLD_END = 1.20;
+  var T_SHOCK = 1.02;
+  var T_DOCK_0 = 1.40;
+  var T_DOCK_1 = 2.04;
+  var T_PAL_0 = 1.54;
+  var T_PAL_1 = 2.26;
+  var T_SEL_0 = 4.30;
+  var T_SEL_1 = 4.64;
+  var T_ENTER_0 = 4.72;
+  var T_ENTER_1 = 5.06;
+  var T_DONE_0 = 5.02;
+  var T_DONE_1 = 5.42;
+
+  /* 物理按键按压曲线 ∈ [0, 1] */
+  function keyPressAt(t, tDown) {
+    if (t < tDown) return 0;
+    if (t < tDown + 0.11) return easeOutCubic(span(t, tDown, tDown + 0.11));
+    if (t < T_KEY_HOLD_END) return 1;
+    var uUp = span(t, T_KEY_HOLD_END, T_KEY_HOLD_END + 0.22);
+    return clamp(1 - springOut(uUp), 0, 1);
+  }
+
+  /* 过滤后连续槽位 rankLerp 与透明度 */
+  function rowStateAt(cmd, t) {
+    var u1 = easeInOutCubic(span(t, T_FILT_1, T_FILT_1 + FILT_DUR));
+    var u2 = easeInOutCubic(span(t, T_FILT_2, T_FILT_2 + FILT_DUR));
+
+    var r01 = lerp(cmd.ranks[0], cmd.ranks[1], u1);
+    var rank = lerp(r01, cmd.ranks[2], u2);
+
+    var v01 = lerp(cmd.vis[0], cmd.vis[1], easeOutCubic(span(t, T_FILT_1, T_FILT_1 + 0.26)));
+    var vis = lerp(v01, cmd.vis[2], easeOutCubic(span(t, T_FILT_2, T_FILT_2 + 0.26)));
+
+    return { rank: rank, vis: vis };
+  }
+
+  function visibleCountAt(t) {
+    var u1 = easeInOutCubic(span(t, T_FILT_1, T_FILT_1 + FILT_DUR));
+    var u2 = easeInOutCubic(span(t, T_FILT_2, T_FILT_2 + FILT_DUR));
+    return lerp(lerp(5, 3, u1), 2, u2);
+  }
+
+  /* ---------- Canvas 绘图工具 ---------- */
+  var cv = document.getElementById("stage");
+  var ctx = cv.getContext("2d");
+
+  function rrect(x, y, w, h, r) {
+    var rr = Math.min(r, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function resetShadow() {
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+  }
+
+  /* ---------- 矢量 ⌘ 图标（跨平台 100% 锐利，严格正交四环几何） ---------- */
+  function drawCommandGlyph(cx, cy, s, color, lw) {
+    var d = s * 0.185;
+    var r = s * 0.165;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    ctx.beginPath();
+    /* 上横 -> 右上环 */
+    ctx.moveTo(cx - d - r, cy - d);
+    ctx.lineTo(cx + d + r, cy - d);
+    ctx.arc(cx + d + r, cy - d - r, r, Math.PI * 0.5, -Math.PI, true);
+    /* 右竖 -> 右下环 */
+    ctx.lineTo(cx + d, cy + d + r);
+    ctx.arc(cx + d + r, cy + d + r, r, Math.PI, -Math.PI * 0.5, true);
+    /* 下横 -> 左下环 */
+    ctx.lineTo(cx - d - r, cy + d);
+    ctx.arc(cx - d - r, cy + d + r, r, -Math.PI * 0.5, 0, true);
+    /* 左竖 -> 左上环 */
+    ctx.lineTo(cx - d, cy - d - r);
+    ctx.arc(cx - d - r, cy - d - r, r, 0, Math.PI * 0.5, true);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---------- 矢量 ↵ Enter 图标 ---------- */
+  function drawEnterGlyph(cx, cy, s, color, lw) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx + s * 0.42, cy - s * 0.34);
+    ctx.lineTo(cx + s * 0.42, cy + s * 0.14);
+    ctx.lineTo(cx - s * 0.38, cy + s * 0.14);
+    ctx.moveTo(cx - s * 0.12, cy - s * 0.12);
+    ctx.lineTo(cx - s * 0.40, cy + s * 0.14);
+    ctx.lineTo(cx - s * 0.12, cy + s * 0.40);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---------- 矢量放大镜图标 ---------- */
+  function drawSearchGlyph(cx, cy, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(cx - 2, cy - 2, 9.2, 0, TAU);
+    ctx.moveTo(cx + 4.8, cy + 4.8);
+    ctx.lineTo(cx + 11, cy + 11);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---------- 矢量命令动作图标 ---------- */
+  function drawRowIcon(kind, cx, cy, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (kind === "video") {
+      rrect(cx - 10, cy - 7, 14, 14, 3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + 4, cy - 3.5);
+      ctx.lineTo(cx + 10.5, cy - 6.5);
+      ctx.lineTo(cx + 10.5, cy + 6.5);
+      ctx.lineTo(cx + 4, cy + 3.5);
+      ctx.closePath();
+      ctx.stroke();
+    } else if (kind === "layers") {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 9);
+      ctx.lineTo(cx + 10, cy - 3);
+      ctx.lineTo(cx, cy + 3);
+      ctx.lineTo(cx - 10, cy - 3);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy + 2.5);
+      ctx.lineTo(cx, cy + 8.5);
+      ctx.lineTo(cx + 10, cy + 2.5);
+      ctx.stroke();
+    } else if (kind === "shield") {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 10);
+      ctx.lineTo(cx + 8.5, cy - 6.5);
+      ctx.lineTo(cx + 8.5, cy + 1.5);
+      ctx.quadraticCurveTo(cx + 8.5, cy + 8, cx, cy + 11);
+      ctx.quadraticCurveTo(cx - 8.5, cy + 8, cx - 8.5, cy + 1.5);
+      ctx.lineTo(cx - 8.5, cy - 6.5);
+      ctx.closePath();
+      ctx.stroke();
+    } else if (kind === "film") {
+      rrect(cx - 10, cy - 8, 20, 16, 3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 4.5, cy - 8);
+      ctx.lineTo(cx - 4.5, cy + 8);
+      ctx.moveTo(cx + 4.5, cy - 8);
+      ctx.lineTo(cx + 4.5, cy + 8);
+      ctx.stroke();
+    } else if (kind === "camera") {
+      rrect(cx - 10, cy - 6.5, 20, 14, 3.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy + 0.5, 4.2, 0, TAU);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy - 6.5);
+      ctx.lineTo(cx - 2.2, cy - 9.5);
+      ctx.lineTo(cx + 2.2, cy - 9.5);
+      ctx.lineTo(cx + 4, cy - 6.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawCheckStroke(cx, cy, r, prog, color, lw) {
+    if (prog <= 0.005) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    var p0 = { x: cx - r * 0.54, y: cy + r * 0.04 };
+    var p1 = { x: cx - r * 0.12, y: cy + r * 0.46 };
+    var p2 = { x: cx + r * 0.60, y: cy - r * 0.42 };
+    var d1 = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    var d2 = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    var cur = clamp(prog, 0, 1) * (d1 + d2);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    if (cur <= d1) {
+      ctx.lineTo(lerp(p0.x, p1.x, cur / d1), lerp(p0.y, p1.y, cur / d1));
+    } else {
+      ctx.lineTo(p1.x, p1.y);
+      ctx.lineTo(lerp(p1.x, p2.x, (cur - d1) / d2), lerp(p1.y, p2.y, (cur - d1) / d2));
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---------- OLED 纯黑虚空 + 冷调靛青氛围光晕 ---------- */
+  function drawBackground(t) {
+    ctx.fillStyle = C_VOID;
+    ctx.fillRect(0, 0, W, H);
+
+    var doneU = easeOutCubic(span(t, T_DONE_0, T_DONE_1));
+    var pressGlow = Math.max(keyPressAt(t, T_KEY1_DN), keyPressAt(t, T_KEY2_DN));
+
+    /* 靛蓝氛围底晕 */
+    var g1 = ctx.createRadialGradient(W * 0.44, H * 0.44, 40, W * 0.44, H * 0.44, 760);
+    g1.addColorStop(0, "rgba(99, 102, 241, " + (0.105 + 0.04 * pressGlow).toFixed(4) + ")");
+    g1.addColorStop(0.55, "rgba(56, 189, 248, 0.032)");
+    g1.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, W, H);
+
+    /* 冰青 / 确认翡翠次级光晕 */
+    var g2 = ctx.createRadialGradient(W * 0.56, H * 0.52, 30, W * 0.56, H * 0.52, 680);
+    if (doneU > 0.01) {
+      g2.addColorStop(0, "rgba(47, 212, 150, " + (0.095 * doneU).toFixed(4) + ")");
+    } else {
+      g2.addColorStop(0, "rgba(56, 189, 248, " + (0.085 + 0.06 * pressGlow).toFixed(4) + ")");
+    }
+    g2.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, W, H);
+
+    /* 极细腻中心微网格（边缘消融进纯黑 #000000） */
+    ctx.save();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.04)";
+    ctx.lineWidth = 1;
+    var step = 64;
+    ctx.beginPath();
+    for (var gx = 320; gx <= 1600; gx += step) {
+      ctx.moveTo(gx + 0.5, 140);
+      ctx.lineTo(gx + 0.5, 940);
+    }
+    for (var gy = 140; gy <= 940; gy += step) {
+      ctx.moveTo(320, gy + 0.5);
+      ctx.lineTo(1600, gy + 0.5);
+    }
+    ctx.stroke();
+
+    /* 径向暗角将网格边缘无缝融回纯黑 */
+    var mask = ctx.createRadialGradient(W * 0.5, H * 0.5, 220, W * 0.5, H * 0.5, 760);
+    mask.addColorStop(0, "rgba(0, 0, 0, 0)");
+    mask.addColorStop(1, "rgba(0, 0, 0, 1)");
+    ctx.fillStyle = mask;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  /* ---------- 雕塑感 3D 倒角实体键帽 ---------- */
+  function drawKeycap3D(cx, cy, size, press, kind) {
+    var r = 26;
+    var travel = 6 * press; /* 物理行程 +6px */
+    var skirtBase = 16;     /* 静止底座厚度 */
+    var wellPad = 7;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    /* 按压时的外围青色能量晕 */
+    if (press > 0.01) {
+      ctx.save();
+      rrect(-size * 0.5 - 10, -size * 0.5 - 6 + travel * 0.4, size + 20, size + skirtBase + 12 - travel * 0.4, r + 10);
+      ctx.fillStyle = "rgba(56, 189, 248, " + (0.14 * press).toFixed(4) + ")";
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* 外键槽底座 + 压缩动态阴影 */
+    ctx.save();
+    rrect(-size * 0.5 - wellPad, -size * 0.5 - wellPad + 6, size + wellPad * 2, size + skirtBase + wellPad * 2 - 4, r + 5);
+    ctx.shadowColor = "rgba(0, 0, 0, 0.88)";
+    ctx.shadowBlur = lerp(34, 14, press);
+    ctx.shadowOffsetY = lerp(20, 7, press);
+    ctx.fillStyle = C_WELL;
+    ctx.fill();
+    resetShadow();
+    ctx.strokeStyle = press > 0.05
+      ? "rgba(56, 189, 248, " + (0.18 + 0.52 * press).toFixed(3) + ")"
+      : "rgba(255, 255, 255, 0.08)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+
+    /* 3D 键帽侧裙（随按压向下压缩） */
+    var capY = -size * 0.5 + travel;
+    var skirtH = size + skirtBase - travel;
+    rrect(-size * 0.5, capY, size, skirtH, r);
+    var skGrad = ctx.createLinearGradient(0, capY, 0, capY + skirtH);
+    skGrad.addColorStop(0, C_BEVEL);
+    skGrad.addColorStop(0.75, C_SKIRT);
+    skGrad.addColorStop(1, C_WELL);
+    ctx.fillStyle = skGrad;
+    ctx.fill();
+
+    /* 键帽顶面（双色微渐变 + 内凹盘面） */
+    rrect(-size * 0.5, capY, size, size - 2, r);
+    var topGrad = ctx.createLinearGradient(0, capY, 0, capY + size);
+    topGrad.addColorStop(0, mixHex(C_CAP_TOP, "#1E3348", press * 0.42));
+    topGrad.addColorStop(1, C_CAP_BOT);
+    ctx.fillStyle = topGrad;
+    ctx.fill();
+
+    /* 内凹雕塑浅碟 */
+    var dishPad = 14;
+    rrect(-size * 0.5 + dishPad, capY + dishPad - 1, size - dishPad * 2, size - dishPad * 2 - 2, r - 10);
+    var dishGrad = ctx.createLinearGradient(0, capY + dishPad, 0, capY + size - dishPad);
+    dishGrad.addColorStop(0, "rgba(0, 0, 0, 0.24)");
+    dishGrad.addColorStop(1, "rgba(255, 255, 255, 0.04)");
+    ctx.fillStyle = dishGrad;
+    ctx.fill();
+
+    /* 顶沿 1px 冰晶高光 / 按压青色轮廓爆闪 */
+    rrect(-size * 0.5 + 0.8, capY + 0.8, size - 1.6, size - 3.6, r - 0.8);
+    ctx.strokeStyle = press > 0.01
+      ? "rgba(56, 189, 248, " + (0.20 + 0.78 * press).toFixed(3) + ")"
+      : "rgba(255, 255, 255, 0.16)";
+    ctx.lineWidth = lerp(1.3, 2.2, press);
+    ctx.stroke();
+
+    /* 顶部局部高光弧线 */
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.34, capY + 1.5);
+    ctx.lineTo(size * 0.34, capY + 1.5);
+    ctx.strokeStyle = press > 0.01
+      ? "rgba(186, 230, 253, " + (0.30 + 0.65 * press).toFixed(3) + ")"
+      : "rgba(255, 255, 255, 0.28)";
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    /* 键帽字符 / 符号 */
+    var glyphColor = mixHex(C_TEXT, C_CYAN, press * 0.92);
+    var glyphY = capY + size * 0.5 - 2;
+    if (press > 0.05) {
+      ctx.shadowColor = "rgba(56, 189, 248, " + (0.75 * press).toFixed(3) + ")";
+      ctx.shadowBlur = 18 * press;
+    }
+    if (kind === "cmd") {
+      drawCommandGlyph(0, glyphY, 46, glyphColor, 4.2);
+    } else {
+      ctx.font = "700 54px " + FONT_UI;
+      ctx.fillStyle = glyphColor;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("K", 0, glyphY + 2);
+    }
+    resetShadow();
+
+    ctx.restore();
+  }
+
+  /* ---------- 同心青色冲击环 ---------- */
+  function drawKeyShockRing(t) {
+    var rings = [
+      { t0: T_SHOCK, dur: 0.72, r0: 96, r1: 340, lw: 2.8, a: 0.66 },
+      { t0: T_SHOCK + 0.08, dur: 0.84, r0: 82, r1: 430, lw: 1.8, a: 0.34 }
+    ];
+    for (var i = 0; i < rings.length; i++) {
+      var rg = rings[i];
+      var u = span(t, rg.t0, rg.t0 + rg.dur);
+      if (u <= 0 || u >= 1) continue;
+      var e = easeOutQuint(u);
+      var r = lerp(rg.r0, rg.r1, e);
+      var alpha = rg.a * Math.pow(1 - u, 1.65);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(W * 0.5, 514, r, 0, TAU);
+      ctx.strokeStyle = "rgba(56, 189, 248, " + alpha.toFixed(4) + ")";
+      ctx.lineWidth = lerp(rg.lw, 0.6, e);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* ---------- 绘制居中双键帽阶段与右下角停靠徽章 ---------- */
+  function drawKeycapHeroAndDock(t) {
+    var enterU = easeOutCubic(span(t, 0.0, 0.42));
+    var dockU = easeInOutCubic(span(t, T_DOCK_0, T_DOCK_1));
+
+    var p1 = keyPressAt(t, T_KEY1_DN);
+    var p2 = keyPressAt(t, T_KEY2_DN);
+
+    /* 中央大键帽平滑缩小并移向右下角，再自然淡出 */
+    var heroAlpha = enterU * (1 - easeOutCubic(span(t, T_DOCK_0 + 0.14, T_DOCK_1 - 0.04)));
+    if (heroAlpha > 0.004) {
+      var hx = lerp(W * 0.5, 1716, dockU);
+      var hy = lerp(512, 988, dockU);
+      var hScale = lerp(lerp(0.92, 1.0, enterU), 0.30, dockU);
+
+      ctx.save();
+      ctx.globalAlpha = heroAlpha;
+      ctx.translate(hx, hy);
+      ctx.scale(hScale, hScale);
+
+      drawKeycap3D(-108, 0, 152, p1, "cmd");
+      drawKeycap3D(108, 0, 152, p2, "K");
+
+      /* 中间精致加号 */
+      ctx.strokeStyle = mixHex(C_DIM, C_CYAN, Math.max(p1, p2) * 0.8);
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-11, 4);
+      ctx.lineTo(11, 4);
+      ctx.moveTo(0, -7);
+      ctx.lineTo(0, 15);
+      ctx.stroke();
+
+      /* 下方克制说明文字（停靠时先淡出） */
+      var subA = 1 - span(t, T_DOCK_0, T_DOCK_0 + 0.20);
+      if (subA > 0.01) {
+        ctx.globalAlpha = heroAlpha * subA;
+        ctx.font = "600 15px " + FONT_MONO;
+        ctx.fillStyle = C_MUTED;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("PRESS  CMD + K  ·  唤起啸月指令面板", 0, 146);
+      }
+
+      ctx.restore();
+    }
+
+    /* 紧凑右下角停靠快捷键徽章（安全区内 x=1620..1844, y=966..1016） */
+    var badgeU = easeOutCubic(span(t, T_DOCK_0 + 0.24, T_DOCK_1 + 0.08));
+    if (badgeU > 0.004) {
+      var bx = 1844;
+      var by = 992;
+      var label = "快捷指令";
+      ctx.save();
+      ctx.globalAlpha = badgeU;
+      ctx.font = "600 14px " + FONT_UI;
+      var lw = ctx.measureText(label).width;
+      var bw = lw + 104;
+      var bh = 44;
+      var left = bx - bw;
+      var top = by - bh * 0.5 + lerp(10, 0, badgeU);
+
+      rrect(left, top, bw, bh, 12);
+      ctx.fillStyle = C_PALETTE;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.11)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      /* 迷你 ⌘ 与 K 键帽 */
+      rrect(left + 12, top + 8, 28, 28, 7);
+      ctx.fillStyle = C_SKIRT;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.34)";
+      ctx.stroke();
+      drawCommandGlyph(left + 26, top + 22, 13, C_CYAN, 1.5);
+
+      rrect(left + 46, top + 8, 28, 28, 7);
+      ctx.fillStyle = C_SKIRT;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.34)";
+      ctx.stroke();
+      ctx.font = "700 13px " + FONT_MONO;
+      ctx.fillStyle = C_CYAN;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("K", left + 60, top + 22.5);
+
+      ctx.font = "600 14px " + FONT_UI;
+      ctx.fillStyle = C_MUTED;
+      ctx.textAlign = "left";
+      ctx.fillText(label, left + 86, top + 22.5);
+      ctx.restore();
+    }
+  }
+
+  /* ---------- 绘制居中曜石命令面板（840px 宽） ---------- */
+  function drawCommandPalette(t) {
+    var openU = span(t, T_PAL_0, T_PAL_1);
+    if (openU <= 0.001) return;
+
+    var sp = springOut(openU);
+    var alpha = easeOutCubic(span(t, T_PAL_0, T_PAL_0 + 0.24));
+    var scale = lerp(0.90, 1.0, sp);
+    var dy = lerp(28, 0, sp);
+
+    var PW = 840;
+    var PX = (W - PW) * 0.5;
+    var PY = 228;
+    var HEAD_H = 84;
+    var SEC_H = 42;
+    var ROW_H = 74;
+    var ROW_PITCH = 80;
+    var FOOT_H = 54;
+
+    var visCount = visibleCountAt(t);
+    var listAreaH = visCount * ROW_PITCH + 12;
+    var PH = HEAD_H + SEC_H + listAreaH + FOOT_H;
+
+    var typedCount = typedCountAt(t);
+    var typedStr = QUERY_TEXT.slice(0, typedCount);
+    var matchCount = typedCount >= 8 ? 2 : (typedCount >= 1 ? 3 : 5);
+    var doneU = easeOutCubic(span(t, T_DONE_0, T_DONE_1));
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(W * 0.5, PY + PH * 0.5 + dy);
+    ctx.scale(scale, scale);
+    ctx.translate(-W * 0.5, -(PY + PH * 0.5));
+
+    /* 外围极微青/翡翠柔光 + 深投影 */
+    ctx.save();
+    rrect(PX, PY, PW, PH, 22);
+    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+    ctx.shadowBlur = 72;
+    ctx.shadowOffsetY = 34;
+    ctx.fillStyle = C_PALETTE;
+    ctx.fill();
+    resetShadow();
+
+    /* 细腻边框 */
+    ctx.strokeStyle = doneU > 0.05
+      ? "rgba(47, 212, 150, " + (0.14 + 0.24 * doneU).toFixed(3) + ")"
+      : "rgba(255, 255, 255, 0.11)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    /* 1px 顶部镜面高光刃线 */
+    var specGrad = ctx.createLinearGradient(PX + 40, PY, PX + PW - 40, PY);
+    specGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+    specGrad.addColorStop(0.5, doneU > 0.2 ? "rgba(47, 212, 150, 0.55)" : "rgba(255, 255, 255, 0.34)");
+    specGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.beginPath();
+    ctx.moveTo(PX + 40, PY + 1);
+    ctx.lineTo(PX + PW - 40, PY + 1);
+    ctx.strokeStyle = specGrad;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+
+    /* ===== 1. 顶部搜索输入栏 ===== */
+    var searchY = PY + HEAD_H * 0.5;
+    drawSearchGlyph(PX + 36, searchY, typedCount > 0 ? C_CYAN : C_MUTED);
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    var textX = PX + 66;
+    if (typedCount === 0) {
+      ctx.font = "500 24px " + FONT_UI;
+      ctx.fillStyle = C_DIM;
+      ctx.fillText("输入指令或搜索工作流…", textX + 20, searchY + 1);
+    } else {
+      ctx.font = "600 25px " + FONT_MONO;
+      ctx.fillStyle = C_TEXT;
+      ctx.fillText(typedStr, textX, searchY + 1);
+    }
+
+    /* 闪烁青色块状光标（确定性纯函数节拍，完成确认后淡出） */
+    ctx.font = "600 25px " + FONT_MONO;
+    var caretX = textX + (typedCount > 0 ? ctx.measureText(typedStr).width + 4 : 0);
+    var isTyping = t >= CHAR_T[0] - 0.05 && t <= CHAR_T[CHAR_T.length - 1] + 0.18;
+    var blink = isTyping ? 1 : (Math.floor(t * 2.4) % 2 === 0 ? 1 : 0.18);
+    var caretFade = 1 - doneU;
+    if (caretFade > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = alpha * blink * caretFade;
+      rrect(caretX, searchY - 15, 11, 30, 3);
+      ctx.shadowColor = "rgba(56, 189, 248, 0.65)";
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = C_CYAN;
+      ctx.fill();
+      resetShadow();
+      ctx.restore();
+    }
+
+    /* 右侧匹配数胶囊 + ESC 微键帽 */
+    var escW = 46;
+    var escX = PX + PW - 26 - escW;
+    rrect(escX, searchY - 14, escW, 28, 7);
+    ctx.fillStyle = C_SKIRT;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.font = "600 11px " + FONT_MONO;
+    ctx.fillStyle = C_MUTED;
+    ctx.textAlign = "center";
+    ctx.fillText("ESC", escX + escW * 0.5, searchY + 0.5);
+
+    var countLabel = matchCount + " 项匹配";
+    ctx.font = "600 13px " + FONT_UI;
+    var cw = ctx.measureText(countLabel).width + 24;
+    var cxPill = escX - 12 - cw;
+    rrect(cxPill, searchY - 14, cw, 28, 999);
+    ctx.fillStyle = typedCount > 0 ? "rgba(56, 189, 248, 0.13)" : "rgba(255, 255, 255, 0.05)";
+    ctx.fill();
+    ctx.strokeStyle = typedCount > 0 ? "rgba(56, 189, 248, 0.30)" : "rgba(255, 255, 255, 0.08)";
+    ctx.stroke();
+    ctx.fillStyle = typedCount > 0 ? C_CYAN : C_MUTED;
+    ctx.textAlign = "center";
+    ctx.fillText(countLabel, cxPill + cw * 0.5, searchY + 0.5);
+
+    /* 搜索栏底部分割线 */
+    ctx.beginPath();
+    ctx.moveTo(PX, PY + HEAD_H);
+    ctx.lineTo(PX + PW, PY + HEAD_H);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    /* ===== 2. 分组小标题 ===== */
+    var secY = PY + HEAD_H + SEC_H * 0.5 + 2;
+    ctx.font = "600 12px " + FONT_MONO;
+    ctx.fillStyle = C_DIM;
+    ctx.textAlign = "left";
+    ctx.fillText(typedCount > 0 ? "MATCHED ACTIONS  ·  实时筛选" : "ACTIONS  ·  啸月工作流指令", PX + 28, secY);
+    ctx.textAlign = "right";
+    ctx.fillText("HOWL ENGINE", PX + PW - 28, secY);
+
+    /* ===== 3. 命令列表（裁切于动态高度区内，rankLerp 平滑重排） ===== */
+    var listTop = PY + HEAD_H + SEC_H;
+    var listBottom = PY + PH - FOOT_H;
+    var rowX = PX + 16;
+    var rowW = PW - 32;
+
+    ctx.save();
+    rrect(PX + 4, listTop - 2, PW - 8, Math.max(0, listBottom - listTop + 2), 10);
+    ctx.clip();
+
+    /* 选中高亮滑条：在过滤收束后从槽 1 顺滑滑向首行（槽 0） */
+    var selVisible = easeOutCubic(span(t, T_FILT_2 + 0.38, T_FILT_2 + 0.68));
+    var selGlide = easeInOutCubic(span(t, T_SEL_0, T_SEL_1));
+    var selRank = lerp(1, 0, selGlide);
+    if (selVisible > 0.01) {
+      var selY = listTop + selRank * ROW_PITCH;
+      rrect(rowX, selY, rowW, ROW_H, 14);
+      ctx.fillStyle = doneU > 0.01
+        ? "rgba(47, 212, 150, " + (0.10 + 0.07 * doneU).toFixed(4) + ")"
+        : "rgba(56, 189, 248, " + (0.11 * selVisible).toFixed(4) + ")";
+      ctx.fill();
+      ctx.strokeStyle = doneU > 0.01
+        ? "rgba(47, 212, 150, " + (0.34 + 0.32 * doneU).toFixed(4) + ")"
+        : "rgba(56, 189, 248, " + (0.38 * selVisible).toFixed(4) + ")";
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      /* 左侧精锐竖条指示器 */
+      rrect(rowX + 4, selY + 16, 4, ROW_H - 32, 2);
+      ctx.fillStyle = mixHex(C_CYAN, C_EMERALD, doneU);
+      ctx.fill();
+    }
+
+    /* Enter 脉冲系数（4.72s - 5.06s） */
+    var enterPulse = 0;
+    if (t >= T_ENTER_0 && t <= T_ENTER_1) {
+      enterPulse = Math.sin(span(t, T_ENTER_0, T_ENTER_1) * Math.PI);
+    }
+
+    /* 逐行绘制命令（按 rankLerp Y 坐标与透明度塌缩） */
+    for (var i = 0; i < COMMANDS.length; i++) {
+      var cmd = COMMANDS[i];
+      var st = rowStateAt(cmd, t);
+      if (st.vis <= 0.006) continue;
+
+      var ry = listTop + st.rank * ROW_PITCH;
+      var rowCenterY = ry + ROW_H * 0.5;
+      var isPrimary = i === 0;
+      var activeAmt = isPrimary ? selVisible * selGlide : (i === 4 ? selVisible * (1 - selGlide) : 0);
+      var rowDone = isPrimary ? doneU : 0;
+
+      ctx.save();
+      ctx.globalAlpha = alpha * st.vis;
+      var rScale = lerp(0.965, 1.0, st.vis);
+      ctx.translate(W * 0.5, rowCenterY);
+      ctx.scale(rScale, rScale);
+      ctx.translate(-W * 0.5, -rowCenterY);
+
+      /* 左侧动作图标框 */
+      var icoX = rowX + 18;
+      var icoY = rowCenterY - 22;
+      rrect(icoX, icoY, 44, 44, 12);
+      if (rowDone > 0.05) {
+        ctx.fillStyle = "rgba(47, 212, 150, " + (0.18 + 0.14 * rowDone).toFixed(3) + ")";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(47, 212, 150, 0.58)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = activeAmt > 0.1 ? "rgba(56, 189, 248, 0.14)" : C_SKIRT;
+        ctx.fill();
+        ctx.strokeStyle = activeAmt > 0.1 ? "rgba(56, 189, 248, 0.36)" : "rgba(255, 255, 255, 0.07)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      /* 图标 -> 确认态翡翠勾选 */
+      if (rowDone < 0.99) {
+        ctx.save();
+        ctx.globalAlpha = alpha * st.vis * (1 - rowDone);
+        drawRowIcon(cmd.icon, icoX + 22, icoY + 22, activeAmt > 0.2 ? C_CYAN : C_TEXT2);
+        ctx.restore();
+      }
+      if (rowDone > 0.01) {
+        var chk = easeOutCubic(span(t, T_DONE_0 + 0.04, T_DONE_1 + 0.02));
+        drawCheckStroke(icoX + 22, icoY + 22, 12, chk, C_EMERALD, 2.8);
+      }
+
+      /* 命令主标题（带高亮匹配关键字） */
+      var txtX = icoX + 60;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = "600 19px " + FONT_UI;
+      ctx.fillStyle = rowDone > 0.3 ? C_TEXT : (activeAmt > 0.2 ? C_TEXT : C_TEXT2);
+      ctx.fillText(cmd.title, txtX, rowCenterY - 11);
+
+      /* 副标题 + 键入前缀青色高亮 */
+      ctx.font = "500 13px " + FONT_MONO;
+      ctx.fillStyle = C_DIM;
+      ctx.fillText(cmd.sub, txtX, rowCenterY + 14);
+      if (typedCount > 0 && cmd.sub.indexOf(typedStr) === 0) {
+        ctx.fillStyle = rowDone > 0.3 ? C_EMERALD : C_CYAN;
+        ctx.fillText(typedStr, txtX, rowCenterY + 14);
+      }
+
+      /* 右侧快捷键槽 / 行内 ↵ Enter 脉冲键帽 / 确认执行胶囊 */
+      var rightAnchor = rowX + rowW - 18;
+
+      if (isPrimary && rowDone > 0.02) {
+        /* 翡翠确认执行胶囊：已完成 · 0 丢帧 */
+        var pillTxt = "已完成 · 0 丢帧";
+        ctx.font = "600 14px " + FONT_UI;
+        var ptw = ctx.measureText(pillTxt).width;
+        var epW = ptw + 44;
+        var epH = 36;
+        var epX = rightAnchor - epW;
+        var epY = rowCenterY - epH * 0.5;
+        ctx.save();
+        ctx.globalAlpha = alpha * st.vis * rowDone;
+        rrect(epX, epY, epW, epH, 999);
+        ctx.fillStyle = "rgba(47, 212, 150, 0.18)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(47, 212, 150, 0.65)";
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(epX + 17, rowCenterY, 4.5, 0, TAU);
+        ctx.shadowColor = "rgba(47, 212, 150, 0.8)";
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = C_EMERALD;
+        ctx.fill();
+        resetShadow();
+
+        ctx.fillStyle = C_EMERALD;
+        ctx.textAlign = "left";
+        ctx.fillText(pillTxt, epX + 29, rowCenterY + 0.5);
+        ctx.restore();
+      }
+
+      if (isPrimary && activeAmt > 0.05 && rowDone < 0.98) {
+        /* 行内 ↵ Enter 脉冲键帽 */
+        var entAlpha = activeAmt * (1 - rowDone);
+        var entW = 92;
+        var entH = 34;
+        var entX = rightAnchor - entW;
+        var entY = rowCenterY - entH * 0.5 + 3.0 * enterPulse;
+
+        ctx.save();
+        ctx.globalAlpha = alpha * st.vis * entAlpha;
+
+        /* 脉冲外环 */
+        if (enterPulse > 0.02) {
+          rrect(entX - 6 * enterPulse, entY - 5 * enterPulse, entW + 12 * enterPulse, entH + 10 * enterPulse, 11);
+          ctx.strokeStyle = "rgba(56, 189, 248, " + (0.65 * enterPulse).toFixed(3) + ")";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+
+        /* 键帽底边厚度 */
+        rrect(entX, entY, entW, entH + 4 - 3 * enterPulse, 9);
+        ctx.fillStyle = C_WELL;
+        ctx.fill();
+
+        /* 键帽面 */
+        rrect(entX, entY, entW, entH, 9);
+        ctx.fillStyle = mixHex(C_SKIRT, "#193A52", 0.35 + 0.65 * enterPulse);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(56, 189, 248, " + (0.45 + 0.55 * enterPulse).toFixed(3) + ")";
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+
+        drawEnterGlyph(entX + 21, entY + entH * 0.5, 13, C_CYAN, 2.0);
+        ctx.font = "600 13px " + FONT_MONO;
+        ctx.fillStyle = mixHex(C_TEXT2, C_CYAN, 0.5 + 0.5 * enterPulse);
+        ctx.textAlign = "left";
+        ctx.fillText("Enter", entX + 36, entY + entH * 0.5 + 0.5);
+        ctx.restore();
+      } else if (!isPrimary || activeAmt <= 0.05) {
+        /* 默认静态快捷键徽标 ⌘ + Letter */
+        ctx.save();
+        ctx.globalAlpha = alpha * st.vis * (1 - activeAmt * 0.5);
+        var kSize = 28;
+        var k2X = rightAnchor - kSize;
+        var k1X = k2X - kSize - 6;
+        var kY = rowCenterY - kSize * 0.5;
+
+        rrect(k1X, kY, kSize, kSize, 7);
+        ctx.fillStyle = C_SKIRT;
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        drawCommandGlyph(k1X + kSize * 0.5, kY + kSize * 0.5, 12, C_MUTED, 1.4);
+
+        rrect(k2X, kY, kSize, kSize, 7);
+        ctx.fillStyle = C_SKIRT;
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.stroke();
+        ctx.font = "600 13px " + FONT_MONO;
+        ctx.fillStyle = C_MUTED;
+        ctx.textAlign = "center";
+        ctx.fillText(cmd.key, k2X + kSize * 0.5, kY + kSize * 0.5 + 0.5);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    /* ===== 4. 面板底部状态栏（紧贴动态面板底边） ===== */
+    var footY = PY + PH - FOOT_H;
+    ctx.beginPath();
+    ctx.moveTo(PX, footY);
+    ctx.lineTo(PX + PW, footY);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    var fMidY = footY + FOOT_H * 0.5;
+    /* 左侧快捷键操作提示 */
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    rrect(PX + 24, fMidY - 11, 24, 22, 6);
+    ctx.fillStyle = C_SKIRT;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.font = "600 11px " + FONT_MONO;
+    ctx.fillStyle = C_MUTED;
+    ctx.textAlign = "center";
+    ctx.fillText("↑↓", PX + 36, fMidY + 0.5);
+
+    ctx.font = "500 13px " + FONT_UI;
+    ctx.fillStyle = C_DIM;
+    ctx.textAlign = "left";
+    ctx.fillText("切换", PX + 56, fMidY + 0.5);
+
+    rrect(PX + 102, fMidY - 11, 24, 22, 6);
+    ctx.fillStyle = C_SKIRT;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.stroke();
+    drawEnterGlyph(PX + 114, fMidY, 10, C_MUTED, 1.6);
+
+    ctx.font = "500 13px " + FONT_UI;
+    ctx.fillStyle = C_DIM;
+    ctx.fillText("执行", PX + 134, fMidY + 0.5);
+
+    /* 右侧状态读数 */
+    ctx.textAlign = "right";
+    ctx.font = "600 13px " + FONT_MONO;
+    ctx.fillStyle = doneU > 0.35 ? C_EMERALD : C_DIM;
+    ctx.fillText(
+      doneU > 0.35 ? "EXECUTED  ·  1920×1080 60FPS  ·  0 DROPPED" : "DETERMINISTIC FILTER  ·  PURE f(t)",
+      PX + PW - 26,
+      fMidY + 0.5
+    );
+
+    ctx.restore();
+  }
+
+  /* ---------- 主纯函数渲染入口：画面 = f(t) ---------- */
+  window.reelDraw = function (t) {
+    t = clamp(Number(t) || 0, 0, window.REEL.duration);
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.setLineDash([]);
+    resetShadow();
+    ctx.clearRect(0, 0, W, H);
+
+    drawBackground(t);
+    drawKeyShockRing(t);
+    drawCommandPalette(t);
+    drawKeycapHeroAndDock(t);
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

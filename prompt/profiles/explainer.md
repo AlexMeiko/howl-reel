@@ -52,4 +52,4 @@
 ## 4. 推荐起始模板与动效
 
 - **全片模板**：[../../presets/modern-launch/template-explainer.html](../../presets/modern-launch/template-explainer.html)（概念/观点/数据讲解）或 [../../presets/modern-launch/template-adaptive.html](../../presets/modern-launch/template-adaptive.html)（多画幅自适应）。
-- **高频机制**：`标题裁切揭示`、`分段时序折线`、`指标图表切换`、`Bento数据看板`、`数字滚动`、`条形竞赛`、`节点图连线`、`描边自绘`。
+- **高频机制**：`标题裁切揭示`、`文本荧光标注`、`分段时序折线`、`前后对比滑块`、`代码演进聚光`、`AI对话流`、`指标图表切换`、`Bento数据看板`、`数字滚动`、`条形竞赛`、`节点图连线`、`描边自绘`。
