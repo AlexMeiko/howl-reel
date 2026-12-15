@@ -13,7 +13,8 @@
  *   node capture.mjs --from-mp4 scene.mp4 --qa-dir scene-qa [--qa-at 0,19.5,40]
  */
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   copyFileSync,
   mkdirSync,
@@ -28,7 +29,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { cpus, homedir, tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { injectSidecarJs, loadCuesForHtml, loadGbarForHtml } from "./captions.mjs";
 
@@ -132,6 +133,7 @@ function parseArgs(argv) {
     preset: "medium",
     screencast: false,
     probe: false,
+    checkDeterminism: false,
     jobs: defaultJobs(),
     browsers: null,
     at: null,
@@ -146,10 +148,20 @@ function parseArgs(argv) {
     allowPageErrors: false,
   };
   const rest = [];
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
+  // 统一兼容 --flag value 与 --flag=value（与 layout-audit.mjs 一致）
+  const flat = [];
+  for (const raw of argv) {
+    if (raw.startsWith("--") && raw.includes("=")) {
+      const idx = raw.indexOf("=");
+      flat.push(raw.slice(0, idx), raw.slice(idx + 1));
+    } else {
+      flat.push(raw);
+    }
+  }
+  for (let i = 0; i < flat.length; i++) {
+    const a = flat[i];
     const next = () => {
-      const v = argv[++i];
+      const v = flat[++i];
       if (v == null) die("missing value for " + a);
       return v;
     };
@@ -167,6 +179,7 @@ function parseArgs(argv) {
     else if (a === "--preset") args.preset = next();
     else if (a === "--screencast") args.screencast = true;
     else if (a === "--probe") args.probe = true;
+    else if (a === "--check-determinism") args.checkDeterminism = true;
     else if (a === "--at") args.at = (args.at || []).concat(parseTimes(next()));
     else if (a === "--qa-at") args.qaAt = (args.qaAt || []).concat(parseTimes(next()));
     else if (a === "--from-mp4") args.fromMp4 = next();
@@ -201,23 +214,102 @@ function parseArgs(argv) {
   return args;
 }
 
+function findBin(name, envOverride) {
+  const isWin = process.platform === "win32";
+  const cands = [envOverride, name].filter(Boolean);
+  const localDirs = [join(process.cwd(), ".reel-tools", "bin"), join(process.cwd(), "reel-out", ".bin")];
+  const pathDirs = (process.env.PATH || "").split(delimiter).filter(Boolean);
+  for (const raw of cands) {
+    const exts = isWin && !/\.(exe|cmd|bat)$/i.test(raw) ? ["", ".exe", ".cmd"] : [""];
+    if (isAbsolute(raw) || raw.includes("/") || raw.includes("\\")) {
+      for (const ext of exts) {
+        if (existsSync(raw + ext)) return raw + ext;
+      }
+      continue;
+    }
+    for (const d of [...localDirs, ...pathDirs]) {
+      for (const ext of exts) {
+        const p = join(d, raw + ext);
+        if (existsSync(p)) return p;
+      }
+    }
+  }
+  return null;
+}
+
+let FFMPEG_BIN = "ffmpeg";
+let FFPROBE_BIN = "ffprobe";
+
+function assertFfmpeg(needProbe = true) {
+  const ff = findBin("ffmpeg", process.env.REEL_FFMPEG);
+  const fp = needProbe ? findBin("ffprobe", process.env.REEL_FFPROBE) : null;
+  if (!ff || (needProbe && !fp)) {
+    const missing = !ff && needProbe && !fp ? "ffmpeg 与 ffprobe" : !ff ? "ffmpeg" : "ffprobe";
+    const hint =
+      process.platform === "win32"
+        ? "Windows 可选系统安装 `winget install Gyan.FFmpeg`，或将便携版放入 `$PWD/.reel-tools/bin/`；仅截 PNG 探针可用 --probe / --at（无需 ffmpeg）。"
+        : "Linux/macOS 可安装 ffmpeg，或将其放入 `$PWD/.reel-tools/bin/`；仅截 PNG 探针可用 --probe / --at（无需 ffmpeg）。";
+    die("未找到 " + missing + "，无法编码/校验 MP4。" + hint);
+  }
+  FFMPEG_BIN = ff;
+  if (fp) FFPROBE_BIN = fp;
+  return { ffmpeg: FFMPEG_BIN, ffprobe: FFPROBE_BIN };
+}
+
 function whichEdge(explicit) {
-  if (explicit) return explicit;
+  if (explicit) {
+    const hit = findBin(explicit);
+    if (hit) return hit;
+    die("browser not found: " + explicit);
+  }
+  const isWin = process.platform === "win32";
+  const isMac = process.platform === "darwin";
+  const pf = process.env.ProgramFiles || "C:\\Program Files";
+  const pf86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  const localApp = process.env.LOCALAPPDATA || "";
   const candidates = [
     process.env.REEL_BROWSER,
     process.env.REEL_EDGE,
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-    "/usr/bin/microsoft-edge-stable",
-    "/opt/microsoft/msedge/msedge",
-    "/usr/bin/microsoft-edge",
+    ...(isWin
+      ? [
+          join(pf, "Google", "Chrome", "Application", "chrome.exe"),
+          join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
+          localApp ? join(localApp, "Google", "Chrome", "Application", "chrome.exe") : null,
+          join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
+          join(pf, "Microsoft", "Edge", "Application", "msedge.exe"),
+          localApp ? join(localApp, "Microsoft", "Edge", "Application", "msedge.exe") : null,
+          "chrome",
+          "msedge",
+        ]
+      : []),
+    ...(isMac
+      ? [
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+          "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+          "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        ]
+      : []),
+    ...(!isWin && !isMac
+      ? [
+          "/usr/bin/google-chrome-stable",
+          "/usr/bin/google-chrome",
+          "/usr/bin/chromium",
+          "/usr/bin/chromium-browser",
+          "/usr/bin/microsoft-edge-stable",
+          "/opt/microsoft/msedge/msedge",
+          "/usr/bin/microsoft-edge",
+          "chromium",
+          "chromium-browser",
+          "google-chrome",
+          "microsoft-edge",
+        ]
+      : []),
   ].filter(Boolean);
   for (const c of candidates) {
-    if (existsSync(c)) return c;
+    const hit = findBin(c);
+    if (hit) return hit;
   }
-  die("cannot find Chrome/Chromium/Edge. Pass --browser /path/to/chrome");
+  die("cannot find Chrome/Chromium/Edge. Pass --browser /path/to/chrome or set REEL_BROWSER");
 }
 
 function sleep(ms) {
@@ -382,7 +474,7 @@ function run(cmd, args) {
 
 function ffprobeJson(argv) {
   return new Promise((resolveP, reject) => {
-    const p = spawn("ffprobe", argv, { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(FFPROBE_BIN, argv, { stdio: ["ignore", "pipe", "pipe"] });
     liveProcs.add(p);
     let out = "";
     let err = "";
@@ -497,6 +589,12 @@ function installStop() {
 
 function killProc(proc) {
   if (!proc || proc.exitCode != null) return;
+  if (process.platform === "win32") {
+    try {
+      proc.kill();
+    } catch {}
+    return;
+  }
   try {
     process.kill(-proc.pid, "SIGTERM");
   } catch {
@@ -610,6 +708,20 @@ async function openPage(root, htmlPath, args) {
 }
 
 function canSymlink(dir) {
+  // Windows Chromium 不需要 SingletonLock 符号链接；只需确认目录可写即可，避免 NTFS 非管理员 EPERM 误判。
+  if (process.platform === "win32") {
+    const probe = join(dir, ".reel-w-" + process.pid + "-" + Math.random().toString(36).slice(2));
+    try {
+      writeFileSync(probe, "");
+      rmSync(probe, { force: true });
+      return true;
+    } catch {
+      try {
+        rmSync(probe, { force: true });
+      } catch {}
+      return false;
+    }
+  }
   const probe = join(dir, ".reel-link-" + process.pid + "-" + Math.random().toString(36).slice(2));
   try {
     symlinkSync("x", probe);
@@ -639,6 +751,7 @@ function profileParent(args) {
     }
     return dir;
   }
+    if (process.platform === "win32" && !args.out) return tmpdir();
   const candidates = [];
   if (args.out) candidates.push(dirname(resolve(args.out)));
   else if (args.qaDir) candidates.push(resolve(args.qaDir));
@@ -701,7 +814,7 @@ async function startBrowser(args) {
     killProc(proc);
     await sleep(200);
     try {
-      rmSync(work, { recursive: true, force: true });
+      rmSync(work, { recursive: true, force: true, maxRetries: 8, retryDelay: 120 });
     } catch {}
   };
   try {
@@ -757,6 +870,7 @@ async function readReel(cdp, args) {
         offset: Number(r.offset) || 0,
         captions: Array.isArray(r.captions) ? r.captions : [],
         chapters: Array.isArray(r.chapters) ? r.chapters : [],
+        probeAt: Array.isArray(r.probeAt) ? r.probeAt.map(Number).filter(Number.isFinite) : [],
         hud: Array.isArray(r.hud) ? r.hud : [],
         hasDraw: typeof window.reelDraw === "function",
         hasSeek: typeof window.reelSeek === "function"
@@ -990,6 +1104,9 @@ function keyNodes(reel) {
     const t0 = Array.isArray(raw) ? raw[0] : raw;
     add(t0, "chapter " + (c.title || c.text || "#" + i));
   });
+  (reel.probeAt || []).forEach((pt, i) => {
+    add(pt, "probeAt #" + i);
+  });
   const offset = Number(reel.offset) || 0;
   (reel.gbarChapters || []).forEach((c, i) => {
     const raw = c && c.t;
@@ -1039,7 +1156,7 @@ function qaPoints(reel, override) {
 
 function probeDuration(file) {
   return new Promise((resolveP, reject) => {
-    const p = spawn("ffprobe", [
+    const p = spawn(FFPROBE_BIN, [
       "-v",
       "error",
       "-show_entries",
@@ -1106,24 +1223,26 @@ async function browserStills(htmlPath, args) {
 }
 
 async function extractFromMp4(args) {
+  assertFfmpeg(true);
   const mp4 = resolve(args.fromMp4);
   if (!existsSync(mp4)) die("mp4 not found: " + mp4);
   const qaDir = args.qaDir ? resolve(args.qaDir) : join(dirname(mp4), "scene-qa");
   mkdirSync(qaDir, { recursive: true });
   const dur = await probeDuration(mp4);
+  const lastFrameT = Math.max(0, dur - 0.02);
   const times =
     args.qaAt && args.qaAt.length
       ? args.qaAt
       : args.at && args.at.length
         ? args.at
-        : [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1].map((p) => p * dur);
+        : [0, 0.1, 0.25, 0.5, 0.75, 0.9].map((p) => p * dur).concat([lastFrameT]);
   if (args.qaAt && args.qaAt.length) warnOutOfRange(times, dur, "--qa-at");
   else if (args.at && args.at.length) warnOutOfRange(times, dur, "--at");
   const files = [];
   for (let i = 0; i < times.length; i++) {
-    const t = Math.max(0, Math.min(dur, times[i]));
+    const t = Math.max(0, Math.min(lastFrameT, times[i]));
     const dest = join(qaDir, "qa-" + String(i).padStart(2, "0") + ".png");
-    await run("ffmpeg", [
+    await run(FFMPEG_BIN, [
       "-y",
       "-ss",
       String(t),
@@ -1164,7 +1283,7 @@ function partialPath(outPath) {
    跨步分配下各 worker 与写指针相距不超过 jobs 帧，所以重排缓冲只有几帧。 */
 function startFramePipe(outFile, fps, crf, total, preset) {
   const ff = spawn(
-    "ffmpeg",
+    FFMPEG_BIN,
     ["-y", "-v", "error", "-f", "image2pipe", "-framerate", String(fps), "-i", "-",
      "-c:v", "libx264", "-preset", preset, "-pix_fmt", "yuv420p", "-crf", String(crf),
      "-movflags", "+faststart", outFile],
@@ -1320,7 +1439,59 @@ function ensureDir(dir, label) {
   }
 }
 
+async function checkDeterminism(htmlPath, args) {
+  return withBrowser(htmlPath, args, async (cdp) => {
+    const reel = await readReel(cdp, args);
+    await preparePage(cdp, reel, htmlPath, args);
+    const lastT = Math.max(0, reel.duration - 1 / reel.fps);
+    let rawTimes =
+      args.at && args.at.length
+        ? args.at
+        : reel.probeAt && reel.probeAt.length
+          ? reel.probeAt
+          : [0, reel.duration * 0.25, reel.duration * 0.5, reel.duration * 0.75, lastT];
+    const times = [];
+    for (const v of rawTimes) {
+      const clamped = Math.max(0, Math.min(reel.duration, Number(v)));
+      if (!Number.isFinite(clamped)) continue;
+      if (!times.some((x) => Math.abs(x - clamped) < 1e-4)) times.push(clamped);
+    }
+    times.sort((a, b) => a - b);
+    const sha = (buf) => createHash("sha256").update(buf).digest("hex");
+    const fwd = [];
+    for (const t of times) fwd.push(sha(await screenshotAt(cdp, t)));
+    const rev = new Array(times.length);
+    for (let i = times.length - 1; i >= 0; i--) rev[i] = sha(await screenshotAt(cdp, times[i]));
+    const checks = times.map((t, i) => ({
+      t: Number(t.toFixed(3)),
+      match: fwd[i] === rev[i],
+      fwdSha256: fwd[i].slice(0, 16),
+      revSha256: rev[i].slice(0, 16),
+    }));
+    const bitExactCount = checks.filter((c) => c.match).length;
+    const ok = bitExactCount === checks.length;
+    const result = {
+      ok,
+      determinism: true,
+      bitExactCount,
+      total: checks.length,
+      duration: reel.duration,
+      fps: reel.fps,
+      width: reel.width,
+      height: reel.height,
+      checks,
+    };
+    console.log(JSON.stringify(result, null, 2));
+    if (!ok) {
+      const bad = checks.filter((c) => !c.match).map((c) => "t=" + c.t + "s").join(", ");
+      die("determinism check failed (" + bitExactCount + "/" + checks.length + " matched; diff at " + bad + ")", 1);
+    }
+    return result;
+  });
+}
+
 async function exportScene(htmlPath, args) {
+  assertFfmpeg(true);
   const outPath = resolve(args.out || join(dirname(htmlPath), "out.mp4"));
   assertMp4(outPath);
   ensureDir(dirname(outPath), "output dir");
@@ -1497,7 +1668,7 @@ async function exportScene(htmlPath, args) {
     try {
       if (streamSink) await streamSink.promise;
       else
-        await run("ffmpeg", [
+        await run(FFMPEG_BIN, [
           "-y",
           "-framerate",
           String(reel.fps),
@@ -1587,10 +1758,12 @@ async function main() {
   node capture.mjs <scene.html> --out out.mp4 [--qa-dir dir] [--jobs N]
   node capture.mjs <scene.html> --probe --qa-dir probe-dir
   node capture.mjs <scene.html> --at 20.5,41 --qa-dir shots
+  node capture.mjs <scene.html> --check-determinism [--at 0,5,10]
   node capture.mjs --from-mp4 scene.mp4 --qa-dir scene-qa [--qa-at 0,19.5,40]
 
-  --probe      key-node stills (caption/chapter/quartiles), no MP4
+  --probe      key-node stills (caption/chapter/probeAt/quartiles), no MP4
   --at S[,S…]  live HTML stills at these seconds (SEGMENT time, 0 → REEL.duration), no MP4
+  --check-determinism  forward vs reverse seek SHA-256 bit-exact check (no MP4/ffmpeg needed)
   --from-mp4 F extract stills from a finished MP4 (ffmpeg; use for final QA)
   --qa-at S[,S…]  override QA sample times (segment time for export; whole-film time for --from-mp4)
   --jobs N     parallel headless windows (default = CPU count)
@@ -1620,6 +1793,11 @@ async function main() {
   }
   const htmlPath = resolve(args.input);
   if (!existsSync(htmlPath)) die("html not found: " + htmlPath);
+  if (args.checkDeterminism) {
+    progressDir = args.qaDir ? resolve(args.qaDir) : dirname(htmlPath);
+    await checkDeterminism(htmlPath, args);
+    return;
+  }
   if (args.at && args.at.length) {
     progressDir = args.qaDir ? resolve(args.qaDir) : dirname(htmlPath);
     mkdirSync(progressDir, { recursive: true });
