@@ -118,7 +118,7 @@ node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --qa-dir ree
 4. **加载规范与参考**：
    - 必读公共技术规范 [prompt/generation.md](prompt/generation.md) + 上表对应的 **1 份片型手册**。
    - 若本片有配音/口播，同时读 [prompt/voiceover.md](prompt/voiceover.md)（**有口播就还不能画**）。
-   - 需要现代极简产品/发布/科普视觉基线时，优先参考 [presets/README.md](presets/README.md)（`presets/modern-launch/` 令牌、缓动与全片/封面模板）与 [mechanics/INDEX.md](mechanics/INDEX.md) 顶部 7 个现代首选机制；配色由你定，合用就沿用。
+   - 需要现代极简产品/发布/科普视觉基线时，优先参考 [presets/README.md](presets/README.md)（`presets/modern-launch/` 令牌、缓动与全片/封面模板）与 [mechanics/INDEX.md](mechanics/INDEX.md) 顶部 14 个现代首选机制；配色由你定，合用就沿用。
 5. **前期筹备与时间轴锁定**：
    - 科普/讲解片：按 [prompt/profiles/explainer.md](prompt/profiles/explainer.md) 完成调研、大纲、分点资料与口径核查。
    - 宣传/发布片：按 [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) 对齐卖点、写实度等级、品牌标识、画幅帧率与分幕拍点写进 `brief.md`。
@@ -169,7 +169,7 @@ node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --qa-dir ree
 成品样片参考（打开 `panel.mjs` 预览面板即可在下拉框直接播放）：`examples/howl-all-mechanics.html`（全部 26 套动效总览）、`examples/hesper-concept-l3.html` 与 `examples/howl-concept-l3.html`（L3 概念片）。
 现代成片视觉与模板预置：[presets/README.md](presets/README.md)（含 `modern-launch` 设计令牌、缓动库、产品发布/科普/自适应/L3 概念/全览模板与 16:9 / 3:4 封面模板）。
 
-**某种运动不知道怎么写才 seekable**：[mechanics/INDEX.md](mechanics/INDEX.md) 有 26 个可精确 seek 的特效参考实现（优先看前 7 个现代视频首选机制；后 19 个传统/特定题材机制按需选用）。
+**某种运动不知道怎么写才 seekable**：[mechanics/INDEX.md](mechanics/INDEX.md) 有 33 个可精确 seek 的特效参考实现（优先看前 14 个现代视频首选机制；后 19 个传统/特定题材机制按需选用）。
 机制直接拿去用；**配色按题材由你定** —— 合用就沿用，不合用再换，机制不受影响。
 不确定某个写法会不会坏，先看 `mechanics/_shared/anti-patterns/`。出片仍走上面的闭环，不要按 mechanics 里的旧 README 导出。
 

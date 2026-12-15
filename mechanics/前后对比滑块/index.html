@@ -1,0 +1,860 @@
+<!doctype html>
+<!--
+  配色说明：本文件硬编码了 16 个颜色（纯黑外框 #000000 + 优化前暖灰珊瑚 #191617/#C96F66 + 优化后深海军蓝与翡翠冰青 #070E1C/#2FD496/#38BDF8）。
+  配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
+  分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
+  哪些会随明度变、哪些不会：见 ../THEMING.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>前后对比滑块 · Before / After Split Wipe</title>
+<script>
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = {
+      duration: 6.2,
+      fps: (q > 0 && q <= 60) ? Math.round(q) : 60,
+      width: 1920,
+      height: 1080,
+      probeAt: [0.6, 2.0, 3.4, 4.3, 5.6]
+    };
+  })();
+</script>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #000000;
+  }
+  #stage {
+    display: block;
+    width: 1920px;
+    height: 1080px;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<script>
+(function () {
+  "use strict";
+
+  var W = 1920;
+  var H = 1080;
+  var TAU = Math.PI * 2;
+
+  /* ---------- 字体栈与色彩常量（A 类：换配色只改此处） ---------- */
+  var FONT_UI = '"SF Pro Display", "PingFang SC", "Segoe UI", "Microsoft YaHei UI", "Noto Sans CJK SC", "Liberation Sans", sans-serif';
+  var FONT_MONO = '"SF Mono", "Cascadia Mono", "Consolas", "Noto Sans Mono", "Liberation Mono", monospace';
+
+  var C_OUTER = "#000000";
+  var C_WHITE = "#FFFFFF";
+  var C_TEXT = "#F8FAFC";
+  var C_SLATE = "#94A3B8";
+  var C_DIM = "#64748B";
+
+  /* Before（优化前：低对比暖灰 + 哑光珊瑚） */
+  var C_BEF_BG0 = "#191617";
+  var C_BEF_BG1 = "#121011";
+  var C_BEF_CORAL = "#C96F66";
+  var C_BEF_LIGHT = "#D9948C";
+  var C_BEF_TEXT = "#D6C5C2";
+  var C_BEF_AXIS = "#857673";
+
+  /* After（优化后：深海军蓝 + 锐利翡翠/冰青） */
+  var C_AFT_BG0 = "#070E1C";
+  var C_AFT_BG1 = "#040812";
+  var C_AFT_EMR = "#2FD496";
+  var C_AFT_CYAN = "#38BDF8";
+  var C_AFT_AXIS = "#7DA0C4";
+
+  /* ---------- 纯函数时间与伪随机原语 ---------- */
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) {
+    if (!(b > a)) return t >= b ? 1 : 0;
+    return clamp((t - a) / (b - a), 0, 1);
+  }
+  function easeOutCubic(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 3); }
+  function easeInOutCubic(u) {
+    u = clamp(u, 0, 1);
+    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  }
+  function hash(i) {
+    var x = Math.sin(i * 127.1 + 311.7) * 43758.5453123;
+    return x - Math.floor(x);
+  }
+
+  /* ---------- 视口与同源坐标系几何（1640x860 居中于 1920x1080，左右严格对称） ---------- */
+  var VP = { x: 140, y: 124, w: 1640, h: 860, r: 24 };
+  var PLOT = {
+    x0: VP.x + 104,
+    x1: VP.x + VP.w - 104,
+    y0: VP.y + 186,
+    y1: VP.y + VP.h - 134
+  };
+  PLOT.w = PLOT.x1 - PLOT.x0;
+  PLOT.h = PLOT.y1 - PLOT.y0;
+
+  function toPlotX(u) { return PLOT.x0 + u * PLOT.w; }
+  function toPlotY(v) { return PLOT.y1 - v * PLOT.h; }
+
+  /* ---------- 同源基础曲线：7 控制点 Catmull-Rom -> 精确三次贝塞尔分段 ---------- */
+  var KNOTS = [
+    { u: 0.00, v: 0.24 },
+    { u: 0.15, v: 0.49, tag: "P1 · 0.49", above: true },
+    { u: 0.30, v: 0.33, tag: "P2 · 0.33", above: false },
+    { u: 0.56, v: 0.78, tag: "P3 · 0.78", above: true },
+    { u: 0.71, v: 0.58, tag: "P4 · 0.58", above: false },
+    { u: 0.86, v: 0.91, tag: "PEAK · 0.91", above: true },
+    { u: 1.00, v: 0.72 }
+  ];
+
+  /* 预计算三次贝塞尔段（加载时算一次，供绘制与精确求值共享） */
+  var SEGMENTS = [];
+  (function buildSpline() {
+    var tension = 0.5;
+    for (var i = 0; i < KNOTS.length - 1; i++) {
+      var p0 = KNOTS[Math.max(0, i - 1)];
+      var p1 = KNOTS[i];
+      var p2 = KNOTS[i + 1];
+      var p3 = KNOTS[Math.min(KNOTS.length - 1, i + 2)];
+
+      var du1 = (p2.u - p0.u) * tension / 3;
+      var dv1 = (p2.v - p0.v) * tension / 3;
+      var du2 = (p3.u - p1.u) * tension / 3;
+      var dv2 = (p3.v - p1.v) * tension / 3;
+
+      SEGMENTS.push({
+        u0: p1.u, v0: p1.v,
+        cu1: p1.u + du1, cv1: p1.v + dv1,
+        cu2: p2.u - du2, cv2: p2.v - dv2,
+        u1: p2.u, v1: p2.v
+      });
+    }
+  })();
+
+  /* 对任意水平归一化坐标 u ∈ [0, 1]，解析求解对应贝塞尔段上的精确纵坐标 v(u) */
+  function evalSplineV(u) {
+    u = clamp(u, 0, 1);
+    var seg = SEGMENTS[SEGMENTS.length - 1];
+    for (var i = 0; i < SEGMENTS.length; i++) {
+      if (u <= SEGMENTS[i].u1 + 1e-9) {
+        seg = SEGMENTS[i];
+        break;
+      }
+    }
+    /* 单调 X(s) 上 24 步二分求解 s，纯函数确定性精确到 1e-7 */
+    var lo = 0, hi = 1;
+    for (var k = 0; k < 24; k++) {
+      var s = (lo + hi) * 0.5;
+      var m = 1 - s;
+      var us = m * m * m * seg.u0 + 3 * m * m * s * seg.cu1 + 3 * m * s * s * seg.cu2 + s * s * s * seg.u1;
+      if (us < u) lo = s;
+      else hi = s;
+    }
+    var sf = (lo + hi) * 0.5;
+    var mf = 1 - sf;
+    return mf * mf * mf * seg.v0 + 3 * mf * mf * sf * seg.cv1 + 3 * mf * sf * sf * seg.cv2 + sf * sf * sf * seg.v1;
+  }
+
+  /* 预计算 Before 的低分辨率阶梯量化样本与确定性散点噪声（无 Math.random） */
+  var STEP_N = 19;
+  var BEFORE_STEPS = [];
+  for (var si = 0; si <= STEP_N; si++) {
+    var su = si / STEP_N;
+    var rawV = evalSplineV(su);
+    /* 低精度 8 级量化 + 确定性抖动偏移 */
+    var jitter = (hash(si * 7.3 + 2.1) - 0.5) * 0.13;
+    var quant = Math.round((rawV + jitter) * 9) / 9;
+    BEFORE_STEPS.push({ u: su, v: clamp(quant, 0.08, 0.96), exactV: rawV });
+  }
+
+  var SCATTER_PTS = [];
+  for (var qi = 0; qi < 56; qi++) {
+    var qU = 0.02 + 0.96 * hash(qi * 13.7 + 4.3);
+    var baseV = evalSplineV(qU);
+    var spread = (hash(qi * 29.1 + 9.7) - 0.5) * 0.24;
+    var qR = 2.0 + hash(qi * 5.9 + 1.1) * 2.4;
+    SCATTER_PTS.push({ u: qU, v: clamp(baseV + spread, 0.05, 0.97), r: qR });
+  }
+
+  /* ---------- 分割线位置纯函数 splitFracAt(t) ∈ [0.20, 0.80] ---------- */
+  function splitFracAt(t) {
+    if (t <= 1.00) return 0.50;
+    if (t <= 2.60) return lerp(0.50, 0.80, easeInOutCubic(span(t, 1.00, 2.60)));
+    if (t <= 4.50) return lerp(0.80, 0.20, easeInOutCubic(span(t, 2.60, 4.50)));
+    if (t <= 5.35) return lerp(0.20, 0.38, easeInOutCubic(span(t, 4.50, 5.35)));
+    return 0.38;
+  }
+
+  function splitVelAt(t) {
+    var dt = 0.01;
+    var a = splitFracAt(Math.max(0, t - dt));
+    var b = splitFracAt(Math.min(6.2, t + dt));
+    return (b - a) / (2 * dt);
+  }
+
+  /* ---------- Canvas 绘图工具 ---------- */
+  var cv = document.getElementById("stage");
+  var ctx = cv.getContext("2d");
+
+  function rrect(x, y, w, h, r) {
+    var rr = Math.min(r, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function resetShadow() {
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+  }
+
+  /* ---------- 同源底层坐标系网格（Before 与 After 完全重合对齐） ---------- */
+  function drawSharedGrid(isAfter) {
+    var hLines = 5;  /* 0.0, 0.25, 0.50, 0.75, 1.00 */
+    var vLines = 5;  /* 0.0s, 1.2s, 2.4s, 3.6s, 4.8s, 6.0s —— 完美避让 20%/38%/50%/80% 停驻点 */
+
+    /* After 额外绘制极细次级辅助网格 */
+    if (isAfter) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.045)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var subV = 0; subV <= vLines * 4; subV++) {
+        var sx = toPlotX(subV / (vLines * 4));
+        ctx.moveTo(sx + 0.5, PLOT.y0);
+        ctx.lineTo(sx + 0.5, PLOT.y1);
+      }
+      for (var subH = 0; subH <= hLines * 2; subH++) {
+        var sy = toPlotY(subH / (hLines * 2));
+        ctx.moveTo(PLOT.x0, sy + 0.5);
+        ctx.lineTo(PLOT.x1, sy + 0.5);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* 主网格线（Before 低对比暖灰虚线 vs After 锐利几何实线） */
+    ctx.save();
+    if (!isAfter) {
+      ctx.setLineDash([5, 7]);
+      ctx.strokeStyle = "rgba(214, 197, 194, 0.11)";
+      ctx.lineWidth = 1;
+    } else {
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.15)";
+      ctx.lineWidth = 1;
+    }
+
+    ctx.beginPath();
+    for (var hi = 0; hi < hLines; hi++) {
+      var fy = hi / (hLines - 1);
+      var gy = Math.round(toPlotY(fy)) + 0.5;
+      ctx.moveTo(PLOT.x0, gy);
+      ctx.lineTo(PLOT.x1, gy);
+    }
+    for (var vi = 0; vi <= vLines; vi++) {
+      var fx = vi / vLines;
+      var gx = Math.round(toPlotX(fx)) + 0.5;
+      ctx.moveTo(gx, PLOT.y0);
+      ctx.lineTo(gx, PLOT.y1);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    /* 底轴基准线 */
+    ctx.beginPath();
+    ctx.moveTo(PLOT.x0, PLOT.y1 + 0.5);
+    ctx.lineTo(PLOT.x1, PLOT.y1 + 0.5);
+    ctx.strokeStyle = isAfter ? "rgba(47, 212, 150, 0.42)" : "rgba(214, 197, 194, 0.24)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    /* Y 轴刻度文字 */
+    ctx.font = "600 13px " + FONT_MONO;
+    ctx.fillStyle = isAfter ? C_AFT_AXIS : C_BEF_AXIS;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (var yi = 0; yi < hLines; yi++) {
+      var val = yi / (hLines - 1);
+      ctx.fillText(val.toFixed(2), PLOT.x0 - 18, toPlotY(val));
+    }
+
+    /* X 轴时间刻度文字 */
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    for (var xi = 0; xi <= vLines; xi++) {
+      var tx = toPlotX(xi / vLines);
+      var sec = (xi / vLines) * 6.0;
+      ctx.fillText(sec.toFixed(1) + "s", tx, PLOT.y1 + 14);
+    }
+
+    ctx.restore();
+  }
+
+  /* ---------- 绘制左侧层：优化前 · BEFORE（低分辨率阶梯折线 + 噪声散点） ---------- */
+  function drawBeforeLayer(splitX) {
+    ctx.save();
+    /* 严格裁切至 [VP.x, splitX] 且保留外视口圆角 */
+    rrect(VP.x, VP.y, VP.w, VP.h, VP.r);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.rect(VP.x, VP.y, Math.max(0, splitX - VP.x), VP.h);
+    ctx.clip();
+
+    /* 暖灰低对比渐变底面 */
+    var bg = ctx.createLinearGradient(VP.x, VP.y, VP.x, VP.y + VP.h);
+    bg.addColorStop(0, C_BEF_BG0);
+    bg.addColorStop(1, C_BEF_BG1);
+    ctx.fillStyle = bg;
+    ctx.fillRect(VP.x, VP.y, VP.w, VP.h);
+
+    /* 柔和哑光珊瑚残雾 */
+    var mist = ctx.createRadialGradient(VP.x + VP.w * 0.28, VP.y + VP.h * 0.52, 40, VP.x + VP.w * 0.28, VP.y + VP.h * 0.52, 640);
+    mist.addColorStop(0, "rgba(201, 111, 102, 0.08)");
+    mist.addColorStop(1, "rgba(201, 111, 102, 0)");
+    ctx.fillStyle = mist;
+    ctx.fillRect(VP.x, VP.y, VP.w, VP.h);
+
+    /* 同源网格（低对比暖灰版） */
+    drawSharedGrid(false);
+
+    /* 淡噪声散点（围绕真值散布，呈现采样抖动） */
+    ctx.save();
+    for (var i = 0; i < SCATTER_PTS.length; i++) {
+      var sp = SCATTER_PTS[i];
+      ctx.beginPath();
+      ctx.arc(toPlotX(sp.u), toPlotY(sp.v), sp.r, 0, TAU);
+      ctx.fillStyle = "rgba(217, 148, 140, 0.34)";
+      ctx.fill();
+    }
+    ctx.restore();
+
+    /* 阶梯折线下方低饱和平涂面积 */
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(toPlotX(BEFORE_STEPS[0].u), PLOT.y1);
+    ctx.lineTo(toPlotX(BEFORE_STEPS[0].u), toPlotY(BEFORE_STEPS[0].v));
+    for (var j = 1; j < BEFORE_STEPS.length; j++) {
+      var prev = BEFORE_STEPS[j - 1];
+      var cur = BEFORE_STEPS[j];
+      ctx.lineTo(toPlotX(cur.u), toPlotY(prev.v));
+      ctx.lineTo(toPlotX(cur.u), toPlotY(cur.v));
+    }
+    ctx.lineTo(toPlotX(1), PLOT.y1);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(201, 111, 102, 0.09)";
+    ctx.fill();
+
+    /* 误差偏离短须（直观呈现量化阶梯与真实信号偏差） */
+    ctx.strokeStyle = "rgba(201, 111, 102, 0.26)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (var e = 1; e < BEFORE_STEPS.length - 1; e++) {
+      var st = BEFORE_STEPS[e];
+      var ex = toPlotX(st.u);
+      ctx.moveTo(ex, toPlotY(st.v));
+      ctx.lineTo(ex, toPlotY(st.exactV));
+    }
+    ctx.stroke();
+
+    /* 低分辨率阶梯主折线 */
+    ctx.beginPath();
+    ctx.moveTo(toPlotX(BEFORE_STEPS[0].u), toPlotY(BEFORE_STEPS[0].v));
+    for (var k = 1; k < BEFORE_STEPS.length; k++) {
+      var p = BEFORE_STEPS[k - 1];
+      var c = BEFORE_STEPS[k];
+      ctx.lineTo(toPlotX(c.u), toPlotY(p.v));
+      ctx.lineTo(toPlotX(c.u), toPlotY(c.v));
+    }
+    ctx.strokeStyle = C_BEF_CORAL;
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = "miter";
+    ctx.stroke();
+
+    /* 粗糙空心方形阶梯采样点 */
+    for (var m = 0; m < BEFORE_STEPS.length; m++) {
+      var pt = BEFORE_STEPS[m];
+      var px = toPlotX(pt.u);
+      var py = toPlotY(pt.v);
+      ctx.fillStyle = C_BEF_BG0;
+      ctx.fillRect(px - 3.5, py - 3.5, 7, 7);
+      ctx.strokeStyle = C_BEF_LIGHT;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(px - 3.5, py - 3.5, 7, 7);
+    }
+    ctx.restore();
+
+    /* 左上角详细状态徽章（固定宽度 < 260px，20% 处绝不与分割线碰撞） */
+    var bText = "24 FPS · 阶梯抖动 · 仅估算";
+    ctx.font = "600 14px " + FONT_UI;
+    var bw = ctx.measureText(bText).width + 38;
+    var bx = VP.x + 32;
+    var by = VP.y + 82;
+    rrect(bx, by, bw, 36, 10);
+    ctx.fillStyle = "rgba(201, 111, 102, 0.14)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(201, 111, 102, 0.34)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(bx + 15, by + 18, 4, 0, TAU);
+    ctx.fillStyle = C_BEF_CORAL;
+    ctx.fill();
+
+    ctx.fillStyle = C_BEF_TEXT;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(bText, bx + 26, by + 18.5);
+
+    /* 左下角误差遥测读数（精炼紧凑，宽度 < 245px，20% 处绝不裁切） */
+    ctx.font = "600 13px " + FONT_MONO;
+    ctx.fillStyle = C_BEF_AXIS;
+    ctx.textAlign = "left";
+    ctx.fillText("ERR ±14.2%  ·  JITTER 18.4 ms", VP.x + 32, VP.y + VP.h - 38);
+
+    ctx.restore();
+  }
+
+  /* ---------- 绘制右侧层：优化后 · AFTER（丝滑三次贝塞尔 + 翡翠冰青渐变面积 + 发光拐点针） ---------- */
+  function drawAfterLayer(splitX) {
+    ctx.save();
+    /* 严格裁切至 [splitX, VP.x + VP.w] 且保留外视口圆角 */
+    rrect(VP.x, VP.y, VP.w, VP.h, VP.r);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.rect(splitX, VP.y, Math.max(0, VP.x + VP.w - splitX), VP.h);
+    ctx.clip();
+
+    /* 深海军蓝精密底面 */
+    var bg = ctx.createLinearGradient(VP.x, VP.y, VP.x, VP.y + VP.h);
+    bg.addColorStop(0, C_AFT_BG0);
+    bg.addColorStop(1, C_AFT_BG1);
+    ctx.fillStyle = bg;
+    ctx.fillRect(VP.x, VP.y, VP.w, VP.h);
+
+    /* 翡翠与冰青环境深度光晕 */
+    var glow1 = ctx.createRadialGradient(VP.x + VP.w * 0.72, VP.y + VP.h * 0.34, 40, VP.x + VP.w * 0.72, VP.y + VP.h * 0.34, 720);
+    glow1.addColorStop(0, "rgba(47, 212, 150, 0.13)");
+    glow1.addColorStop(0.55, "rgba(56, 189, 248, 0.06)");
+    glow1.addColorStop(1, "rgba(4, 8, 18, 0)");
+    ctx.fillStyle = glow1;
+    ctx.fillRect(VP.x, VP.y, VP.w, VP.h);
+
+    /* 同源网格（锐利高精几何版） */
+    drawSharedGrid(true);
+
+    /* 构造丝滑三次贝塞尔路径复用函数 */
+    function traceSmoothCurve() {
+      ctx.moveTo(toPlotX(SEGMENTS[0].u0), toPlotY(SEGMENTS[0].v0));
+      for (var i = 0; i < SEGMENTS.length; i++) {
+        var s = SEGMENTS[i];
+        ctx.bezierCurveTo(
+          toPlotX(s.cu1), toPlotY(s.cv1),
+          toPlotX(s.cu2), toPlotY(s.cv2),
+          toPlotX(s.u1), toPlotY(s.v1)
+        );
+      }
+    }
+
+    /* 1. 翡翠-冰青发光渐变面积填充 */
+    ctx.save();
+    ctx.beginPath();
+    traceSmoothCurve();
+    ctx.lineTo(PLOT.x1, PLOT.y1);
+    ctx.lineTo(PLOT.x0, PLOT.y1);
+    ctx.closePath();
+    var areaGrad = ctx.createLinearGradient(0, PLOT.y0, 0, PLOT.y1);
+    areaGrad.addColorStop(0, "rgba(47, 212, 150, 0.34)");
+    areaGrad.addColorStop(0.48, "rgba(56, 189, 248, 0.14)");
+    areaGrad.addColorStop(1, "rgba(7, 14, 28, 0.0)");
+    ctx.fillStyle = areaGrad;
+    ctx.fill();
+    ctx.restore();
+
+    /* 2. 外层柔和能量光带 */
+    ctx.save();
+    ctx.beginPath();
+    traceSmoothCurve();
+    var lineGrad = ctx.createLinearGradient(PLOT.x0, 0, PLOT.x1, 0);
+    lineGrad.addColorStop(0, C_AFT_EMR);
+    lineGrad.addColorStop(0.55, C_AFT_CYAN);
+    lineGrad.addColorStop(1, C_AFT_EMR);
+    ctx.strokeStyle = lineGrad;
+    ctx.lineWidth = 10;
+    ctx.globalAlpha = 0.22;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    /* 3. 刀锋级丝滑主曲线 */
+    ctx.globalAlpha = 1;
+    ctx.shadowColor = "rgba(56, 189, 248, 0.52)";
+    ctx.shadowBlur = 16;
+    ctx.lineWidth = 3.8;
+    ctx.stroke();
+    resetShadow();
+
+    /* 4. 顶沿高亮芯线 */
+    ctx.strokeStyle = "rgba(248, 250, 252, 0.55)";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.restore();
+
+    /* 5. 发光精密拐点标注针（随分割线与手柄安全净空渐显，零裁切零遮挡） */
+    var handleCy = VP.y + VP.h * 0.5;
+    for (var pi = 0; pi < KNOTS.length; pi++) {
+      var kn = KNOTS[pi];
+      if (!kn.tag) continue;
+      var kx = toPlotX(kn.u);
+      var ky = toPlotY(kn.v);
+      var reveal = easeOutCubic(clamp((kx - splitX) / 76, 0, 1));
+      var pinColor = kn.u > 0.75 ? C_AFT_EMR : C_AFT_CYAN;
+
+      /* 垂直激光落线至底轴 */
+      var dropGrad = ctx.createLinearGradient(kx, ky, kx, PLOT.y1);
+      dropGrad.addColorStop(0, kn.u > 0.75 ? "rgba(47, 212, 150, 0.55)" : "rgba(56, 189, 248, 0.48)");
+      dropGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.beginPath();
+      ctx.moveTo(kx, ky + 9);
+      ctx.lineTo(kx, PLOT.y1);
+      ctx.strokeStyle = dropGrad;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      /* 外晕环 + 实心亮核 */
+      ctx.beginPath();
+      ctx.arc(kx, ky, 13 + 3 * reveal, 0, TAU);
+      ctx.fillStyle = kn.u > 0.75
+        ? "rgba(47, 212, 150, " + (0.20 * reveal).toFixed(3) + ")"
+        : "rgba(56, 189, 248, " + (0.18 * reveal).toFixed(3) + ")";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(kx, ky, 6.2, 0, TAU);
+      ctx.fillStyle = pinColor;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(kx, ky, 2.8, 0, TAU);
+      ctx.fillStyle = C_WHITE;
+      ctx.fill();
+
+      /* 迷你坐标标签胶囊：左沿彻底越过分割线且远离拖动手柄才淡入，杜绝半裁与遮挡 */
+      ctx.save();
+      ctx.font = "600 12px " + FONT_MONO;
+      var tw = ctx.measureText(kn.tag).width + 20;
+      var th = 26;
+      var tagY = kn.above ? (ky - 42) : (ky + 18);
+      var tagX = clamp(kx - tw * 0.5, PLOT.x0 + 4, PLOT.x1 - tw - 4);
+      var clearSplit = easeOutCubic(span(tagX - splitX, 14, 62));
+      var distHandle = Math.hypot((tagX + tw * 0.5) - splitX, (tagY + th * 0.5) - handleCy);
+      var clearHandle = easeOutCubic(span(distHandle, 70, 112));
+      var tagAlpha = clearSplit * clearHandle;
+
+      if (tagAlpha > 0.02) {
+        ctx.globalAlpha = tagAlpha;
+        rrect(tagX, tagY, tw, th, 8);
+        ctx.fillStyle = "rgba(7, 14, 28, 0.90)";
+        ctx.fill();
+        ctx.strokeStyle = kn.u > 0.75 ? "rgba(47, 212, 150, 0.55)" : "rgba(56, 189, 248, 0.45)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = kn.u > 0.75 ? C_AFT_EMR : C_TEXT;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(kn.tag, tagX + tw * 0.5, tagY + th * 0.5 + 0.5);
+      }
+      ctx.restore();
+    }
+
+    /* 右上角详细状态徽章（右对齐且宽度 < 292px，80% 处绝不与分割线碰撞） */
+    var aText = "60 FPS · 纯函数 f(t) · 比特级复现";
+    ctx.font = "600 14px " + FONT_UI;
+    var aw = ctx.measureText(aText).width + 38;
+    var ax = VP.x + VP.w - 32 - aw;
+    var ay = VP.y + 82;
+    rrect(ax, ay, aw, 36, 10);
+    ctx.fillStyle = "rgba(47, 212, 150, 0.14)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(47, 212, 150, 0.44)";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(ax + 15, ay + 18, 4, 0, TAU);
+    ctx.shadowColor = "rgba(47, 212, 150, 0.85)";
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = C_AFT_EMR;
+    ctx.fill();
+    resetShadow();
+
+    ctx.fillStyle = C_TEXT;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(aText, ax + 26, ay + 18.5);
+
+    /* 右下角零误差遥测读数（精炼紧凑，宽度 < 245px，80% 处绝不裁切） */
+    ctx.font = "600 13px " + FONT_MONO;
+    ctx.fillStyle = C_AFT_EMR;
+    ctx.textAlign = "right";
+    ctx.fillText("JITTER 0.00 ms  ·  SHA-256 100%", VP.x + VP.w - 32, VP.y + VP.h - 38);
+
+    ctx.restore();
+  }
+
+  /* ---------- 顶角固定 BEFORE / AFTER 标签（永不与 [20%, 80%] 分割线相撞） ---------- */
+  function drawCornerLabels() {
+    ctx.save();
+    ctx.font = "700 13px " + FONT_MONO;
+    ctx.textBaseline = "middle";
+
+    /* 左上角 BEFORE 胶囊 */
+    var befLbl = "优化前 · BEFORE";
+    var blw = ctx.measureText(befLbl).width + 34;
+    var blx = VP.x + 32;
+    var bly = VP.y + 30;
+    rrect(blx, bly, blw, 36, 999);
+    ctx.fillStyle = "rgba(25, 22, 23, 0.88)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(201, 111, 102, 0.45)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = C_BEF_LIGHT;
+    ctx.textAlign = "center";
+    ctx.fillText(befLbl, blx + blw * 0.5, bly + 18.5);
+
+    /* 右上角 AFTER 胶囊 */
+    var aftLbl = "优化后 · AFTER";
+    var alw = ctx.measureText(aftLbl).width + 34;
+    var alx = VP.x + VP.w - 32 - alw;
+    var aly = VP.y + 30;
+    rrect(alx, aly, alw, 36, 999);
+    ctx.fillStyle = "rgba(7, 14, 28, 0.88)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(47, 212, 150, 0.58)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = C_AFT_EMR;
+    ctx.textAlign = "center";
+    ctx.fillText(aftLbl, alx + alw * 0.5, aly + 18.5);
+
+    ctx.restore();
+  }
+
+  /* ---------- 刀锋垂直分割线、曲线交点亮珠与中央圆形拖动手柄（◀  ▶） ---------- */
+  function drawSplitHandle(t, splitX) {
+    var speed = Math.min(1, Math.abs(splitVelAt(t)) * 1.45);
+    var cy = VP.y + VP.h * 0.5;
+
+    /* 视口内裁切绘制刀锋竖线 */
+    ctx.save();
+    rrect(VP.x, VP.y, VP.w, VP.h, VP.r);
+    ctx.clip();
+
+    /* 外围柔光束 */
+    ctx.beginPath();
+    ctx.moveTo(splitX, VP.y);
+    ctx.lineTo(splitX, VP.y + VP.h);
+    ctx.strokeStyle = "rgba(56, 189, 248, " + (0.20 + 0.24 * speed).toFixed(3) + ")";
+    ctx.lineWidth = 8 + 4 * speed;
+    ctx.stroke();
+
+    /* 2px 纯白锐利中轴线 */
+    ctx.beginPath();
+    ctx.moveTo(splitX, VP.y);
+    ctx.lineTo(splitX, VP.y + VP.h);
+    ctx.strokeStyle = C_WHITE;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    /* 曲线交点实时追踪光珠（证明两侧对齐到同一条底层函数） */
+    if (splitX >= PLOT.x0 && splitX <= PLOT.x1) {
+      var uCur = (splitX - PLOT.x0) / PLOT.w;
+      var iy = toPlotY(evalSplineV(uCur));
+      ctx.beginPath();
+      ctx.arc(splitX, iy, 12, 0, TAU);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(splitX, iy, 5, 0, TAU);
+      ctx.fillStyle = C_WHITE;
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    /* 中央圆形拖动手柄（◀  ▶） */
+    var gripR = 32 + 2.5 * speed;
+    ctx.save();
+    ctx.translate(splitX, cy);
+
+    /* 运动激活光环 */
+    ctx.beginPath();
+    ctx.arc(0, 0, gripR + 10 + 4 * speed, 0, TAU);
+    ctx.fillStyle = "rgba(56, 189, 248, " + (0.10 + 0.16 * speed).toFixed(3) + ")";
+    ctx.fill();
+
+    /* 深曜石质感圆盘 + 纯白外圈 */
+    ctx.beginPath();
+    ctx.arc(0, 0, gripR, 0, TAU);
+    ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
+    ctx.fillStyle = C_AFT_BG0;
+    ctx.fill();
+    resetShadow();
+
+    ctx.strokeStyle = C_WHITE;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    /* 矢量 ◀ 与 ▶ 三角箭头（跨平台 100% 居中锐利） */
+    ctx.fillStyle = C_WHITE;
+    /* 左箭头 ◀ */
+    ctx.beginPath();
+    ctx.moveTo(-16, 0);
+    ctx.lineTo(-7.5, -6.5);
+    ctx.lineTo(-7.5, 6.5);
+    ctx.closePath();
+    ctx.fill();
+    /* 右箭头 ▶ */
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(7.5, -6.5);
+    ctx.lineTo(7.5, 6.5);
+    ctx.closePath();
+    ctx.fill();
+
+    /* 中心微竖线 */
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.lineTo(0, 8);
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /* ---------- 外框页眉与底部微字遥测 ---------- */
+  function drawOuterFrameChrome(t, splitFrac) {
+    var enter = easeOutCubic(span(t, 0.0, 0.42));
+    var befPct = Math.round(splitFrac * 100);
+    var aftPct = 100 - befPct;
+
+    ctx.save();
+    ctx.globalAlpha = enter;
+
+    /* 左上主标 */
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.font = "600 13px " + FONT_MONO;
+    ctx.fillStyle = C_DIM;
+    ctx.fillText("HOWL ENGINE  ·  BEFORE / AFTER SPLIT WIPE", VP.x + 2, 52);
+
+    ctx.font = "700 28px " + FONT_UI;
+    ctx.fillStyle = C_TEXT;
+    ctx.fillText("同源坐标系双层裁切对比", VP.x, 86);
+
+    /* 右上实时占比指示条（纯等宽数字防跳动） */
+    ctx.textAlign = "right";
+    ctx.font = "600 14px " + FONT_MONO;
+    var rightText = "BEFORE " + (befPct < 10 ? "0" : "") + befPct + "%   |   " + (aftPct < 10 ? "0" : "") + aftPct + "% AFTER";
+    ctx.fillStyle = C_SLATE;
+    ctx.fillText(rightText, VP.x + VP.w, 84);
+
+    /* 迷你双向比例进度线 */
+    var barW = 240;
+    var barX = VP.x + VP.w - barW;
+    var barY = 56;
+    rrect(barX, barY, barW, 4, 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+    ctx.fill();
+    rrect(barX, barY, barW * splitFrac, 4, 2);
+    ctx.fillStyle = C_BEF_CORAL;
+    ctx.fill();
+    rrect(barX + barW * splitFrac, barY, barW * (1 - splitFrac), 4, 2);
+    ctx.fillStyle = C_AFT_EMR;
+    ctx.fill();
+
+    /* 底部极简信息行 */
+    ctx.textAlign = "left";
+    ctx.font = "500 13px " + FONT_UI;
+    ctx.fillStyle = C_DIM;
+    ctx.fillText("同一底层三次贝塞尔函数与同源网格 · 精确 ctx.clip() 动态分屏揭示", VP.x + 2, 1026);
+
+    ctx.textAlign = "right";
+    ctx.font = "600 13px " + FONT_MONO;
+    ctx.fillText("1920 × 1080  ·  60 FPS  ·  PURE f(t)", VP.x + VP.w, 1026);
+
+    ctx.restore();
+  }
+
+  /* ---------- 主纯函数渲染入口：画面 = f(t) ---------- */
+  window.reelDraw = function (t) {
+    t = clamp(Number(t) || 0, 0, window.REEL.duration);
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.setLineDash([]);
+    resetShadow();
+    ctx.clearRect(0, 0, W, H);
+
+    /* 纯黑外框底 */
+    ctx.fillStyle = C_OUTER;
+    ctx.fillRect(0, 0, W, H);
+
+    var enterU = easeOutCubic(span(t, 0.0, 0.44));
+    var splitFrac = splitFracAt(t);
+    var splitX = VP.x + VP.w * splitFrac;
+
+    drawOuterFrameChrome(t, splitFrac);
+
+    /* 主对比视口（入场微缩放） */
+    ctx.save();
+    ctx.globalAlpha = enterU;
+    var sc = lerp(0.982, 1.0, enterU);
+    ctx.translate(W * 0.5, VP.y + VP.h * 0.5);
+    ctx.scale(sc, sc);
+    ctx.translate(-W * 0.5, -(VP.y + VP.h * 0.5));
+
+    /* 左侧优化前层 + 右侧优化后层，精确拼合于 splitX */
+    drawBeforeLayer(splitX);
+    drawAfterLayer(splitX);
+
+    /* 视口发丝外边框 */
+    rrect(VP.x, VP.y, VP.w, VP.h, VP.r);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    /* 顶角 BEFORE / AFTER 固定标签（永不与分割线碰撞） */
+    drawCornerLabels();
+
+    /* 分割竖线与圆形拖动手柄 */
+    drawSplitHandle(t, splitX);
+
+    ctx.restore();
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

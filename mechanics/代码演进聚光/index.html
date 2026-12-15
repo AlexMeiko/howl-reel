@@ -1,0 +1,1165 @@
+<!doctype html>
+<!--
+  配色说明：本文件硬编码了 15 个颜色（纯黑 OLED 棚拍底 #000000 + 黑曜石编辑器 #0D1117/#161B22 + 现代语法与聚光高亮色）。
+  配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
+  分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
+  哪些会随明度变、哪些不会：见 ../THEMING.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>代码演进聚光 · Code Diff &amp; Spotlight</title>
+<script>
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = {
+      duration: 7.0,
+      fps: (q > 0 && q <= 60) ? Math.round(q) : 60,
+      width: 1920,
+      height: 1080,
+      probeAt: [0.8, 2.4, 3.3, 4.6, 6.2]
+    };
+  })();
+</script>
+<style>
+  html, body { margin: 0; padding: 0; background: #000000; overflow: hidden; }
+  .stage {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #000000;
+  }
+  .stage canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" width="1920" height="1080"></canvas></div>
+<script>
+(function () {
+  "use strict";
+
+  /* ==========================================================================
+     代码演进与聚光高亮（Code Diff & Spotlight）
+     画面 = f(t)，100% 纯函数确定性绘制（1920×1080 @ 60fps Canvas）。
+     - 0.0–1.5s：黑曜石 IDE 展示 8 行非确定性逐帧累加代码
+     - 1.5–3.4s：Magic-Move 平滑 Diff（删除行珊瑚红划线折叠 h: 44→0，
+                 保留行连续插值滑移至新行槽，3 行纯函数代码翡翠绿展开 h: 0→44）
+     - 3.4–5.4s：聚光高亮聚焦核心 3 行（其余行降至 26%），IDE 丝滑左移，
+                 右侧呼出深色玻璃批注卡与直角引线
+     - 5.4–7.0s：聚光柔缓退场，IDE 回正，底部状态栏切换为翡翠绿终检通过并定格
+     ========================================================================== */
+
+  var cv = document.getElementById("cv");
+  var ctx = cv.getContext("2d");
+  var W = 1920, H = 1080;
+
+  var FONT_UI = '"SF Pro Display", "PingFang SC", "Segoe UI", "Microsoft YaHei UI", "Noto Sans CJK SC", "Liberation Sans", sans-serif';
+  var FONT_MONO = '"SF Mono", "Cascadia Mono", "Consolas", "Noto Sans Mono", "Liberation Mono", monospace';
+
+  /* ---------- 配色常量（A 类：改这里即可整套换肤） ---------- */
+  var C_BG        = "#000000";
+  var C_IDE_BG    = "#0D1117";
+  var C_CHROME    = "#161B22";
+  var C_CARD_BG   = "#11161F";
+  var C_BORDER    = "#30363D";
+  var C_CYAN      = "#79C0FF";
+  var C_VIOLET    = "#D2A8FF";
+  var C_EMERALD   = "#3FB950";
+  var C_CORAL     = "#F85149";
+  var C_AMBER     = "#E3B341";
+  var C_WHITE     = "#E6EDF3";
+  var C_MUTED     = "#8B949E";
+  var C_SUBTLE    = "#6E7681";
+  var C_GUTTER    = "#484F58";
+  var C_RULE      = "#21262D";
+
+  /* ---------- 纯函数时间与缓动原语 ---------- */
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) {
+    if (!(b > a)) return t >= b ? 1 : 0;
+    return clamp((t - a) / (b - a), 0, 1);
+  }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function cubicInOut(u) {
+    u = clamp(u, 0, 1);
+    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  }
+  function quadOut(u) { u = clamp(u, 0, 1); return 1 - (1 - u) * (1 - u); }
+  function rgba(hex, a) {
+    var h = hex.charAt(0) === "#" ? hex.slice(1) : hex;
+    var r = parseInt(h.slice(0, 2), 16);
+    var g = parseInt(h.slice(2, 4), 16);
+    var b = parseInt(h.slice(4, 6), 16);
+    return "rgba(" + r + "," + g + "," + b + "," + clamp(a, 0, 1).toFixed(4) + ")";
+  }
+
+  /* ---------- 几何绘图原语 ---------- */
+  function roundRect(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function topRoundRect(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h));
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
+  }
+  function bottomRoundRect(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h));
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y);
+    ctx.closePath();
+  }
+
+  /* ---------- 统一代码行模型（预分词，零每帧正则） ----------
+     kind:
+       "keep" — 始终保留（平滑滑移至新行号槽）
+       "del"  — 1.5–3.4s 珊瑚红划线并平滑折叠（h: 44 → 0）
+       "add"  — 1.5–3.4s 翡翠绿平滑展开（h: 0 → 44），随后进入聚光区
+  */
+  var ROW_H = 44;
+  var CODE_FS = 22;
+
+  var ROWS = [
+    {
+      kind: "keep", oldNo: 1, newNo: 1, focus: false,
+      tokens: [{ t: "// 啸月 · Howl — 确定性渲染入口", c: C_MUTED }]
+    },
+    {
+      kind: "keep", oldNo: 2, newNo: 2, focus: false,
+      tokens: [
+        { t: "const ", c: C_VIOLET },
+        { t: "stage", c: C_WHITE },
+        { t: " = ", c: C_MUTED },
+        { t: "createStage", c: C_CYAN },
+        { t: "(", c: C_WHITE },
+        { t: "1920", c: C_AMBER },
+        { t: ", ", c: C_WHITE },
+        { t: "1080", c: C_AMBER },
+        { t: ");", c: C_WHITE }
+      ]
+    },
+    {
+      kind: "keep", oldNo: 3, newNo: 3, focus: false,
+      tokens: [
+        { t: "const ", c: C_VIOLET },
+        { t: "{ quintOut, span, lerp } = ", c: C_WHITE },
+        { t: "Howl", c: C_CYAN },
+        { t: ";", c: C_WHITE }
+      ]
+    },
+    {
+      kind: "keep", oldNo: 4, newNo: 4, focus: false,
+      tokens: []
+    },
+    {
+      kind: "del", oldNo: 5, newNo: null, focus: false,
+      tokens: [
+        { t: "let ", c: C_VIOLET },
+        { t: "x", c: C_WHITE },
+        { t: " = ", c: C_MUTED },
+        { t: "0", c: C_AMBER },
+        { t: ", last = ", c: C_WHITE },
+        { t: "Date", c: C_CYAN },
+        { t: ".", c: C_WHITE },
+        { t: "now", c: C_CYAN },
+        { t: "();", c: C_WHITE }
+      ]
+    },
+    {
+      kind: "del", oldNo: 6, newNo: null, focus: false,
+      tokens: [
+        { t: "window", c: C_CYAN },
+        { t: ".", c: C_WHITE },
+        { t: "onTick", c: C_VIOLET },
+        { t: " = () ", c: C_WHITE },
+        { t: "=>", c: C_VIOLET },
+        { t: " { ", c: C_WHITE },
+        { t: "x", c: C_AMBER },
+        { t: " += ", c: C_CORAL },
+        { t: "speed", c: C_WHITE },
+        { t: "; ", c: C_WHITE },
+        { t: "renderStage", c: C_CYAN },
+        { t: "(x);", c: C_WHITE }
+      ]
+    },
+    {
+      kind: "add", oldNo: null, newNo: 5, focus: true,
+      tokens: [
+        { t: "window", c: C_CYAN },
+        { t: ".", c: C_WHITE },
+        { t: "reelDraw", c: C_EMERALD },
+        { t: " = (", c: C_WHITE },
+        { t: "t", c: C_AMBER },
+        { t: ") ", c: C_WHITE },
+        { t: "=>", c: C_VIOLET },
+        { t: " {", c: C_WHITE }
+      ]
+    },
+    {
+      kind: "add", oldNo: null, newNo: 6, focus: true,
+      tokens: [
+        { t: "  ", c: C_WHITE },
+        { t: "const ", c: C_VIOLET },
+        { t: "u", c: C_WHITE },
+        { t: " = ", c: C_MUTED },
+        { t: "quintOut", c: C_CYAN },
+        { t: "(", c: C_WHITE },
+        { t: "span", c: C_CYAN },
+        { t: "(", c: C_WHITE },
+        { t: "t", c: C_AMBER },
+        { t: ", ", c: C_WHITE },
+        { t: "0", c: C_AMBER },
+        { t: ", ", c: C_WHITE },
+        { t: "2.0", c: C_AMBER },
+        { t: "));", c: C_WHITE }
+      ]
+    },
+    {
+      kind: "add", oldNo: null, newNo: 7, focus: true,
+      tokens: [
+        { t: "  ", c: C_WHITE },
+        { t: "renderStage", c: C_CYAN },
+        { t: "(", c: C_WHITE },
+        { t: "lerp", c: C_CYAN },
+        { t: "(", c: C_WHITE },
+        { t: "0", c: C_AMBER },
+        { t: ", ", c: C_WHITE },
+        { t: "100", c: C_AMBER },
+        { t: ", ", c: C_WHITE },
+        { t: "u", c: C_AMBER },
+        { t: "));", c: C_WHITE }
+      ]
+    },
+    {
+      kind: "keep", oldNo: 7, newNo: 8, focus: false,
+      tokens: [
+        { t: "  ", c: C_WHITE },
+        { t: "stage", c: C_WHITE },
+        { t: ".", c: C_WHITE },
+        { t: "commit", c: C_CYAN },
+        { t: "();", c: C_WHITE }
+      ]
+    },
+    {
+      kind: "keep", oldNo: 8, newNo: 9, focus: false,
+      tokens: [{ t: "};", c: C_WHITE }]
+    }
+  ];
+
+  /* ---------- 布局常量 ---------- */
+  var WIN_W = 1140;
+  var WIN_H = 656;
+  var WIN_Y = 212;
+  var WIN_R = 16;
+  var WIN_X_CENTER = (W - WIN_W) / 2; // 390
+  var WIN_X_LEFT = 120;
+
+  var TITLE_H = 56;
+  var CRUMB_H = 40;
+  var STATUS_H = 44;
+  var CODE_TOP = WIN_Y + TITLE_H + CRUMB_H + 54; // 362
+  var CODE_BOT = WIN_Y + WIN_H - STATUS_H;       // 824
+  var GUTTER_W = 116;
+
+  var CARD_W = 464;
+  var CARD_H = 342;
+  var CARD_X = 1336;
+  var CARD_Y = 369; // 视觉平衡居中，与聚光区形成优雅直角折线
+
+  function measureTokensWidth(tokens) {
+    ctx.font = "500 " + CODE_FS + "px " + FONT_MONO;
+    var w = 0;
+    for (var i = 0; i < tokens.length; i++) w += ctx.measureText(tokens[i].t).width;
+    return w;
+  }
+
+  /* ---------- 辅助图标：迷你 JS 徽标 / 勾选 / Git 分支 ---------- */
+  function drawGitBranchIcon(x, y, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x, y - 5);
+    ctx.lineTo(x, y + 5);
+    ctx.moveTo(x, y + 1.5);
+    ctx.bezierCurveTo(x, y - 2, x + 7, y - 1, x + 7, y - 4.5);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y - 5.5, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y + 5.5, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 7, y - 5, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFileBadge(x, y) {
+    roundRect(x, y, 18, 18, 4);
+    ctx.fillStyle = rgba(C_AMBER, 0.22);
+    ctx.fill();
+    ctx.strokeStyle = rgba(C_AMBER, 0.65);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.font = "700 10px " + FONT_MONO;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = C_AMBER;
+    ctx.fillText("JS", x + 9, y + 9.5);
+  }
+
+  function drawCheckCircle(x, y, r, color) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(color, 0.16);
+    ctx.fill();
+    ctx.strokeStyle = rgba(color, 0.72);
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.42, y + 0.5);
+    ctx.lineTo(x - r * 0.10, y + r * 0.36);
+    ctx.lineTo(x + r * 0.46, y - r * 0.32);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---------- 绘制右侧深色玻璃批注卡 + 直角引线 ---------- */
+  function drawAnnotationAndLeader(t, spotRightX, spotMidY, spotIn, spotOut) {
+    var cardEnter = quintOut(span(t, 3.55, 4.20));
+    var cardExit = cubicInOut(span(t, 5.40, 5.95));
+    var cardAlpha = cardEnter * (1 - cardExit);
+    if (cardAlpha <= 0.002) return;
+
+    var leaderProg = quintOut(span(t, 3.50, 4.10)) * (1 - cubicInOut(span(t, 5.40, 5.82)));
+    var cardOffsetX = lerp(42, 0, cardEnter) + lerp(0, 34, cardExit);
+    var cx = CARD_X + cardOffsetX;
+    var cy = CARD_Y;
+
+    /* 1. 直角折线引线（从聚光带右边缘精准连到批注卡左边缘） */
+    if (leaderProg > 0.005) {
+      var x0 = spotRightX + 2;
+      var y0 = spotMidY;
+      var xMid = Math.round((x0 + cx) * 0.5);
+      var x1 = cx - 2;
+      var y1 = cy + CARD_H * 0.5;
+      var seg1 = Math.max(0, xMid - x0);
+      var seg2 = Math.abs(y1 - y0);
+      var seg3 = Math.max(0, x1 - xMid);
+      var totalLen = seg1 + seg2 + seg3;
+      var drawLen = totalLen * leaderProg;
+
+      ctx.save();
+      ctx.globalAlpha = clamp(cardAlpha * 1.1, 0, 1);
+
+      // 起点光晕节点
+      ctx.beginPath();
+      ctx.arc(x0, y0, 9, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(C_EMERALD, 0.22);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x0, y0, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = C_EMERALD;
+      ctx.fill();
+
+      // 折线本体（沿路径长度截断，纯解析生长）
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      var rem = drawLen;
+      var tipX = x0, tipY = y0;
+      if (rem > 0) {
+        var d1 = Math.min(rem, seg1);
+        tipX = x0 + d1; tipY = y0;
+        ctx.lineTo(tipX, tipY);
+        rem -= d1;
+      }
+      if (rem > 0 && seg2 > 0) {
+        var dir = y1 >= y0 ? 1 : -1;
+        var d2 = Math.min(rem, seg2);
+        tipX = xMid; tipY = y0 + dir * d2;
+        ctx.lineTo(tipX, tipY);
+        rem -= d2;
+      }
+      if (rem > 0) {
+        var d3 = Math.min(rem, seg3);
+        tipX = xMid + d3; tipY = y1;
+        ctx.lineTo(tipX, tipY);
+      }
+
+      var lGrad = ctx.createLinearGradient(x0, y0, x1, y1);
+      lGrad.addColorStop(0, C_EMERALD);
+      lGrad.addColorStop(1, C_CYAN);
+      ctx.strokeStyle = lGrad;
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+
+      // 终点锚点
+      if (leaderProg > 0.92) {
+        var endA = span(leaderProg, 0.92, 1.0);
+        ctx.beginPath();
+        ctx.arc(x1, y1, 4, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(C_CYAN, endA);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    /* 2. 右侧深色玻璃批注卡 */
+    ctx.save();
+    ctx.globalAlpha = cardAlpha;
+
+    // 卡片投影与主体
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.72)";
+    ctx.shadowBlur = 42;
+    ctx.shadowOffsetY = 18;
+    roundRect(cx, cy, CARD_W, CARD_H, 16);
+    ctx.fillStyle = rgba(C_CARD_BG, 0.96);
+    ctx.fill();
+    ctx.restore();
+
+    // 顶部微光玻璃反光层
+    ctx.save();
+    roundRect(cx, cy, CARD_W, CARD_H, 16);
+    ctx.clip();
+    var glassGrad = ctx.createLinearGradient(cx, cy, cx + CARD_W, cy + CARD_H);
+    glassGrad.addColorStop(0, rgba(C_EMERALD, 0.11));
+    glassGrad.addColorStop(0.45, rgba(C_CYAN, 0.05));
+    glassGrad.addColorStop(1, "rgba(13,17,23,0)");
+    ctx.fillStyle = glassGrad;
+    ctx.fillRect(cx, cy, CARD_W, CARD_H);
+
+    // 左侧翡翠呼吸高亮边条
+    var leftAccent = ctx.createLinearGradient(cx, cy + 20, cx, cy + CARD_H - 20);
+    leftAccent.addColorStop(0, rgba(C_EMERALD, 0));
+    leftAccent.addColorStop(0.5, rgba(C_EMERALD, 0.85));
+    leftAccent.addColorStop(1, rgba(C_CYAN, 0));
+    ctx.fillStyle = leftAccent;
+    ctx.fillRect(cx, cy + 20, 3, CARD_H - 40);
+    ctx.restore();
+
+    // 卡片 1px 渐变边框
+    roundRect(cx + 0.5, cy + 0.5, CARD_W - 1, CARD_H - 1, 16);
+    var bGrad = ctx.createLinearGradient(cx, cy, cx + CARD_W, cy + CARD_H);
+    bGrad.addColorStop(0, rgba(C_EMERALD, 0.48));
+    bGrad.addColorStop(0.55, rgba(C_CYAN, 0.24));
+    bGrad.addColorStop(1, rgba(C_BORDER, 0.72));
+    ctx.strokeStyle = bGrad;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    var pad = 28;
+    var ix = cx + pad;
+    var iw = CARD_W - pad * 2;
+
+    // 顶部语义徽章：PURE f(t) · 确定性核心
+    roundRect(ix, cy + 26, 224, 30, 15);
+    ctx.fillStyle = rgba(C_EMERALD, 0.13);
+    ctx.fill();
+    ctx.strokeStyle = rgba(C_EMERALD, 0.42);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(ix + 16, cy + 41, 4, 0, Math.PI * 2);
+    ctx.fillStyle = C_EMERALD;
+    ctx.fill();
+
+    ctx.font = "700 13px " + FONT_MONO;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = C_EMERALD;
+    ctx.fillText("PURE f(t) · 确定性核心", ix + 28, cy + 41.5);
+
+    // 卡片主标题
+    ctx.font = "700 20px " + FONT_UI;
+    ctx.fillStyle = C_WHITE;
+    ctx.fillText("无状态闭式求值，彻底告别帧间漂移", ix, cy + 84);
+
+    // 细分割线
+    ctx.beginPath();
+    ctx.moveTo(ix, cy + 110);
+    ctx.lineTo(ix + iw, cy + 110);
+    ctx.strokeStyle = rgba(C_BORDER, 0.65);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 2 条核心卖点（带错峰微入场）
+    var bullets = [
+      { text: "同帧正倒序 SHA-256 零差", tag: "BIT-EXACT", delay: 0.08 },
+      { text: "任意时刻 t 直接随机寻帧", tag: "O(1) SEEK", delay: 0.18 }
+    ];
+    for (var bIdx = 0; bIdx < bullets.length; bIdx++) {
+      var b = bullets[bIdx];
+      var bu = quintOut(span(t, 3.65 + b.delay, 4.18 + b.delay));
+      var by = cy + 140 + bIdx * 48;
+      ctx.save();
+      ctx.globalAlpha = cardAlpha * bu;
+      var bxOff = lerp(14, 0, bu);
+      drawCheckCircle(ix + 10 + bxOff, by, 9, C_EMERALD);
+
+      ctx.font = "500 17px " + FONT_UI;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = C_WHITE;
+      ctx.fillText(b.text, ix + 30 + bxOff, by + 0.5);
+
+      // 右侧等宽标签芯片
+      ctx.font = "600 11px " + FONT_MONO;
+      var tw = ctx.measureText(b.tag).width;
+      var chipW = tw + 16;
+      var chipX = ix + iw - chipW;
+      roundRect(chipX, by - 11, chipW, 22, 6);
+      ctx.fillStyle = rgba(C_CYAN, 0.10);
+      ctx.fill();
+      ctx.strokeStyle = rgba(C_CYAN, 0.28);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = C_CYAN;
+      ctx.fillText(b.tag, chipX + chipW / 2, by + 0.5);
+      ctx.restore();
+    }
+
+    // 底部微型 quintOut(u) 纯函数曲线预览模块
+    var plotX = ix;
+    var plotY = cy + 224;
+    var plotW = iw;
+    var plotH = 90;
+    roundRect(plotX, plotY, plotW, plotH, 10);
+    ctx.fillStyle = rgba(C_IDE_BG, 0.92);
+    ctx.fill();
+    ctx.strokeStyle = rgba(C_BORDER, 0.55);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 微型坐标网格线
+    ctx.strokeStyle = rgba(C_RULE, 0.85);
+    ctx.lineWidth = 1;
+    for (var g = 1; g <= 2; g++) {
+      var gy = plotY + (plotH / 3) * g;
+      ctx.beginPath();
+      ctx.moveTo(plotX + 14, gy);
+      ctx.lineTo(plotX + plotW - 14, gy);
+      ctx.stroke();
+    }
+
+    // 标签
+    ctx.font = "600 11px " + FONT_MONO;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = C_MUTED;
+    ctx.fillText("quintOut(span(t, 0, 2.0))", plotX + 14, plotY + 10);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = C_EMERALD;
+    ctx.fillText("u ∈ [0, 1]", plotX + plotW - 14, plotY + 10);
+
+    // 纯解析 quintOut 曲线绘制
+    var curveProg = quintOut(span(t, 3.85, 4.75));
+    var px0 = plotX + 16, px1 = plotX + plotW - 16;
+    var py0 = plotY + plotH - 14, py1 = plotY + 34;
+    var steps = 48;
+    var maxStep = Math.max(1, Math.round(steps * curveProg));
+
+    // 暗参考全曲线
+    ctx.beginPath();
+    for (var s0 = 0; s0 <= steps; s0++) {
+      var sf0 = s0 / steps;
+      var qx0 = lerp(px0, px1, sf0);
+      var qy0 = lerp(py0, py1, quintOut(sf0));
+      if (s0 === 0) ctx.moveTo(qx0, qy0); else ctx.lineTo(qx0, qy0);
+    }
+    ctx.strokeStyle = rgba(C_MUTED, 0.22);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // 亮翡翠-青渐变曲线 + 面积填充
+    if (curveProg > 0.01) {
+      ctx.beginPath();
+      var lastQX = px0, lastQY = py0;
+      for (var s1 = 0; s1 <= maxStep; s1++) {
+        var sf1 = (s1 / maxStep) * curveProg;
+        var qx1 = lerp(px0, px1, sf1);
+        var qy1 = lerp(py0, py1, quintOut(sf1));
+        if (s1 === 0) ctx.moveTo(qx1, qy1); else ctx.lineTo(qx1, qy1);
+        lastQX = qx1; lastQY = qy1;
+      }
+      var cGrad = ctx.createLinearGradient(px0, py0, px1, py1);
+      cGrad.addColorStop(0, C_EMERALD);
+      cGrad.addColorStop(1, C_CYAN);
+      ctx.strokeStyle = cGrad;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // 柔光下方填充
+      ctx.lineTo(lastQX, py0);
+      ctx.lineTo(px0, py0);
+      ctx.closePath();
+      var fGrad = ctx.createLinearGradient(0, py1, 0, py0);
+      fGrad.addColorStop(0, rgba(C_EMERALD, 0.20));
+      fGrad.addColorStop(1, rgba(C_EMERALD, 0));
+      ctx.fillStyle = fGrad;
+      ctx.fill();
+
+      // 领跑光点
+      ctx.beginPath();
+      ctx.arc(lastQX, lastQY, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(C_CYAN, 0.28);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(lastQX, lastQY, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = C_WHITE;
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /* ---------- 主绘制函数：唯一时间入口 f(t) ---------- */
+  function reelDraw(t) {
+    t = clamp(Number(t) || 0, 0, 7.0);
+
+    /* --- 1. 全局时间轴相位解析（全部闭式纯函数） --- */
+    // 起手轻微沉降，t=0 已清晰可见
+    var introU = quintOut(span(t, 0.0, 0.45));
+    var winYOffset = lerp(8, 0, introU);
+
+    // 1.5–3.4s Magic-Move Smooth Diff
+    var uPreWarn    = quadOut(span(t, 1.05, 1.48));    // 删除前轻微诊断下划线预告
+    var uDelMark    = quadOut(span(t, 1.50, 1.92));    // 珊瑚红高亮与 '-' 标记淡入
+    var uStrike     = quintOut(span(t, 1.62, 2.08));   // 珊瑚红删除线从左至右扫过
+    var uDelCollapse = cubicInOut(span(t, 2.02, 2.95));// 删除行高度 44 → 0 折叠
+    var uAddExpand   = quadOut(span(t, 1.96, 3.05));   // 新增 3 行高度 0 → 44 展开
+    var uDiffSettle  = cubicInOut(span(t, 3.38, 3.92));// Diff 底色收束为纯净语法
+
+    // 3.4–5.4s Spotlight Focus + Callout；5.4–6.15s 柔缓退场回正
+    var uSpotIn  = quintOut(span(t, 3.40, 4.15));
+    var uSpotOut = cubicInOut(span(t, 5.40, 6.10));
+    var spotAmt  = clamp(uSpotIn - uSpotOut, 0, 1);
+
+    // 窗口水平平滑滑移：居中 390 ↔ 左偏 120
+    var winX = lerp(WIN_X_CENTER, WIN_X_LEFT, spotAmt);
+    var winY = WIN_Y + winYOffset;
+
+    // 5.4–6.0s 底部状态栏切换为翡翠绿终检通过
+    var uVerified = quintOut(span(t, 5.45, 6.02));
+    // 2.2–3.4s Diff 摘要徽章显隐
+    var uDiffBadge = quadOut(span(t, 1.52, 1.95)) * (1 - cubicInOut(span(t, 5.42, 5.95)));
+
+    /* --- 2. 计算每一行的瞬时高度与连续 Y 坐标（零跳变核心） --- */
+    var rowMetrics = [];
+    var curY = CODE_TOP + winYOffset;
+    var spotTopY = 0, spotBotY = 0;
+
+    for (var i = 0; i < ROWS.length; i++) {
+      var r = ROWS[i];
+      var h = ROW_H;
+      var alpha = 1;
+      if (r.kind === "del") {
+        h = ROW_H * (1 - uDelCollapse);
+        alpha = 1 - span(uDelCollapse, 0.25, 0.96);
+      } else if (r.kind === "add") {
+        h = ROW_H * uAddExpand;
+        alpha = span(uAddExpand, 0.14, 0.80);
+      }
+
+      // 聚光期非核心行柔和压暗至 26%
+      if (!r.focus) {
+        alpha *= lerp(1.0, 0.26, spotAmt);
+      }
+
+      var m = { row: r, y: curY, h: h, alpha: alpha };
+      rowMetrics.push(m);
+
+      if (r.focus) {
+        if (spotTopY === 0) spotTopY = curY;
+        spotBotY = curY + h;
+      }
+      curY += h;
+    }
+    var spotMidY = (spotTopY + spotBotY) * 0.5;
+
+    /* --- 3. 纯黑 OLED 棚拍底 + 极克制环境顶光 --- */
+    ctx.fillStyle = C_BG;
+    ctx.fillRect(0, 0, W, H);
+
+    var ambX = winX + WIN_W * 0.5;
+    var amb = ctx.createRadialGradient(ambX, winY - 40, 40, ambX, winY + 260, 820);
+    amb.addColorStop(0, rgba(C_CYAN, lerp(0.055, 0.04, spotAmt)));
+    amb.addColorStop(0.45, rgba(C_EMERALD, lerp(0.015, 0.045, Math.max(spotAmt, uVerified))));
+    amb.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = amb;
+    ctx.fillRect(0, 0, W, H);
+
+    /* --- 4. 黑曜石 IDE 窗口外壳 --- */
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.85)";
+    ctx.shadowBlur = 56;
+    ctx.shadowOffsetY = 26;
+    roundRect(winX, winY, WIN_W, WIN_H, WIN_R);
+    ctx.fillStyle = C_IDE_BG;
+    ctx.fill();
+    ctx.restore();
+
+    /* 4.1 标题栏 + 文件标签栏 */
+    topRoundRect(winX, winY, WIN_W, TITLE_H, WIN_R);
+    ctx.fillStyle = C_CHROME;
+    ctx.fill();
+
+    // 标题栏底部分割线
+    ctx.beginPath();
+    ctx.moveTo(winX, winY + TITLE_H + 0.5);
+    ctx.lineTo(winX + WIN_W, winY + TITLE_H + 0.5);
+    ctx.strokeStyle = C_RULE;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // macOS 三色窗口控制点
+    var dots = [C_CORAL, C_AMBER, C_EMERALD];
+    for (var d = 0; d < 3; d++) {
+      ctx.beginPath();
+      ctx.arc(winX + 28 + d * 22, winY + TITLE_H * 0.5, 6, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(dots[d], 0.88);
+      ctx.fill();
+    }
+
+    // 活动文件标签：scene.js · 啸月 Howl 引擎示例
+    var tabX = winX + 106;
+    var tabY = winY + 10;
+    var tabW = 352;
+    var tabH = TITLE_H - 10;
+    topRoundRect(tabX, tabY, tabW, tabH + 1, 10);
+    ctx.fillStyle = C_IDE_BG;
+    ctx.fill();
+    topRoundRect(tabX + 0.5, tabY + 0.5, tabW - 1, tabH, 10);
+    ctx.strokeStyle = C_RULE;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 标签顶部细色条（从珊瑚警告平滑转为翡翠纯函数）
+    var tabAccentCol = uAddExpand < 0.5 ? C_AMBER : C_EMERALD;
+    ctx.fillStyle = rgba(tabAccentCol, 0.85);
+    ctx.fillRect(tabX + 10, tabY + 1, tabW - 20, 2);
+
+    drawFileBadge(tabX + 16, tabY + 14);
+    ctx.font = "600 15px " + FONT_UI;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = C_WHITE;
+    ctx.fillText("scene.js", tabX + 44, tabY + 23.5);
+
+    ctx.font = "400 14px " + FONT_UI;
+    ctx.fillStyle = C_MUTED;
+    ctx.fillText("· 啸月 Howl 引擎示例", tabX + 118, tabY + 23.5);
+
+    // 标题栏右侧状态胶囊
+    var modePillText = uVerified > 0.4
+      ? "PURE f(t) · VERIFIED"
+      : (uAddExpand > 0.45 ? "PURE f(t) · REFACTORED" : "STATEFUL · NON-SEEKABLE");
+    var modePillCol = uAddExpand > 0.45 ? C_EMERALD : C_CORAL;
+    ctx.font = "600 12px " + FONT_MONO;
+    var mpW = ctx.measureText(modePillText).width + 34;
+    var mpX = winX + WIN_W - mpW - 22;
+    var mpY = winY + (TITLE_H - 26) * 0.5;
+    roundRect(mpX, mpY, mpW, 26, 13);
+    ctx.fillStyle = rgba(modePillCol, 0.12);
+    ctx.fill();
+    ctx.strokeStyle = rgba(modePillCol, 0.36);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(mpX + 13, mpY + 13, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = modePillCol;
+    ctx.fill();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = modePillCol;
+    ctx.fillText(modePillText, mpX + 23, mpY + 13.5);
+
+    /* 4.2 面包屑导航与 Diff 统计条 */
+    var crumbY = winY + TITLE_H;
+    ctx.fillStyle = rgba(C_CHROME, 0.52);
+    ctx.fillRect(winX + 1, crumbY + 1, WIN_W - 2, CRUMB_H - 1);
+    ctx.beginPath();
+    ctx.moveTo(winX, crumbY + CRUMB_H + 0.5);
+    ctx.lineTo(winX + WIN_W, crumbY + CRUMB_H + 0.5);
+    ctx.strokeStyle = rgba(C_RULE, 0.9);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.font = "500 13px " + FONT_MONO;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = C_SUBTLE;
+    ctx.fillText("src  ›  scenes  ›  scene.js  ›", winX + 28, crumbY + CRUMB_H * 0.5 + 0.5);
+
+    var symName = uAddExpand > 0.45 ? "window.reelDraw(t)" : "window.onTick()";
+    ctx.fillStyle = uAddExpand > 0.45 ? C_EMERALD : C_AMBER;
+    ctx.fillText(symName, winX + 276, crumbY + CRUMB_H * 0.5 + 0.5);
+
+    // 右侧 Diff 统计筹码（-2 / +3）
+    if (uDiffBadge > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = uDiffBadge;
+      ctx.font = "700 12px " + FONT_MONO;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      var dChipX = winX + WIN_W - 122;
+      var dChipY = crumbY + 9;
+      roundRect(dChipX, dChipY, 44, 22, 6);
+      ctx.fillStyle = rgba(C_CORAL, 0.14);
+      ctx.fill();
+      ctx.fillStyle = C_CORAL;
+      ctx.fillText("-2", dChipX + 22, dChipY + 11.5);
+
+      var aChipX = winX + WIN_W - 70;
+      roundRect(aChipX, dChipY, 44, 22, 6);
+      ctx.fillStyle = rgba(C_EMERALD, 0.14);
+      ctx.fill();
+      ctx.fillStyle = C_EMERALD;
+      ctx.fillText("+3", aChipX + 22, dChipY + 11.5);
+      ctx.restore();
+    }
+
+    /* 4.3 代码视口与行号槽分割线 */
+    var viewTop = crumbY + CRUMB_H;
+    var viewH = CODE_BOT + winYOffset - viewTop;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(winX + 1, viewTop + 1, WIN_W - 2, viewH - 1);
+    ctx.clip();
+
+    // 行号槽细竖线
+    ctx.beginPath();
+    ctx.moveTo(winX + GUTTER_W + 0.5, viewTop);
+    ctx.lineTo(winX + GUTTER_W + 0.5, viewTop + viewH);
+    ctx.strokeStyle = rgba(C_RULE, 0.85);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    /* 4.4 聚光高亮带（3.4–5.4s：聚焦核心 3 行纯函数代码） */
+    if (spotAmt > 0.005 && spotBotY > spotTopY) {
+      var padBand = 8;
+      var bandY = spotTopY - padBand;
+      var bandH = (spotBotY - spotTopY) + padBand * 2;
+
+      ctx.save();
+      ctx.globalAlpha = spotAmt;
+
+      // 柔和青-翡翠内发光横向渐变
+      var sGrad = ctx.createLinearGradient(winX, bandY, winX + WIN_W, bandY);
+      sGrad.addColorStop(0, rgba(C_EMERALD, 0.14));
+      sGrad.addColorStop(0.55, rgba(C_CYAN, 0.075));
+      sGrad.addColorStop(1, rgba(C_EMERALD, 0.04));
+      ctx.fillStyle = sGrad;
+      ctx.fillRect(winX + 1, bandY, WIN_W - 2, bandH);
+
+      // 顶部与底部发丝高亮边界线
+      ctx.beginPath();
+      ctx.moveTo(winX + 1, bandY + 0.5);
+      ctx.lineTo(winX + WIN_W - 1, bandY + 0.5);
+      ctx.moveTo(winX + 1, bandY + bandH - 0.5);
+      ctx.lineTo(winX + WIN_W - 1, bandY + bandH - 0.5);
+      ctx.strokeStyle = rgba(C_EMERALD, 0.34);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // 左侧 3px 翡翠聚光竖条 + 柔光溢出
+      ctx.save();
+      ctx.shadowColor = rgba(C_EMERALD, 0.75);
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = C_EMERALD;
+      ctx.fillRect(winX + 1, bandY, 3.5, bandH);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    /* 4.5 逐行渲染（每行按瞬时高度裁切，保证零重叠与平滑 Magic-Move） */
+    var codeX = winX + GUTTER_W + 26;
+    var gutterNumX = winX + 58;
+    var diffSignX = winX + 89;
+
+    for (var k = 0; k < rowMetrics.length; k++) {
+      var rm = rowMetrics[k];
+      if (rm.h <= 0.35 || rm.alpha <= 0.004) continue;
+      var row = rm.row;
+      var ry = rm.y;
+      var rh = rm.h;
+      var midY = ry + rh * 0.5;
+
+      ctx.save();
+      // 严格裁切至当前行的瞬时高度槽
+      ctx.beginPath();
+      ctx.rect(winX + 1, ry, WIN_W - 2, rh);
+      ctx.clip();
+
+      // Diff 行底色与左侧标志竖条
+      if (row.kind === "del" && uDelMark > 0.01) {
+        var delWashA = uDelMark * (1 - span(uDelCollapse, 0.45, 1.0));
+        ctx.fillStyle = rgba(C_CORAL, 0.14 * delWashA);
+        ctx.fillRect(winX + 1, ry, WIN_W - 2, rh);
+        ctx.fillStyle = rgba(C_CORAL, 0.92 * delWashA);
+        ctx.fillRect(winX + 1, ry, 3, rh);
+      } else if (row.kind === "add" && uAddExpand > 0.01) {
+        var addWashA = span(uAddExpand, 0.05, 0.65) * (1 - uDiffSettle);
+        if (addWashA > 0.005) {
+          ctx.fillStyle = rgba(C_EMERALD, 0.14 * addWashA);
+          ctx.fillRect(winX + 1, ry, WIN_W - 2, rh);
+          ctx.fillStyle = rgba(C_EMERALD, 0.92 * addWashA);
+          ctx.fillRect(winX + 1, ry, 3, rh);
+        }
+      }
+
+      // 行号渲染（保留行在滑移期通过无重叠槽位滚动切换旧行号 → 新行号）
+      ctx.font = "500 17px " + FONT_MONO;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      if (row.kind === "keep") {
+        if (row.oldNo === row.newNo) {
+          ctx.fillStyle = rgba(C_GUTTER, rm.alpha);
+          ctx.fillText(String(row.oldNo), gutterNumX, midY + 0.5);
+        } else {
+          var cross = smoothCross(uDelCollapse, uAddExpand);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(winX + 12, midY - 12, 54, 24);
+          ctx.clip();
+          if (cross < 0.5) {
+            var uOut = span(cross, 0.20, 0.48);
+            ctx.fillStyle = rgba(C_GUTTER, rm.alpha * (1 - uOut));
+            ctx.fillText(String(row.oldNo), gutterNumX, midY + 0.5 - uOut * 14);
+          } else {
+            var uIn = span(cross, 0.52, 0.80);
+            ctx.fillStyle = rgba(C_GUTTER, rm.alpha * uIn);
+            ctx.fillText(String(row.newNo), gutterNumX, midY + 0.5 + (1 - uIn) * 14);
+          }
+          ctx.restore();
+        }
+      } else if (row.kind === "del") {
+        ctx.fillStyle = rgba(uDelMark > 0.2 ? C_CORAL : C_GUTTER, rm.alpha * 0.9);
+        ctx.fillText(String(row.oldNo), gutterNumX, midY + 0.5);
+      } else if (row.kind === "add") {
+        var numCol = spotAmt > 0.15 ? C_EMERALD : (uDiffSettle < 0.8 ? C_EMERALD : C_GUTTER);
+        ctx.fillStyle = rgba(numCol, rm.alpha);
+        ctx.fillText(String(row.newNo), gutterNumX, midY + 0.5);
+      }
+
+      // Diff 槽符号（'-' 珊瑚红 / '+' 翡翠绿）
+      ctx.font = "700 18px " + FONT_MONO;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (row.kind === "del" && uDelMark > 0.01) {
+        ctx.fillStyle = rgba(C_CORAL, uDelMark * rm.alpha);
+        ctx.fillText("-", diffSignX, midY);
+      } else if (row.kind === "add") {
+        var plusA = rm.alpha * (1 - uDiffSettle);
+        if (plusA > 0.01) {
+          ctx.fillStyle = rgba(C_EMERALD, plusA);
+          ctx.fillText("+", diffSignX, midY);
+        }
+      }
+
+      // 代码正文语法高亮绘制
+      if (row.tokens.length > 0) {
+        ctx.save();
+        ctx.globalAlpha = rm.alpha;
+        ctx.font = "500 " + CODE_FS + "px " + FONT_MONO;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+
+        var tx = codeX;
+        var totalW = 0;
+        for (var ti = 0; ti < row.tokens.length; ti++) {
+          var tok = row.tokens[ti];
+          ctx.fillStyle = tok.c;
+          ctx.fillText(tok.t, tx, midY + 0.5);
+          var segW = ctx.measureText(tok.t).width;
+          tx += segW;
+          totalW += segW;
+        }
+
+        // 删除前轻量珊瑚诊断波浪/细下划线预告（1.05–1.55s）
+        if (row.kind === "del" && uPreWarn > 0.01 && uStrike < 0.95) {
+          var warnA = uPreWarn * (1 - span(uStrike, 0.2, 0.85));
+          ctx.strokeStyle = rgba(C_CORAL, 0.55 * warnA);
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(codeX, midY + 13);
+          ctx.lineTo(codeX + totalW, midY + 13);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // 删除线从左至右精准扫过（1.62–2.08s）
+        if (row.kind === "del" && uStrike > 0.01) {
+          var sW = totalW * uStrike;
+          ctx.strokeStyle = rgba(C_CORAL, 0.95);
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(codeX - 2, midY + 0.5);
+          ctx.lineTo(codeX + sW + 2, midY + 0.5);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    ctx.restore(); // 结束代码视口 clip
+
+    /* 4.6 底部 IDE 状态栏（5.4s 后平滑切换为翡翠绿 Determinism 100% · 60 FPS） */
+    var stY = winY + WIN_H - STATUS_H;
+    bottomRoundRect(winX, stY, WIN_W, STATUS_H, WIN_R);
+    ctx.fillStyle = C_CHROME;
+    ctx.fill();
+
+    // 翡翠终检通过底色平滑漫延
+    if (uVerified > 0.005) {
+      ctx.save();
+      bottomRoundRect(winX, stY, WIN_W, STATUS_H, WIN_R);
+      ctx.clip();
+      var vGrad = ctx.createLinearGradient(winX, stY, winX + WIN_W, stY);
+      vGrad.addColorStop(0, rgba(C_EMERALD, 0.22 * uVerified));
+      vGrad.addColorStop(0.55, rgba(C_EMERALD, 0.14 * uVerified));
+      vGrad.addColorStop(1, rgba(C_CYAN, 0.10 * uVerified));
+      ctx.fillStyle = vGrad;
+      ctx.fillRect(winX, stY, WIN_W, STATUS_H);
+      ctx.restore();
+    }
+
+    // 状态栏顶分割线
+    ctx.beginPath();
+    ctx.moveTo(winX, stY + 0.5);
+    ctx.lineTo(winX + WIN_W, stY + 0.5);
+    ctx.strokeStyle = uVerified > 0.1 ? rgba(C_EMERALD, lerp(0.12, 0.42, uVerified)) : C_RULE;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 左侧 Git 分支与引擎状态
+    var stMidY = stY + STATUS_H * 0.5 + 0.5;
+    var branchCol = uVerified > 0.5 ? C_EMERALD : C_MUTED;
+    drawGitBranchIcon(winX + 26, stMidY - 0.5, branchCol);
+    ctx.font = "600 13px " + FONT_MONO;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = branchCol;
+    ctx.fillText("main", winX + 42, stMidY);
+
+    ctx.fillStyle = C_SUBTLE;
+    ctx.fillText("│", winX + 94, stMidY);
+
+    ctx.fillStyle = C_MUTED;
+    ctx.fillText("JavaScript · UTF-8 · 1920×1080", winX + 114, stMidY);
+
+    // 右侧状态文本（平滑过渡至翡翠终检徽章）
+    if (uVerified < 0.99) {
+      ctx.save();
+      ctx.globalAlpha = 1 - uVerified;
+      ctx.font = "600 13px " + FONT_MONO;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      var preLabel = uAddExpand > 0.4
+        ? "● Pure f(t) Refactoring  ·  -2 / +3"
+        : ("▲ Date" + ".now() + Stateful Accumulator");
+      ctx.fillStyle = uAddExpand > 0.4 ? C_CYAN : C_AMBER;
+      ctx.fillText(preLabel, winX + WIN_W - 26, stMidY);
+      ctx.restore();
+    }
+
+    if (uVerified > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = uVerified;
+      var okText = "✓ Determinism 100% · 60 FPS";
+      ctx.font = "700 14px " + FONT_MONO;
+      var okW = ctx.measureText(okText).width + 28;
+      var okX = winX + WIN_W - okW - 20;
+      var okY = stY + (STATUS_H - 26) * 0.5;
+      roundRect(okX, okY, okW, 26, 13);
+      ctx.fillStyle = rgba(C_EMERALD, 0.18);
+      ctx.fill();
+      ctx.strokeStyle = rgba(C_EMERALD, 0.55);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = C_EMERALD;
+      ctx.fillText(okText, okX + okW / 2, okY + 13.5);
+      ctx.restore();
+    }
+
+    /* 4.7 窗口外轮廓 crisp 1px 描边 + 顶部细微高光 */
+    roundRect(winX + 0.5, winY + 0.5, WIN_W - 1, WIN_H - 1, WIN_R);
+    ctx.strokeStyle = uVerified > 0.2
+      ? rgba(C_EMERALD, lerp(0.14, 0.32, uVerified))
+      : rgba(C_BORDER, 0.85);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 顶部发丝高光
+    var specGrad = ctx.createLinearGradient(winX + 60, winY, winX + WIN_W - 60, winY);
+    specGrad.addColorStop(0, "rgba(255,255,255,0)");
+    specGrad.addColorStop(0.5, "rgba(255,255,255,0.12)");
+    specGrad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.beginPath();
+    ctx.moveTo(winX + 60, winY + 1);
+    ctx.lineTo(winX + WIN_W - 60, winY + 1);
+    ctx.strokeStyle = specGrad;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    /* --- 5. 右侧批注卡与直角引线 --- */
+    drawAnnotationAndLeader(t, winX + WIN_W, spotMidY, uSpotIn, uSpotOut);
+  }
+
+  function smoothCross(uDel, uAdd) {
+    return clamp((uDel + uAdd) * 0.5, 0, 1);
+  }
+
+  window.reelDraw = reelDraw;
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

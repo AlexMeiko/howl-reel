@@ -1,0 +1,1037 @@
+<!doctype html>
+<!--
+  配色说明：本文件硬编码了 16 个颜色（画廊纯白底 #FFFFFF + 轻灰浮层 #F8FAFC + 极细边框 #E2E8F0 + 电靛蓝 #4F46E5 / 翡翠绿 #0FA968 / 深墨 #0F172A）。
+  配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
+  分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
+  哪些会随明度变、哪些不会：见 ../THEMING.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>AI对话流 · Chat Stream &amp; Agent Steps</title>
+<script>
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = {
+      duration: 7.2,
+      fps: (q > 0 && q <= 60) ? Math.round(q) : 60,
+      width: 1920,
+      height: 1080,
+      probeAt: [0.8, 2.0, 3.0, 4.4, 5.8, 6.8]
+    };
+  })();
+</script>
+<style>
+  html, body { margin: 0; padding: 0; background: #FFFFFF; overflow: hidden; }
+  .stage {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #FFFFFF;
+  }
+  .stage canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" width="1920" height="1080"></canvas></div>
+<script>
+(function () {
+  "use strict";
+
+  /* ==========================================================================
+     AI 对话流与工具调用展开（Chat Stream & Agent Steps）
+     画面 = f(t)，100% 纯函数确定性绘制（1920×1080 @ 60fps Canvas）。
+     - 0.0–1.2s：纯白画廊居中 1140×880 对话壳，用户提问胶囊从右下方丝滑入场
+     - 1.2–2.9s：左侧 Agent 响应区激活，3 点谐波思考指示器平滑展开为 3 项工具调用卡，
+                 3 步依次圆环进度 → 翡翠对勾 + 耗时筹码完成
+     - 2.9–4.9s：工具卡平滑折叠为单行手风琴摘要，下方严格按预分行固定坐标逐字流式输出
+                 中文答复（带确定性闪烁电靛蓝光标条，零换行抖动）
+     - 4.9–7.2s：交付成果卡（concept-1080p.mp4 · 1920×1080 · 60 FPS · H.264 ·
+                 动态迷你预览曲线 + SHIP-READY 翡翠徽章）弹性落位并稳态定格
+     ========================================================================== */
+
+  var cv = document.getElementById("cv");
+  var ctx = cv.getContext("2d");
+  var W = 1920, H = 1080;
+
+  var FONT_UI = '"SF Pro Display", "PingFang SC", "Segoe UI", "Microsoft YaHei UI", "Noto Sans CJK SC", "Liberation Sans", sans-serif';
+  var FONT_MONO = '"SF Mono", "Cascadia Mono", "Consolas", "Noto Sans Mono", "Liberation Mono", monospace';
+
+  /* ---------- 配色常量（A 类：改这里即可整套换肤） ---------- */
+  var C_BG         = "#FFFFFF";
+  var C_SURFACE    = "#F8FAFC";
+  var C_BORDER     = "#E2E8F0";
+  var C_BORDER_SUB = "#F1F5F9";
+  var C_INK        = "#0F172A";
+  var C_BUBBLE     = "#111827";
+  var C_SLATE      = "#475569";
+  var C_MUTED      = "#64748B";
+  var C_SUBTLE     = "#94A3B8";
+  var C_INDIGO     = "#4F46E5";
+  var C_INDIGO_LT  = "#6366F1";
+  var C_INDIGO_BG  = "#EEF2FF";
+  var C_EMERALD    = "#0FA968";
+  var C_EMERALD_BG = "#ECFDF5";
+  var C_EMERALD_BD = "#A7F3D0";
+  var C_PREVIEW_BG = "#090D16";
+
+  /* ---------- 布局常量（居中 1140×880 建筑感对话画框） ---------- */
+  var WIN_W = 1140;
+  var WIN_H = 880;
+  var WIN_X = (W - WIN_W) / 2; // 390
+  var WIN_Y = (H - WIN_H) / 2; // 100
+  var WIN_R = 24;
+
+  var HEAD_H = 76;
+  var FOOT_H = 72;
+  var BAY_TOP = WIN_Y + HEAD_H;          // 176
+  var BAY_BOT = WIN_Y + WIN_H - FOOT_H;  // 908
+
+  var PAD_X = 44;
+  var AVATAR_X = WIN_X + PAD_X;          // 434
+  var AVATAR_S = 40;
+  var COL_X = AVATAR_X + AVATAR_S + 18;  // 492
+  var COL_W = WIN_X + WIN_W - PAD_X - COL_X; // 994
+
+  /* ---------- 文本与预计算时间线（零运行时换行重排） ---------- */
+  var USER_PROMPT = "生成一段 1080P 60fps 概念宣传片，纯黑底色并完成终检";
+
+  var TOOL_STEPS = [
+    {
+      cmd: "preflight.mjs",
+      desc: " · 环境与字体预检",
+      chip: "0.3s",
+      t0: 1.52,
+      t1: 1.78
+    },
+    {
+      cmd: "render_stage",
+      desc: " · 生成纯函数 f(t) 舞台",
+      chip: "1.1s",
+      t0: 1.78,
+      t1: 2.34
+    },
+    {
+      cmd: "capture.mjs --check-determinism",
+      desc: "",
+      chip: "0.6s",
+      t0: 2.34,
+      t1: 2.74
+    }
+  ];
+
+  // 严格预分行固定文本，确保逐字流式输出零垂直抖动
+  var STREAM_LINES = [
+    "已完成 1080P 60fps 概念宣传片渲染，采用纯黑 OLED 棚拍底色与纯函数 f(t) 驱动。",
+    "全片正倒序 SHA-256 校验 100% 零差，字体预检、布局边界与对比度均通过终检。",
+    "交付成品已封装就绪，支持任意时刻精确随机寻帧："
+  ];
+  var STREAM_TOTAL = 0;
+  for (var sl = 0; sl < STREAM_LINES.length; sl++) STREAM_TOTAL += STREAM_LINES[sl].length;
+
+  // 确定性迷你预览波形采样点（纯解析生成，零随机扰动）
+  var SPARK_N = 36;
+  var SPARK_PTS = [];
+  for (var sp = 0; sp <= SPARK_N; sp++) {
+    var su = sp / SPARK_N;
+    var val = 0.56
+      + 0.22 * Math.sin(su * Math.PI * 2.5 - 0.4)
+      + 0.11 * Math.cos(su * Math.PI * 5.2 + 0.7)
+      + 0.06 * Math.sin(su * Math.PI * 9.0);
+    SPARK_PTS.push(clamp(val, 0.18, 0.92));
+  }
+
+  /* ---------- 纯函数时间与缓动原语 ---------- */
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) {
+    if (!(b > a)) return t >= b ? 1 : 0;
+    return clamp((t - a) / (b - a), 0, 1);
+  }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function cubicInOut(u) {
+    u = clamp(u, 0, 1);
+    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  }
+  function quadOut(u) { u = clamp(u, 0, 1); return 1 - (1 - u) * (1 - u); }
+  function springOut(u) {
+    u = clamp(u, 0, 1);
+    if (u <= 0) return 0;
+    if (u >= 1) return 1;
+    var w = 8.4, z = 0.80, wd = w * Math.sqrt(1 - z * z);
+    var r = 1 - Math.exp(-z * w * u) * (Math.cos(wd * u) + (z * w / wd) * Math.sin(wd * u));
+    var e = 1 - Math.exp(-z * w) * (Math.cos(wd) + (z * w / wd) * Math.sin(wd));
+    return r / e;
+  }
+  function rgba(hex, a) {
+    var h = hex.charAt(0) === "#" ? hex.slice(1) : hex;
+    var r = parseInt(h.slice(0, 2), 16);
+    var g = parseInt(h.slice(2, 4), 16);
+    var b = parseInt(h.slice(4, 6), 16);
+    return "rgba(" + r + "," + g + "," + b + "," + clamp(a, 0, 1).toFixed(4) + ")";
+  }
+
+  /* ---------- 几何绘图工具 ---------- */
+  function roundRect(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function roundRectCorners(x, y, w, h, tl, tr, br, bl) {
+    var maxR = Math.min(w / 2, h / 2);
+    tl = Math.min(tl, maxR); tr = Math.min(tr, maxR);
+    br = Math.min(br, maxR); bl = Math.min(bl, maxR);
+    ctx.beginPath();
+    ctx.moveTo(x + tl, y);
+    ctx.lineTo(x + w - tr, y);
+    ctx.arcTo(x + w, y, x + w, y + tr, tr);
+    ctx.lineTo(x + w, y + h - br);
+    ctx.arcTo(x + w, y + h, x + w - br, y + h, br);
+    ctx.lineTo(x + bl, y + h);
+    ctx.arcTo(x, y + h, x, y + h - bl, bl);
+    ctx.lineTo(x, y + tl);
+    ctx.arcTo(x, y, x + tl, y, tl);
+    ctx.closePath();
+  }
+
+  /* ---------- 啸月 Agent 几何徽标 ---------- */
+  function drawAgentAvatar(x, y, size) {
+    ctx.save();
+    roundRect(x, y, size, size, size * 0.30);
+    var g = ctx.createLinearGradient(x, y, x + size, y + size);
+    g.addColorStop(0, C_INDIGO);
+    g.addColorStop(1, C_INDIGO_LT);
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // 极简新月 + 星点几何标识
+    var cx = x + size * 0.50;
+    var cy = y + size * 0.50;
+    var r = size * 0.26;
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.08, cy, r, 0.35 * Math.PI, 1.65 * Math.PI, false);
+    ctx.arc(cx + r * 0.38, cy, r * 0.82, 1.52 * Math.PI, 0.48 * Math.PI, true);
+    ctx.closePath();
+    ctx.fillStyle = C_BG;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx + r * 0.56, cy - r * 0.42, size * 0.055, 0, Math.PI * 2);
+    ctx.fillStyle = C_BG;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* ---------- 工具步骤状态图标（等待 → 圆环进度 → 翡翠对勾） ---------- */
+  function drawStepIcon(cx, cy, t, step) {
+    var r = 10.5;
+    ctx.save();
+    if (t < step.t0) {
+      // 等待态
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+      ctx.strokeStyle = C_BORDER;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (t < step.t1) {
+      // 运行态：底环 + 确定性旋转进度的电靛蓝圆弧
+      var prog = span(t, step.t0, step.t1);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 0.5, 0, Math.PI * 2);
+      ctx.strokeStyle = C_INDIGO_BG;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      var startA = -Math.PI * 0.5 + prog * Math.PI * 2.4;
+      var sweepA = lerp(0.85, Math.PI * 1.65, quadOut(prog));
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 0.5, startA, startA + sweepA);
+      ctx.strokeStyle = C_INDIGO;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.stroke();
+    } else {
+      // 完成态：翡翠圆底 + 弹性对勾
+      var doneU = springOut(span(t, step.t1, step.t1 + 0.24));
+      var sc = lerp(0.75, 1.0, doneU);
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = C_EMERALD_BG;
+      ctx.fill();
+      ctx.strokeStyle = rgba(C_EMERALD, 0.55);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-4.3, 0.4);
+      ctx.lineTo(-1.1, 3.6);
+      ctx.lineTo(4.7, -3.3);
+      ctx.strokeStyle = C_EMERALD;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* ---------- 绘制顶部画框栏 ---------- */
+  function drawHeader(t) {
+    ctx.save();
+    roundRectCorners(WIN_X, WIN_Y, WIN_W, HEAD_H, WIN_R, WIN_R, 0, 0);
+    ctx.fillStyle = C_BG;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(WIN_X, BAY_TOP + 0.5);
+    ctx.lineTo(WIN_X + WIN_W, BAY_TOP + 0.5);
+    ctx.strokeStyle = C_BORDER;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    drawAgentAvatar(WIN_X + 34, WIN_Y + 20, 36);
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.font = "700 19px " + FONT_UI;
+    ctx.fillStyle = C_INK;
+    ctx.fillText("啸月 · Howl Agent", WIN_X + 84, WIN_Y + 31);
+
+    ctx.font = "500 13px " + FONT_MONO;
+    ctx.fillStyle = C_MUTED;
+    ctx.fillText("Deterministic Studio · 1920×1080", WIN_X + 84, WIN_Y + 53);
+
+    // 右侧 Online · 60fps 胶囊（6.2s 后完全定格）
+    var pulseAmp = 1 - span(t, 6.0, 6.3);
+    var dotAlpha = 1 - 0.22 * pulseAmp * (0.5 - 0.5 * Math.cos(t * 5.2));
+    var pillW = 152, pillH = 30;
+    var pillX = WIN_X + WIN_W - pillW - 34;
+    var pillY = WIN_Y + (HEAD_H - pillH) * 0.5;
+    roundRect(pillX, pillY, pillW, pillH, 15);
+    ctx.fillStyle = C_EMERALD_BG;
+    ctx.fill();
+    ctx.strokeStyle = C_EMERALD_BD;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(pillX + 18, pillY + pillH * 0.5, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(C_EMERALD, dotAlpha);
+    ctx.fill();
+
+    ctx.font = "600 13px " + FONT_MONO;
+    ctx.textAlign = "left";
+    ctx.fillStyle = C_EMERALD;
+    ctx.fillText("Online · 60fps", pillX + 31, pillY + pillH * 0.5 + 0.5);
+    ctx.restore();
+  }
+
+  /* ---------- 绘制底部输入栏锚点 ---------- */
+  function drawFooter() {
+    ctx.save();
+    roundRectCorners(WIN_X, BAY_BOT, WIN_W, FOOT_H, 0, 0, WIN_R, WIN_R);
+    ctx.fillStyle = C_BG;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(WIN_X, BAY_BOT + 0.5);
+    ctx.lineTo(WIN_X + WIN_W, BAY_BOT + 0.5);
+    ctx.strokeStyle = C_BORDER;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    var boxX = WIN_X + 34, boxY = BAY_BOT + 14;
+    var boxW = WIN_W - 68, boxH = 44;
+    roundRect(boxX, boxY, boxW, boxH, 22);
+    ctx.fillStyle = C_SURFACE;
+    ctx.fill();
+    ctx.strokeStyle = C_BORDER;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.font = "400 15px " + FONT_UI;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = C_SUBTLE;
+    ctx.fillText("继续追问或指定新分镜参数...", boxX + 20, boxY + boxH * 0.5 + 0.5);
+
+    // 右侧发送按钮
+    var btnR = 15;
+    var btnX = boxX + boxW - 24;
+    var btnY = boxY + boxH * 0.5;
+    ctx.beginPath();
+    ctx.arc(btnX, btnY, btnR, 0, Math.PI * 2);
+    ctx.fillStyle = C_INDIGO;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(btnX, btnY + 5);
+    ctx.lineTo(btnX, btnY - 5);
+    ctx.moveTo(btnX - 4.5, btnY - 0.8);
+    ctx.lineTo(btnX, btnY - 5.5);
+    ctx.lineTo(btnX + 4.5, btnY - 0.8);
+    ctx.strokeStyle = C_BG;
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---------- 绘制用户提问胶囊（0.0–1.2s 右下平滑入场） ---------- */
+  function drawUserBubble(t) {
+    var u = quintOut(span(t, 0.16, 0.92));
+    if (u <= 0.002) return;
+
+    ctx.save();
+    ctx.font = "500 19px " + FONT_UI;
+    var tw = ctx.measureText(USER_PROMPT).width;
+    var bw = Math.round(tw + 56);
+    var bh = 56;
+    var bx = WIN_X + WIN_W - PAD_X - bw + lerp(48, 0, u);
+    var by = BAY_TOP + 34 + lerp(24, 0, u);
+
+    ctx.globalAlpha = clamp(u * 1.15, 0, 1);
+
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.14)";
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 8;
+    roundRectCorners(bx, by, bw, bh, 22, 22, 6, 22);
+    ctx.fillStyle = C_BUBBLE;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = C_BG;
+    ctx.fillText(USER_PROMPT, bx + 28, by + bh * 0.5 + 0.5);
+    ctx.restore();
+  }
+
+  /* ---------- 绘制 Agent 思考指示器 ↔ 工具调用卡 ↔ 1 行折叠摘要 ---------- */
+  function drawToolCard(t, topY) {
+    var uAgentIn = quintOut(span(t, 1.15, 1.50));
+    if (uAgentIn <= 0.002) return topY;
+
+    // 思考胶囊 → 展开工具卡（1.42–1.80s）
+    var uExpand = quintOut(span(t, 1.42, 1.80));
+    // 展开工具卡 → 单行摘要（2.78–3.24s：t=3.0s 清晰展现丝滑折叠中段）
+    var uCollapse = cubicInOut(span(t, 2.78, 3.24));
+
+    var hThink = 48;
+    var hFull = 232;
+    var hCompact = 52;
+    var cardH = lerp(lerp(hThink, hFull, uExpand), hCompact, uCollapse);
+    var cardW = lerp(lerp(244, 960, uExpand), 544, uCollapse);
+
+    var x = COL_X;
+    var y = topY + lerp(14, 0, uAgentIn);
+
+    ctx.save();
+    ctx.globalAlpha = uAgentIn;
+
+    // Agent 头像固定在回复区左上角
+    drawAgentAvatar(AVATAR_X, y + 4, AVATAR_S);
+
+    // 卡片外投影与纯白圆角容器
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.045)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    roundRect(x, y, cardW, cardH, 16);
+    ctx.fillStyle = C_BG;
+    ctx.fill();
+    ctx.restore();
+
+    // 裁切容器内部，保证展开与折叠过程零文本溢出
+    ctx.save();
+    roundRect(x, y, cardW, cardH, 16);
+    ctx.clip();
+
+    // 态 1：思考中 3 点谐波指示器（1.15–1.60s 渐隐让位给工具卡）
+    var thinkAlpha = 1 - span(uExpand, 0.05, 0.55);
+    if (thinkAlpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = uAgentIn * thinkAlpha;
+      for (var d = 0; d < 3; d++) {
+        var wave = Math.sin(t * 9.5 - d * 1.1);
+        var dy = -3.2 * Math.max(0, wave);
+        ctx.beginPath();
+        ctx.arc(x + 24 + d * 12, y + 24 + dy, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(C_INDIGO, 0.45 + 0.55 * Math.max(0, wave));
+        ctx.fill();
+      }
+      ctx.font = "500 15px " + FONT_UI;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = C_SLATE;
+      ctx.fillText("规划执行步骤...", x + 68, y + 24.5);
+      ctx.restore();
+    }
+
+    // 态 2：展开的工具调用卡（header + 3 项顺序步骤；与折叠态严格错开淡出，绝不重叠）
+    var expandAlpha = span(uExpand, 0.20, 0.80) * (1 - span(uCollapse, 0.46, 0.64));
+    if (expandAlpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = uAgentIn * expandAlpha;
+
+      // 卡片顶栏
+      ctx.fillStyle = C_SURFACE;
+      ctx.fillRect(x, y, cardW, 50);
+      ctx.beginPath();
+      ctx.moveTo(x, y + 50.5);
+      ctx.lineTo(x + cardW, y + 50.5);
+      ctx.strokeStyle = C_BORDER_SUB;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // 左侧电靛蓝矢量工具徽标（跨平台完全一致）
+      roundRect(x + 18, y + 13, 24, 24, 7);
+      ctx.fillStyle = C_INDIGO_BG;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x + 25, y + 21);
+      ctx.lineTo(x + 29, y + 25);
+      ctx.lineTo(x + 25, y + 29);
+      ctx.moveTo(x + 30.5, y + 29);
+      ctx.lineTo(x + 35, y + 29);
+      ctx.strokeStyle = C_INDIGO;
+      ctx.lineWidth = 1.9;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+
+      ctx.font = "700 15px " + FONT_UI;
+      ctx.textAlign = "left";
+      ctx.fillStyle = C_INK;
+      ctx.fillText("3 项工具执行", x + 52, y + 25.5);
+
+      // 计算当前已完成数
+      var doneCount = 0;
+      for (var c = 0; c < TOOL_STEPS.length; c++) {
+        if (t >= TOOL_STEPS[c].t1) doneCount++;
+      }
+      var statusText = doneCount === 3 ? "全部通过 · 2.0s" : ("执行中 " + Math.min(doneCount + 1, 3) + "/3");
+      ctx.font = "600 13px " + FONT_MONO;
+      ctx.textAlign = "right";
+      ctx.fillStyle = doneCount === 3 ? C_EMERALD : C_INDIGO;
+      ctx.fillText(statusText, x + cardW - 22, y + 25.5);
+
+      // 3 项步骤行
+      var bodyFade = 1 - span(uCollapse, 0.35, 0.72);
+      ctx.globalAlpha = uAgentIn * expandAlpha * bodyFade;
+
+      for (var si = 0; si < TOOL_STEPS.length; si++) {
+        var st = TOOL_STEPS[si];
+        var rowY = y + 54 + si * 56;
+        var midY = rowY + 28;
+        var isActive = t >= st.t0 && t < st.t1;
+        var isDone = t >= st.t1;
+
+        // 正在执行的高亮微底色
+        if (isActive) {
+          roundRect(x + 12, rowY + 4, cardW - 24, 48, 10);
+          ctx.fillStyle = rgba(C_INDIGO, 0.045);
+          ctx.fill();
+        }
+
+        drawStepIcon(x + 32, midY, t, st);
+
+        // 步骤命令 + 说明
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.font = "600 15px " + FONT_MONO;
+        ctx.fillStyle = t < st.t0 ? C_SUBTLE : C_INK;
+        ctx.fillText(st.cmd, x + 56, midY + 0.5);
+        var cmdW = ctx.measureText(st.cmd).width;
+
+        if (st.desc) {
+          ctx.font = "500 15px " + FONT_UI;
+          ctx.fillStyle = t < st.t0 ? C_SUBTLE : C_SLATE;
+          ctx.fillText(st.desc, x + 56 + cmdW, midY + 0.5);
+        }
+
+        // 右侧耗时筹码
+        var chipText = isDone ? (st.chip + " ✓") : (isActive ? "运行中" : "队列中");
+        ctx.font = "600 12px " + FONT_MONO;
+        var cw = ctx.measureText(chipText).width + 20;
+        var cxChip = x + cardW - 22 - cw;
+        roundRect(cxChip, midY - 12, cw, 24, 8);
+        ctx.fillStyle = isDone ? C_EMERALD_BG : (isActive ? C_INDIGO_BG : C_SURFACE);
+        ctx.fill();
+        ctx.strokeStyle = isDone ? C_EMERALD_BD : (isActive ? rgba(C_INDIGO, 0.25) : C_BORDER);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = isDone ? C_EMERALD : (isActive ? C_INDIGO : C_SUBTLE);
+        ctx.fillText(chipText, cxChip + cw / 2, midY + 0.5);
+      }
+
+      ctx.restore();
+    }
+
+    // 态 3：折叠后的单行手风琴摘要（✓ 已完成 3 项工具调用 · 耗时 2.0s ▾）
+    var compactAlpha = span(uCollapse, 0.68, 0.96);
+    if (compactAlpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = uAgentIn * compactAlpha;
+      var cMidY = y + hCompact * 0.5;
+
+      // 翡翠对勾圆徽
+      ctx.beginPath();
+      ctx.arc(x + 26, cMidY, 10, 0, Math.PI * 2);
+      ctx.fillStyle = C_EMERALD_BG;
+      ctx.fill();
+      ctx.strokeStyle = C_EMERALD_BD;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + 22, cMidY + 0.3);
+      ctx.lineTo(x + 25, cMidY + 3.2);
+      ctx.lineTo(x + 30.5, cMidY - 3);
+      ctx.strokeStyle = C_EMERALD;
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+
+      ctx.font = "600 15px " + FONT_UI;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = C_INK;
+      ctx.fillText("已完成 3 项工具调用", x + 46, cMidY + 0.5);
+
+      ctx.font = "500 14px " + FONT_MONO;
+      ctx.fillStyle = C_MUTED;
+      ctx.fillText("· 耗时 2.0s", x + 196, cMidY + 0.5);
+
+      // 右侧 3/3 PASS 筹码 + 折叠小三角 ▾
+      roundRect(x + cardW - 118, cMidY - 12, 74, 24, 8);
+      ctx.fillStyle = C_EMERALD_BG;
+      ctx.fill();
+      ctx.font = "700 11px " + FONT_MONO;
+      ctx.textAlign = "center";
+      ctx.fillStyle = C_EMERALD;
+      ctx.fillText("3/3 PASS", x + cardW - 81, cMidY + 0.5);
+
+      ctx.font = "600 15px " + FONT_UI;
+      ctx.fillStyle = C_MUTED;
+      ctx.fillText("▾", x + cardW - 24, cMidY + 0.5);
+
+      ctx.restore();
+    }
+
+    ctx.restore(); // 结束内部 clip
+
+    // 卡片外框 1px 极细描边
+    roundRect(x + 0.5, y + 0.5, cardW - 1, cardH - 1, 16);
+    ctx.strokeStyle = C_BORDER;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.restore();
+    return y + cardH;
+  }
+
+  /* ---------- 绘制逐字流式中文回复（2.9–4.9s，预分行零抖动） ---------- */
+  function drawStreamedResponse(t, startY) {
+    var tStart = 3.26;
+    var tEnd = 4.86;
+    if (t < tStart) return startY;
+
+    var prog = span(t, tStart, tEnd);
+    var shown = Math.floor(prog * STREAM_TOTAL);
+    if (t >= tEnd) shown = STREAM_TOTAL;
+
+    var lineH = 38;
+    var x = COL_X + 2;
+    var cursorX = x;
+    var cursorY = startY + 14;
+
+    ctx.save();
+    ctx.font = "400 20px " + FONT_UI;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = C_INK;
+
+    var rem = shown;
+    var linesRendered = 0;
+    for (var i = 0; i < STREAM_LINES.length; i++) {
+      var line = STREAM_LINES[i];
+      if (rem <= 0 && i > 0) break;
+      var take = Math.min(rem, line.length);
+      var seg = line.slice(0, take);
+      var ly = startY + i * lineH + 14;
+      if (seg.length > 0) {
+        ctx.fillText(seg, x, ly);
+      }
+      cursorX = x + ctx.measureText(seg).width;
+      cursorY = ly;
+      rem -= take;
+      linesRendered = i + 1;
+    }
+
+    // 确定性闪烁电靛蓝光标条（流式期闪烁，4.95s 后优雅收起）
+    var cursorFade = 1 - span(t, 4.92, 5.14);
+    if (cursorFade > 0.01) {
+      var blinkOn = (Math.floor(t * 2.0) % 2 === 0);
+      var cAlpha = (blinkOn ? 1.0 : 0.18) * cursorFade;
+      roundRect(cursorX + 3, cursorY - 12, 3, 24, 1.5);
+      ctx.fillStyle = rgba(C_INDIGO, cAlpha);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    return startY + Math.max(1, linesRendered) * lineH;
+  }
+
+  /* ---------- 绘制交付成果卡片（4.9–7.2s 弹性入场 + 迷你预览波形） ---------- */
+  function drawDeliverableCard(t, topY) {
+    var uCard = springOut(span(t, 4.94, 5.62));
+    if (uCard <= 0.002) return;
+
+    var cardAlpha = quadOut(span(t, 4.94, 5.32));
+    var sparkProg = quintOut(span(t, 5.20, 6.18));
+    var badgePop = springOut(span(t, 5.32, 5.78));
+
+    var cardW = 960;
+    var cardH = 248;
+    var cx = COL_X;
+    var cy = topY + lerp(32, 0, uCard);
+    var sc = lerp(0.975, 1.0, uCard);
+
+    ctx.save();
+    ctx.globalAlpha = cardAlpha;
+    ctx.translate(cx + cardW * 0.5, cy + cardH * 0.5);
+    ctx.scale(sc, sc);
+    ctx.translate(-(cx + cardW * 0.5), -(cy + cardH * 0.5));
+
+    // 纯白浮卡投影与主体
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.07)";
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetY = 12;
+    roundRect(cx, cy, cardW, cardH, 20);
+    ctx.fillStyle = C_BG;
+    ctx.fill();
+    ctx.restore();
+
+    roundRect(cx + 0.5, cy + 0.5, cardW - 1, cardH - 1, 20);
+    ctx.strokeStyle = C_BORDER;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    /* 1. 左侧 16:9 纯黑 OLED 视频预览缩略框 */
+    var pvX = cx + 24;
+    var pvW = 304;
+    var pvH = 171; // 精确 16:9
+    var pvY = cy + (cardH - pvH) * 0.5;
+
+    ctx.save();
+    roundRect(pvX, pvY, pvW, pvH, 14);
+    ctx.fillStyle = C_PREVIEW_BG;
+    ctx.fill();
+    ctx.clip();
+
+    // 极克制蓝紫-翡翠极光底光
+    var pGlow = ctx.createRadialGradient(pvX + pvW * 0.52, pvY + pvH * 0.48, 12, pvX + pvW * 0.52, pvY + pvH * 0.48, 175);
+    pGlow.addColorStop(0, rgba(C_INDIGO_LT, 0.34));
+    pGlow.addColorStop(0.55, rgba(C_EMERALD, 0.14));
+    pGlow.addColorStop(1, "rgba(9,13,22,0)");
+    ctx.fillStyle = pGlow;
+    ctx.fillRect(pvX, pvY, pvW, pvH);
+
+    // 缩略框内动态波纹轨迹（纯函数随 sparkProg 生长）
+    var wPad = 22;
+    var wx0 = pvX + wPad, wx1 = pvX + pvW - wPad;
+    var wyMid = pvY + pvH * 0.54;
+    var wSteps = 44;
+    var wMax = Math.max(1, Math.round(wSteps * sparkProg));
+    if (sparkProg > 0.01) {
+      ctx.beginPath();
+      for (var wi = 0; wi <= wMax; wi++) {
+        var wf = (wi / wMax) * sparkProg;
+        var wx = lerp(wx0, wx1, wf);
+        var env = Math.sin(wf * Math.PI);
+        var wy = wyMid - Math.sin(wf * Math.PI * 3.0) * 28 * env;
+        if (wi === 0) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy);
+      }
+      var wGrad = ctx.createLinearGradient(wx0, wyMid, wx1, wyMid);
+      wGrad.addColorStop(0, C_INDIGO_LT);
+      wGrad.addColorStop(1, C_EMERALD);
+      ctx.strokeStyle = wGrad;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+
+    // 居中磨砂播放按钮
+    var playX = pvX + pvW * 0.5, playY = pvY + pvH * 0.5;
+    ctx.beginPath();
+    ctx.arc(playX, playY, 22, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.45)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(playX - 5, playY - 8);
+    ctx.lineTo(playX + 9, playY);
+    ctx.lineTo(playX - 5, playY + 8);
+    ctx.closePath();
+    ctx.fillStyle = C_BG;
+    ctx.fill();
+
+    // 左上角 OLED 标签 & 右下角时长标签
+    roundRect(pvX + 12, pvY + 12, 86, 22, 6);
+    ctx.fillStyle = "rgba(15,23,42,0.72)";
+    ctx.fill();
+    ctx.font = "600 10px " + FONT_MONO;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.fillText("OLED BLACK", pvX + 55, pvY + 23.5);
+
+    roundRect(pvX + pvW - 64, pvY + pvH - 32, 52, 20, 6);
+    ctx.fillStyle = "rgba(15,23,42,0.78)";
+    ctx.fill();
+    ctx.fillStyle = C_BG;
+    ctx.fillText("00:07", pvX + pvW - 38, pvY + pvH - 21.5);
+    ctx.restore();
+
+    /* 2. 右侧元信息与动态迷你 Sparkline 遥测区 */
+    var rx = pvX + pvW + 28;
+    var rw = cx + cardW - 26 - rx;
+
+    // 文件名标题
+    ctx.font = "700 23px " + FONT_MONO;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = C_INK;
+    ctx.fillText("concept-1080p.mp4", rx, cy + 44);
+
+    // 翡翠 SHIP-READY 徽章
+    if (badgePop > 0.01) {
+      var bW = 128, bH = 30;
+      var bX = rx + rw - bW;
+      var bY = cy + 29;
+      ctx.save();
+      ctx.translate(bX + bW * 0.5, bY + bH * 0.5);
+      var bSc = lerp(0.82, 1.0, badgePop);
+      ctx.scale(bSc, bSc);
+      ctx.translate(-(bX + bW * 0.5), -(bY + bH * 0.5));
+
+      roundRect(bX, bY, bW, bH, 15);
+      ctx.fillStyle = C_EMERALD_BG;
+      ctx.fill();
+      ctx.strokeStyle = C_EMERALD_BD;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(bX + 16, bY + 15, 4, 0, Math.PI * 2);
+      ctx.fillStyle = C_EMERALD;
+      ctx.fill();
+
+      ctx.font = "700 12px " + FONT_MONO;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = C_EMERALD;
+      ctx.fillText("SHIP-READY", bX + 27, bY + 15.5);
+      ctx.restore();
+    }
+
+    // 规格参数筹码：1920×1080 · 60 FPS · H.264
+    var specs = ["1920×1080", "60 FPS", "H.264", "PURE f(t)"];
+    var sx = rx;
+    ctx.font = "600 12px " + FONT_MONO;
+    for (var k = 0; k < specs.length; k++) {
+      var spLabel = specs[k];
+      var sw = ctx.measureText(spLabel).width + 18;
+      roundRect(sx, cy + 68, sw, 24, 7);
+      ctx.fillStyle = C_SURFACE;
+      ctx.fill();
+      ctx.strokeStyle = C_BORDER;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = C_SLATE;
+      ctx.fillText(spLabel, sx + sw * 0.5, cy + 80.5);
+      sx += sw + 8;
+    }
+
+    // 动态迷你预览 Sparkline 盒（60fps 帧耗时与确定性遥测）
+    var spX = rx;
+    var spY = cy + 108;
+    var spW = rw;
+    var spH = 82;
+    roundRect(spX, spY, spW, spH, 12);
+    ctx.fillStyle = C_SURFACE;
+    ctx.fill();
+    ctx.strokeStyle = C_BORDER;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.font = "600 11px " + FONT_MONO;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = C_MUTED;
+    ctx.fillText("FRAME CADENCE · 432 FRAMES", spX + 14, spY + 10);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = C_EMERALD;
+    ctx.fillText("SHA-256 0 DIFF", spX + spW - 14, spY + 10);
+
+    // Sparkline 参考基线
+    var gx0 = spX + 14, gx1 = spX + spW - 14;
+    var gyBot = spY + spH - 12, gyTop = spY + 32;
+    ctx.beginPath();
+    ctx.moveTo(gx0, lerp(gyBot, gyTop, 0.55));
+    ctx.lineTo(gx1, lerp(gyBot, gyTop, 0.55));
+    ctx.strokeStyle = rgba(C_EMERALD, 0.25);
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 动态平滑绘制电靛蓝 Sparkline
+    if (sparkProg > 0.01) {
+      var drawIdx = sparkProg * SPARK_N;
+      var lastWhole = Math.floor(drawIdx);
+      var frac = drawIdx - lastWhole;
+
+      ctx.beginPath();
+      var endX = gx0, endY = lerp(gyBot, gyTop, SPARK_PTS[0]);
+      for (var p = 0; p <= lastWhole; p++) {
+        var px = lerp(gx0, gx1, p / SPARK_N);
+        var py = lerp(gyBot, gyTop, SPARK_PTS[p]);
+        if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        endX = px; endY = py;
+      }
+      if (lastWhole < SPARK_N && frac > 0.001) {
+        var nx = lerp(gx0, gx1, (lastWhole + frac) / SPARK_N);
+        var ny = lerp(gyBot, gyTop, lerp(SPARK_PTS[lastWhole], SPARK_PTS[lastWhole + 1], frac));
+        ctx.lineTo(nx, ny);
+        endX = nx; endY = ny;
+      }
+
+      var spGrad = ctx.createLinearGradient(gx0, gyTop, gx1, gyTop);
+      spGrad.addColorStop(0, C_INDIGO);
+      spGrad.addColorStop(1, C_EMERALD);
+      ctx.strokeStyle = spGrad;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke();
+
+      // 柔和面积填充
+      ctx.lineTo(endX, gyBot);
+      ctx.lineTo(gx0, gyBot);
+      ctx.closePath();
+      var areaG = ctx.createLinearGradient(0, gyTop, 0, gyBot);
+      areaG.addColorStop(0, rgba(C_INDIGO, 0.16));
+      areaG.addColorStop(1, rgba(C_INDIGO, 0));
+      ctx.fillStyle = areaG;
+      ctx.fill();
+
+      // 终点节点
+      ctx.beginPath();
+      ctx.arc(endX, endY, 6, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(C_EMERALD, 0.24);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(endX, endY, 3, 0, Math.PI * 2);
+      ctx.fillStyle = C_EMERALD;
+      ctx.fill();
+    }
+
+    // 底部交付元信息条
+    ctx.font = "500 13px " + FONT_UI;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = C_EMERALD;
+    ctx.fillText("✓ 正倒序逐字节终检通过", rx, cy + 214);
+
+    ctx.font = "500 13px " + FONT_MONO;
+    ctx.textAlign = "right";
+    ctx.fillStyle = C_MUTED;
+    ctx.fillText("14.8 MB  ·  CRF 14  ·  7.2s", rx + rw, cy + 214);
+
+    ctx.restore();
+  }
+
+  /* ---------- 主绘制函数：唯一时间入口 f(t) ---------- */
+  function reelDraw(t) {
+    t = clamp(Number(t) || 0, 0, 7.2);
+
+    /* 1. 纯白画廊棚拍背景 */
+    ctx.fillStyle = C_BG;
+    ctx.fillRect(0, 0, W, H);
+
+    /* 2. 居中 1140×880 建筑感对话主画框 */
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.065)";
+    ctx.shadowBlur = 52;
+    ctx.shadowOffsetY = 20;
+    roundRect(WIN_X, WIN_Y, WIN_W, WIN_H, WIN_R);
+    ctx.fillStyle = C_SURFACE;
+    ctx.fill();
+    ctx.restore();
+
+    // 画框内裁切，保证所有消息、卡片绝对不越出圆角边界
+    ctx.save();
+    roundRect(WIN_X, WIN_Y, WIN_W, WIN_H, WIN_R);
+    ctx.clip();
+
+    drawHeader(t);
+    drawFooter();
+
+    // 消息区独立裁切（严格位于 Header 与 Footer 之间）
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(WIN_X, BAY_TOP + 1, WIN_W, BAY_BOT - BAY_TOP - 2);
+    ctx.clip();
+
+    drawUserBubble(t);
+
+    var agentStartY = BAY_TOP + 124; // 300
+    var afterToolY = drawToolCard(t, agentStartY);
+    var afterStreamY = drawStreamedResponse(t, afterToolY + 26);
+    drawDeliverableCard(t, afterStreamY + 26);
+
+    ctx.restore();
+    ctx.restore(); // 结束画框 clip
+
+    // 画框外轮廓 1px 极细边框
+    roundRect(WIN_X + 0.5, WIN_Y + 0.5, WIN_W - 1, WIN_H - 1, WIN_R);
+    ctx.strokeStyle = C_BORDER;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  window.reelDraw = reelDraw;
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>
