@@ -1,0 +1,284 @@
+<!doctype html>
+<!--
+  配色说明：本文件硬编码了 8 个颜色，采用 modern-launch 双极性配色（暗场 #0a0a0c ↔ 浅场 #f5f5f3）。
+  配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
+  分类：A 类 —— 机制与配色无关 —— 改 CSS 变量即可，机制一行不用动。
+  哪些会随明度变、哪些不会：见 ../THEMING.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>标题裁切揭示 · 现代视频首选机制（基线裁切上浮 + 无残影换句）</title>
+<script>
+  window.REEL = { duration: 5.2, fps: 60, width: 1280, height: 720 };
+</script>
+<style>
+  html, body { margin: 0; background: #0a0a0c; }
+  .stage {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0a0a0c;
+    color: #f5f5f7;
+    font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 舞台内容层：暗场底 + 浅场垂幕（浅场自带不透明背景且 z-index 更高，彻底杜绝残影透出） */
+  .layer {
+    position: absolute;
+    left: 0; top: 0; width: 1280px; height: 720px;
+  }
+  .layer-dark {
+    z-index: 1;
+    background: #0a0a0c;
+  }
+  .layer-light {
+    z-index: 4;
+    background: #f5f5f3;
+    color: #111214;
+    clip-path: inset(100% 0 0 0);
+  }
+
+  /* 主视觉排版区（左对齐，克制呼吸感） */
+  .hero {
+    position: absolute;
+    left: 112px;
+    top: 236px;
+    width: 1056px;
+  }
+  .kicker-wrap {
+    overflow: hidden;
+    height: 26px;
+    margin-bottom: 18px;
+  }
+  .kicker {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: #7c8cff;
+    line-height: 26px;
+  }
+  .layer-light .kicker {
+    color: #0fa968;
+  }
+
+  /* 换句槽：同一基线容器内旧句向上裁出、新句从下裁入，无重影叠字 */
+  .headline-slot {
+    position: relative;
+    height: 76px;
+    overflow: hidden;
+  }
+  .headline-item {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    font-size: 56px;
+    font-weight: 700;
+    line-height: 76px;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+
+  /* 双行错峰大标题（浅场演示） */
+  .line-mask {
+    overflow: hidden;
+    height: 76px;
+  }
+  .line-inner {
+    font-size: 56px;
+    font-weight: 700;
+    line-height: 76px;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+
+  /* 副标题裁切槽 */
+  .sub-slot {
+    position: relative;
+    height: 36px;
+    overflow: hidden;
+    margin-top: 22px;
+  }
+  .sub-item {
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 36px;
+    color: rgba(245, 245, 247, 0.56);
+    white-space: nowrap;
+  }
+  .layer-light .sub-item {
+    color: #6b7078;
+  }
+
+  /* 底部极细呼吸线（仅作视觉锚点，无厚重 HUD 框） */
+  .rule-track {
+    position: absolute;
+    left: 112px;
+    bottom: 92px;
+    width: 1056px;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.10);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .layer-light .rule-track {
+    background: rgba(17, 18, 20, 0.09);
+  }
+  .rule-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 2px;
+    width: 0;
+    background: #f5f5f7;
+    border-radius: 2px;
+  }
+  .layer-light .rule-fill {
+    background: #111214;
+  }
+  .foot-note {
+    position: absolute;
+    left: 112px;
+    bottom: 58px;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    color: rgba(245, 245, 247, 0.50);
+  }
+  .layer-light .foot-note {
+    color: #9da3ac;
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <!-- 暗场：单行无残影换句（A → B） -->
+  <div class="layer layer-dark" id="layerDark">
+    <div class="hero">
+      <div class="kicker-wrap"><div class="kicker" id="dkKicker">MODERN TYPOGRAPHY · 01</div></div>
+      <div class="headline-slot">
+        <div class="headline-item" id="dkH1">信息密度很高，画面依然克制。</div>
+        <div class="headline-item" id="dkH2">换句不靠淡入淡出，靠基线裁切。</div>
+      </div>
+      <div class="sub-slot">
+        <div class="sub-item" id="dkS1">overflow: hidden 裁切盒 · quintOut 缓动 · 零滤镜干扰</div>
+        <div class="sub-item" id="dkS2">同一进度 p 驱动旧句上收与新句上浮，彻底杜绝残影叠字</div>
+      </div>
+    </div>
+    <div class="rule-track"><div class="rule-fill" id="dkFill"></div></div>
+    <div class="foot-note">标题裁切揭示 · 暗场单行顶替</div>
+  </div>
+
+  <!-- 浅场：双行错峰揭示 -->
+  <div class="layer layer-light" id="layerLight">
+    <div class="hero" style="top: 210px;">
+      <div class="kicker-wrap"><div class="kicker" id="ltKicker">MODERN TYPOGRAPHY · 02</div></div>
+      <div class="line-mask"><div class="line-inner" id="ltL1">Lucky Reel Library，</div></div>
+      <div class="line-mask"><div class="line-inner" id="ltL2">每一帧都是 t 的纯函数。</div></div>
+      <div class="sub-slot">
+        <div class="sub-item" id="ltSub">双行错峰 0.14s · 浅场暖白画布 · 清晰直接</div>
+      </div>
+    </div>
+    <div class="rule-track"><div class="rule-fill" id="ltFill"></div></div>
+    <div class="foot-note">标题裁切揭示 · 浅场双行错峰</div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) {
+    if (!(b > a)) return t >= b ? 1 : 0;
+    return clamp((t - a) / (b - a), 0, 1);
+  }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function cubicInOut(u) {
+    u = clamp(u, 0, 1);
+    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  }
+
+  /* 单一裁切应用函数：所有标题共用 */
+  function setLine(el, yPct, op) {
+    el.style.transform = "translate3d(0," + yPct.toFixed(2) + "%,0)";
+    el.style.opacity = clamp(op, 0, 1).toFixed(4);
+  }
+
+  var elLayerDark = document.getElementById("layerDark");
+  var elLayerLight = document.getElementById("layerLight");
+  var dkKicker = document.getElementById("dkKicker");
+  var dkH1 = document.getElementById("dkH1");
+  var dkH2 = document.getElementById("dkH2");
+  var dkS1 = document.getElementById("dkS1");
+  var dkS2 = document.getElementById("dkS2");
+  var dkFill = document.getElementById("dkFill");
+
+  var ltKicker = document.getElementById("ltKicker");
+  var ltL1 = document.getElementById("ltL1");
+  var ltL2 = document.getElementById("ltL2");
+  var ltSub = document.getElementById("ltSub");
+  var ltFill = document.getElementById("ltFill");
+
+  var T_END = 4.65;
+
+  window.reelDraw = function (t) {
+    /* 0.00-0.65: 暗场首句基线裁切上浮（t=0 时副标与眉标已可辨认微起手，避免完全空黑） */
+    var inK = quintOut(span(t, -0.08, 0.45));
+    var in1 = quintOut(span(t, 0.04, 0.72));
+    var inS1 = quintOut(span(t, 0.20, 0.85));
+
+    /* 1.50-2.15: 同一进度 swap 驱动旧句上收、新句下入 */
+    var swOut = cubicInOut(span(t, 1.48, 1.98));
+    var swIn  = quintOut(span(t, 1.62, 2.30));
+    var swSIn = quintOut(span(t, 1.76, 2.40));
+
+    setLine(dkKicker, lerp(110, 0, inK), inK);
+
+    /* H1：入场 + 换句离场合并为单次写入 */
+    var y1 = lerp(112, 0, in1) - lerp(0, 118, swOut);
+    var op1 = clamp(span(t, 0.04, 0.30), 0, 1) * (1 - span(t, 1.60, 1.94));
+    setLine(dkH1, y1, op1);
+
+    var yS1 = lerp(112, 0, inS1) - lerp(0, 118, swOut);
+    var opS1 = clamp(span(t, 0.20, 0.48), 0, 1) * (1 - span(t, 1.56, 1.90));
+    setLine(dkS1, yS1, opS1);
+
+    /* H2 / S2：新句从底线干净浮出 */
+    setLine(dkH2, lerp(115, 0, swIn), span(t, 1.62, 1.92));
+    setLine(dkS2, lerp(115, 0, swSIn), span(t, 1.76, 2.08));
+
+    /* 2.90-3.42: 垂幕拉起，暗场 → 浅场（完全覆盖后清空 clip-path 并隐藏暗层，杜绝残影与细缝） */
+    var wipe = cubicInOut(span(t, 2.90, 3.42));
+    var topPct = (1 - wipe) * 100;
+    elLayerLight.style.clipPath = wipe >= 0.999 ? "none" : "inset(" + topPct.toFixed(3) + "% 0 0 0)";
+    elLayerDark.style.opacity = wipe >= 0.999 ? "0" : "1";
+
+    /* 3.16-4.45: 浅场双行错峰上浮 */
+    var lK  = quintOut(span(t, 3.16, 3.68));
+    var l1  = quintOut(span(t, 3.24, 3.92));
+    var l2  = quintOut(span(t, 3.38, 4.10));
+    var lSu = quintOut(span(t, 3.58, 4.26));
+
+    setLine(ltKicker, lerp(110, 0, lK), lK);
+    setLine(ltL1, lerp(115, 0, l1), span(t, 3.24, 3.54));
+    setLine(ltL2, lerp(115, 0, l2), span(t, 3.38, 3.68));
+    setLine(ltSub, lerp(115, 0, lSu), span(t, 3.58, 3.90));
+
+    /* 底部呼吸细线 */
+    var barProg = clamp(t / T_END, 0, 1);
+    var wStr = (barProg * 100).toFixed(2) + "%";
+    dkFill.style.width = wStr;
+    ltFill.style.width = wStr;
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

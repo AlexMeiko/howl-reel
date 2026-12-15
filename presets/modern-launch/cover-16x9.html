@@ -1,0 +1,198 @@
+<!doctype html>
+<!--
+  封面模板：modern-launch / cover-16x9.html（1920×1080 横版封面，如 B 站 / YouTube）
+  契约：REEL.duration = 1，reelDraw(0) 即完整静帧，不含进度条、字幕与时长。
+  出图：node tools/capture.mjs presets/modern-launch/cover-16x9.html --at 0 --qa-dir reel-out/cover-16x9
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>modern-launch · 16:9 现代封面模板</title>
+<script>
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = { duration: 1, fps: (q > 0 && q <= 60) ? Math.round(q) : 60, width: 1920, height: 1080 };
+  })();
+</script>
+<style>
+  html, body { margin: 0; background: #0a0a0c; }
+  .stage {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #0a0a0c;
+    color: #f5f5f7;
+    font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC",
+                 "SF Pro Display", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 极克制背景氛围晕染（非霓虹、无网格） */
+  .ambient {
+    position: absolute;
+    right: -120px;
+    top: -120px;
+    width: 1120px;
+    height: 1120px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(47, 212, 150, 0.11) 0%, rgba(124, 140, 255, 0.06) 42%, rgba(10, 10, 12, 0) 70%);
+  }
+
+  /* 左侧大字区 */
+  .left {
+    position: absolute;
+    left: 124px;
+    top: 192px;
+    width: 820px;
+  }
+  .pill-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 24px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: rgba(245, 245, 247, 0.86);
+    margin-bottom: 44px;
+  }
+  .pill-dot { width: 12px; height: 12px; border-radius: 50%; background: #2fd496; }
+  .h1 {
+    font-size: 112px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+  }
+  .h1 em { font-style: normal; color: #2fd496; }
+  .sub {
+    margin-top: 38px;
+    font-size: 36px;
+    line-height: 1.5;
+    color: rgba(245, 245, 247, 0.56);
+  }
+
+  /* 右侧视觉焦点卡（微倾斜前瞻卡片） */
+  .preview {
+    position: absolute;
+    right: 118px;
+    top: 164px;
+    width: 784px;
+    height: 752px;
+    background: #121317;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 34px;
+    box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6);
+    padding: 44px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .p-top {
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .p-sym { font-size: 38px; font-weight: 700; }
+  .p-price { font-size: 36px; font-weight: 700; color: #2fd496; font-variant-numeric: tabular-nums; }
+  .p-badge {
+    padding: 10px 22px; border-radius: 12px; font-size: 26px; font-weight: 700;
+    background: rgba(47, 212, 150, 0.16); color: #3be0a2; font-variant-numeric: tabular-nums;
+  }
+  .p-chart { width: 696px; height: 390px; }
+  .p-phases {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+  }
+  .p-ph {
+    padding: 16px 18px; border-radius: 16px;
+    background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .p-ph b { display: block; font-size: 24px; margin-bottom: 6px; }
+  .p-ph span { font-size: 17px; color: rgba(245,245,247,0.62); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="ambient"></div>
+
+  <div class="left">
+    <div class="pill-tag"><span class="pill-dot"></span>Lucky Reel Library</div>
+    <div class="h1"><em>26 套</em>可 Seek<br/>现代视频预置</div>
+    <div class="sub">区间柱曲线 · 灵动胶囊 · Bento 看板 · 任意画幅</div>
+  </div>
+
+  <div class="preview">
+    <div class="p-top">
+      <div style="display:flex;align-items:baseline;gap:20px;">
+        <span class="p-sym">Lucky Reel</span>
+        <span class="p-price" id="pFps">60 fps</span>
+      </div>
+      <div class="p-badge">f(t) 确定</div>
+    </div>
+
+    <svg class="p-chart" viewBox="0 0 696 390" fill="none">
+      <defs>
+        <linearGradient id="areaGreen" x1="0" y1="36" x2="0" y2="334" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#2fd496" stop-opacity="0.38"/>
+          <stop offset="0.6" stop-color="#2fd496" stop-opacity="0.14"/>
+          <stop offset="1" stop-color="#2fd496" stop-opacity="0.01"/>
+        </linearGradient>
+      </defs>
+      <!-- 水平参考线与 Y 刻度 -->
+      <g stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="6 7">
+        <line x1="56" y1="74" x2="654" y2="74"/>
+        <line x1="56" y1="204" x2="654" y2="204"/>
+      </g>
+      <g fill="rgba(245,245,247,0.48)" font-size="18" font-weight="600" text-anchor="end">
+        <text x="42" y="80">100</text>
+        <text x="42" y="210">50</text>
+        <text x="42" y="340">0</text>
+      </g>
+      <!-- 折线到 X 轴翡翠绿渐变填充（从 Y 轴 x=56 出发，贴合 X 轴 y=334） -->
+      <path d="M56 334 L56 254 L106 240 L156 258 L206 232 L256 246 L306 226 L356 248 L406 196 L456 142 L506 94 L556 78 L606 100 L652 126 L652 334 Z" fill="url(#areaGreen)"/>
+      <!-- 翡翠绿柔光与核心折线 -->
+      <path d="M56 254 L106 240 L156 258 L206 232 L256 246 L306 226 L356 248 L406 196 L456 142 L506 94 L556 78 L606 100 L652 126" stroke="#2fd496" stroke-opacity="0.24" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M56 254 L106 240 L156 258 L206 232 L256 246 L306 226 L356 248 L406 196 L456 142 L506 94 L556 78 L606 100 L652 126" stroke="#2fd496" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- 垂线投影与领跑光点 -->
+      <line x1="652" y1="134" x2="652" y2="334" stroke="#2fd496" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="6 6"/>
+      <circle cx="652" cy="126" r="18" fill="#2fd496" fill-opacity="0.26"/>
+      <circle cx="652" cy="126" r="8" fill="#ffffff" stroke="#2fd496" stroke-width="3"/>
+      <!-- X / Y 坐标轴 + 箭头 + 原点 -->
+      <g stroke="rgba(245,245,247,0.82)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="56" y1="334" x2="674" y2="334"/>
+        <line x1="56" y1="334" x2="56" y2="24"/>
+        <polyline points="662,326 674,334 662,342"/>
+        <polyline points="48,36 56,24 64,36"/>
+      </g>
+      <circle cx="56" cy="334" r="5" fill="#ffffff"/>
+      <g fill="rgba(245,245,247,0.56)" font-size="18" font-weight="700">
+        <text x="72" y="38">Y</text>
+        <text x="680" y="340">X</text>
+      </g>
+      <g fill="rgba(245,245,247,0.48)" font-size="17" font-weight="600">
+        <text x="56" y="366" text-anchor="start">00:00</text>
+        <text x="256" y="366" text-anchor="middle">06:20</text>
+        <text x="456" y="366" text-anchor="middle">12:40</text>
+        <text x="652" y="366" text-anchor="end">19:00</text>
+      </g>
+    </svg>
+
+    <div class="p-phases">
+      <div class="p-ph"><b style="color:#2fd496;">坐标展开</b><span>原点 · X/Y 轴</span></div>
+      <div class="p-ph"><b style="color:#2fd496;">折线面积</b><span>绿/红一键换</span></div>
+      <div class="p-ph"><b style="color:#2fd496;">胶囊浮层</b><span>光标 · 弹簧</span></div>
+      <div class="p-ph"><b style="color:#2fd496;">看板收束</b><span>Bento · 标版</span></div>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    var el = document.getElementById("pFps");
+    if (el) el.textContent = window.REEL.fps + " fps";
+  })();
+  window.reelDraw = function () {};
+</script>
+</body>
+</html>

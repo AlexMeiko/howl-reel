@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 15 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 11 个颜色，是演示这套机制时搭的一套 2026 暗黑曜石配色（Obsidian #0a0a0c + 电感靛蓝 #7c8cff + 翡翠绿 #2fd496 + 纯白探针 #ffffff）。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：B 类 —— 用到加色混合 / 发光，换浅底时把 screen 改 multiply、发光改投影，机制不变。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,109 +10,116 @@
 <meta charset="utf-8" />
 <title>描边自绘 / 路径生长 · 主方案（reelDraw 单一进度源）</title>
 <script>
-  window.REEL = { duration: 5.0, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5.0, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; background: #04101c; }
+  html, body { margin: 0; background: #0a0a0c; }
   .stage {
     position: relative;
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: #071320;
-    color: #cfe6f7;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: #0a0a0c;
+    color: #f5f5f7;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
   }
-  .mono { font-family: "Noto Sans Mono CJK SC", ui-monospace, monospace; }
+  .mono {
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
 
   .grid {
     position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
     background-image:
-      linear-gradient(to right, rgba(110,190,255,.055) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(110,190,255,.055) 1px, transparent 1px);
+      linear-gradient(to right, rgba(255,255,255,.032) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,.032) 1px, transparent 1px);
     background-size: 40px 40px;
+    -webkit-mask-image: radial-gradient(ellipse 84% 82% at 50% 50%, black 42%, transparent 100%);
+    mask-image: radial-gradient(ellipse 84% 82% at 50% 50%, black 42%, transparent 100%);
   }
   .glow {
     position: absolute; left: 220px; top: -150px; width: 1060px; height: 840px;
     background: radial-gradient(closest-side,
-      rgba(58,158,232,.26), rgba(58,158,232,.07) 60%, rgba(7,19,32,0) 100%);
-  }
-  .frame {
-    position: absolute; left: 40px; top: 40px; right: 40px; bottom: 40px;
-    border: 1px solid rgba(120,200,255,.13);
+      rgba(124,140,255,.18), rgba(47,212,150,.045) 56%, rgba(10,10,12,0) 100%);
+    transform: translateZ(0);
   }
 
-  .head { position: absolute; left: 72px; right: 72px; top: 62px;
-          display: flex; justify-content: space-between; align-items: flex-start; }
-  .kicker { font-size: 26px; letter-spacing: .06em; color: #dceffc; font-weight: 500; }
-  .kicker i { font-style: normal; color: #46708d; padding: 0 6px; }
+  .head { position: absolute; left: 72px; right: 72px; top: 56px;
+          display: flex; justify-content: space-between; align-items: flex-start;
+          transform: translateZ(0); }
+  .kicker { font-size: 26px; letter-spacing: .04em; color: #f5f5f7; font-weight: 600; }
+  .kicker i { font-style: normal; color: #52576b; padding: 0 8px; font-weight: 400; }
   .meter { width: 250px; padding-top: 2px; }
   .mrow { display: flex; justify-content: space-between; align-items: baseline;
-          font-size: 17px; letter-spacing: .15em; }
-  .mrow .lab { color: #7fa6c2; }
-  .mrow .num { font-size: 22px; letter-spacing: .03em; color: #ffb454; }
-  .track { position: relative; margin-top: 10px; width: 250px; height: 3px;
-           background: rgba(110,190,255,.24); }
-  .fill { position: absolute; left: 0; top: 0; height: 3px; width: 0; background: #8ae6ff; }
+          font-size: 13px; letter-spacing: .16em; }
+  .mrow .lab { color: #8e94a8; font-weight: 500; }
+  .mrow .num { font-size: 22px; letter-spacing: .02em; color: #2fd496; font-weight: 600; }
+  .track { position: relative; margin-top: 10px; width: 250px; height: 3px; border-radius: 99px;
+           background: rgba(255,255,255,.10); }
+  .fill { position: absolute; left: 0; top: 0; height: 3px; width: 0; border-radius: 99px;
+          background: linear-gradient(90deg, #7c8cff, #2fd496); }
   .mtip { position: absolute; top: -2.5px; left: 0; width: 8px; height: 8px;
-          margin-left: -4px; border-radius: 50%; background: #dff4ff; }
+          margin-left: -4px; border-radius: 50%; background: #ffffff;
+          box-shadow: 0 0 8px rgba(255,255,255,.75); }
 
   #map { position: absolute; left: 72px; top: 126px; }
 
   /* 底稿：预印的极淡网格 / 基线，t=0 就构成一张「制图纸」 */
-  .pgrid { fill: none; stroke: rgba(120,200,255,.11); stroke-width: 1; }
-  .sbar { fill: none; stroke: rgba(140,205,255,.30); stroke-width: 1.4; }
+  .pgrid { fill: none; stroke: rgba(255,255,255,.06); stroke-width: 1; }
+  .sbar { fill: none; stroke: rgba(255,255,255,.24); stroke-width: 1.4; }
 
-  #c0, #c1, #c2 { fill: none; stroke: #2f6d9c; stroke-width: 1.8;
+  #c0, #c1, #c2 { fill: none; stroke: #546099; stroke-width: 1.6;
                   stroke-linecap: round; stroke-linejoin: round; }
-  #c0 { fill: #2f6d9c; fill-opacity: 0; opacity: .95; }
-  #c1 { opacity: .78; }
-  #c2 { opacity: .62; }
+  #c0 { fill: #7c8cff; fill-opacity: 0; opacity: .92; }
+  #c1 { opacity: .68; }
+  #c2 { opacity: .48; }
 
-  #ax { fill: none; stroke: #4d8fb8; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  #cv { fill: none; stroke: #ffb454; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+  #ax { fill: none; stroke: #6a728a; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  #cv { fill: none; stroke: #2fd496; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 
-  #r0 { fill: none; stroke: #ffb454; stroke-width: 2.6; stroke-linecap: round; }
-  #r1 { fill: none; stroke: #ffb454; stroke-width: 1.8; stroke-linecap: round; }
-  #ticks line { stroke: #ffb454; stroke-width: 2; stroke-linecap: round; }
-  #ticks circle { fill: #ffb454; }
-  .brk { fill: none; stroke: rgba(255,180,84,.42); stroke-width: 1.6; stroke-linecap: round; }
+  #r0 { fill: none; stroke: #2fd496; stroke-width: 2.4; stroke-linecap: round; }
+  #r1 { fill: none; stroke: #7c8cff; stroke-width: 1.8; stroke-linecap: round; }
+  #ticks line { stroke: #2fd496; stroke-width: 1.8; stroke-linecap: round; }
+  #ticks circle { fill: #ffffff; }
+  .brk { fill: none; stroke: rgba(47,212,150,.38); stroke-width: 1.5; stroke-linecap: round; }
 
-  #rt { fill: none; stroke: #8ae6ff; stroke-width: 3.2;
+  #rt { fill: none; stroke: #7c8cff; stroke-width: 3.2;
         stroke-linecap: round; stroke-linejoin: round; }
-  #ov { fill: none; stroke: #eafcff; stroke-width: 4.4; stroke-linecap: round;
+  #ov { fill: none; stroke: #ffffff; stroke-width: 4.2; stroke-linecap: round;
         stroke-linejoin: round; opacity: 0; }
-  .lit { filter: drop-shadow(0 0 6px rgba(138,230,255,.55)); }
-  .litw { filter: drop-shadow(0 0 8px rgba(200,238,255,.85)); }
+  .lit { filter: drop-shadow(0 0 7px rgba(124,140,255,.52)); }
+  .litw { filter: drop-shadow(0 0 8px rgba(255,255,255,.75)); }
 
-  .wpd { fill: #dff4ff; stroke: #0d2a3f; stroke-width: 1.6; }
-  .cring { fill: none; stroke: #eafcff; stroke-width: 2; }
-  #tipcore { fill: #eafcff; }
-  #tiphalo { fill: #8ae6ff; opacity: .30; }
-  #stipcore { fill: #eafcff; }
-  #stiphalo { fill: #dff4ff; opacity: .34; }
+  .wpd { fill: #ffffff; stroke: #0a0a0c; stroke-width: 2; }
+  .cring { fill: none; stroke: #2fd496; stroke-width: 2; }
+  #tipcore { fill: #ffffff; }
+  #tiphalo { fill: #7c8cff; opacity: .38; }
+  #stipcore { fill: #ffffff; }
+  #stiphalo { fill: #2fd496; opacity: .36; }
 
-  .pv { fill: #8fb6d0; font-family: system-ui, "Noto Sans CJK SC", sans-serif;
-        font-size: 18px; letter-spacing: .06em; }
-  .pl { fill: #9dc2da; font-family: system-ui, "Noto Sans CJK SC", sans-serif;
-        font-size: 18px; letter-spacing: .08em; }
-  .pn { fill: #ffb454; font-family: "Noto Sans Mono CJK SC", monospace; font-size: 18px; }
+  .pv { fill: #a0a6ba; font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+        font-size: 15px; font-weight: 500; letter-spacing: .04em; }
+  .pl { fill: #c8cddc; font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+        font-size: 16px; font-weight: 500; letter-spacing: .06em; }
+  .pn { fill: #2fd496; font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+        font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
   .foot { position: absolute; left: 72px; right: 72px; top: 616px;
+          padding-top: 14px; border-top: 1px solid rgba(255,255,255,.07);
           display: flex; justify-content: space-between; align-items: center;
-          font-size: 18px; letter-spacing: .07em; color: #7fa6c2; }
+          font-size: 15px; letter-spacing: .05em; color: #8e94a8; }
 </style>
 </head>
 <body>
 <div class="stage">
   <div class="grid"></div>
   <div class="glow" id="glow"></div>
-  <div class="frame"></div>
 
   <div class="head">
-    <div class="kicker">特效 03 <i>/</i> 描边自绘 · 路径生长</div>
+    <div class="kicker">描边自绘 <i>/</i> 路径生长</div>
     <div class="meter">
-      <div class="mrow"><span class="lab" id="phase">READY</span><span class="num mono" id="pct">000%</span></div>
+      <div class="mrow"><span class="lab mono" id="phase">READY</span><span class="num mono" id="pct">000%</span></div>
       <div class="track"><div class="fill" id="fill"></div><div class="mtip" id="mtip"></div></div>
     </div>
   </div>
@@ -124,7 +131,7 @@
       <path class="sbar" d="M96,424 L256,424 M96,416 L96,432 M176,419 L176,429 M256,416 L256,432" />
       <text class="pn" x="96" y="446">20 km</text>
       <path class="brk" d="M884,146 L872,146 L872,158 M916,146 L928,146 L928,158 M884,178 L872,178 L872,166 M916,178 L928,178 L928,166" />
-      <circle cx="96" cy="372" r="4.5" fill="none" stroke="rgba(140,205,255,.42)" stroke-width="1.6" />
+      <circle cx="96" cy="372" r="4.5" fill="none" stroke="rgba(124,140,255,.55)" stroke-width="1.6" />
       <text class="pl" x="96" y="352">起点</text>
       <text class="pl" x="952" y="169">目标</text>
 
@@ -141,8 +148,8 @@
 
       <!-- 2. 拟合曲线面板：坐标格是底稿，轴与曲线才是被画出来的路径 -->
       <g id="panel">
-        <rect x="800" y="296" width="322" height="152" rx="4"
-              fill="rgba(10,32,51,.72)" stroke="rgba(120,200,255,.20)" />
+        <rect x="800" y="296" width="322" height="152" rx="10"
+              fill="rgba(255,255,255,.028)" stroke="rgba(255,255,255,.09)" />
         <!-- 预印坐标格：底稿，不进时间轴；轴与曲线才是被画出来的路径 -->
         <path class="pgrid" d="M818,336 L1104,336 M818,358 L1104,358 M818,380 L1104,380 M818,402 L1104,402 M818,424 L1104,424 M818,336 L818,424 M866,336 L866,424 M913,336 L913,424 M961,336 L961,424 M1009,336 L1009,424 M1056,336 L1056,424 M1104,336 L1104,424" />
         <text class="pv" x="818" y="322">拟合曲线 · 7 个采样点</text>

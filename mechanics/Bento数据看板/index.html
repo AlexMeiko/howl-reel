@@ -1,0 +1,425 @@
+<!doctype html>
+<!--
+  配色说明：本文件硬编码了 12 个颜色（浅暖白画布 #f5f5f3 + 纯白浮卡 #ffffff + 语义绿/琥珀/珊瑚红）。
+  配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
+  分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
+  哪些会随明度变、哪些不会：见 ../THEMING.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Bento数据看板 · 现代视频首选机制（浅色高定 2×2 多微件同步看板）</title>
+<script>
+  window.REEL = { duration: 5.4, fps: 60, width: 1280, height: 720 };
+</script>
+<style>
+  html, body { margin: 0; background: #f5f5f3; }
+  .stage {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #f5f5f3;
+    color: #111214;
+    font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 左侧叙事区 */
+  .left-col {
+    position: absolute;
+    left: 88px;
+    top: 230px;
+    width: 396px;
+  }
+  .title-mask {
+    overflow: hidden;
+    height: 64px;
+  }
+  .title-line {
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 64px;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .sub-mask {
+    overflow: hidden;
+    margin-top: 18px;
+    height: 30px;
+  }
+  .sub-line {
+    font-size: 19px;
+    color: #6b7078;
+    line-height: 30px;
+    white-space: nowrap;
+  }
+  .footnote {
+    position: absolute;
+    left: 88px;
+    bottom: 42px;
+    font-size: 12px;
+    color: #9da3ac;
+  }
+
+  /* 右侧 2×2 Bento 网格 */
+  .bento {
+    position: absolute;
+    left: 526px;
+    top: 84px;
+    width: 666px;
+    height: 552px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 22px;
+  }
+  .card {
+    position: relative;
+    background: #ffffff;
+    border: 1px solid rgba(15, 17, 21, 0.055);
+    border-radius: 22px;
+    box-shadow: 0 12px 32px rgba(15, 17, 21, 0.055), 0 1px 2px rgba(15, 17, 21, 0.04);
+    box-sizing: border-box;
+    padding: 20px 22px;
+    overflow: hidden;
+  }
+  .card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #6b7078;
+    line-height: 20px;
+  }
+  .widget-canvas {
+    position: absolute;
+    left: 14px;
+    top: 44px;
+    width: 294px;
+    height: 208px;
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="left-col">
+    <div class="title-mask"><div class="title-line" id="t1">Lucky Reel，</div></div>
+    <div class="title-mask"><div class="title-line" id="t2">四枚微件一屏展开。</div></div>
+    <div class="sub-mask"><div class="sub-line" id="sub">仪表、雷达、标尺、占比条，全 Canvas 同步渲染。</div></div>
+  </div>
+  <div class="footnote">Lucky Reel Library · Bento 2×2 多微件同步看板</div>
+
+  <div class="bento">
+    <div class="card" id="card0">
+      <div class="card-title">分段仪表盘</div>
+      <canvas class="widget-canvas" id="cvGauge" width="588" height="416"></canvas>
+    </div>
+    <div class="card" id="card1">
+      <div class="card-title">五维雷达图</div>
+      <canvas class="widget-canvas" id="cvRadar" width="588" height="416"></canvas>
+    </div>
+    <div class="card" id="card2">
+      <div class="card-title">阈值参考线</div>
+      <canvas class="widget-canvas" id="cvLevel" width="588" height="416"></canvas>
+    </div>
+    <div class="card" id="card3">
+      <div class="card-title">水平占比条</div>
+      <canvas class="widget-canvas" id="cvBars" width="588" height="416"></canvas>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) {
+    if (!(b > a)) return t >= b ? 1 : 0;
+    return clamp((t - a) / (b - a), 0, 1);
+  }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function springOut(u) {
+    u = clamp(u, 0, 1);
+    if (u <= 0) return 0;
+    if (u >= 1) return 1;
+    var w = 9.0, z = 0.82, wd = w * Math.sqrt(1 - z * z);
+    var r = 1 - Math.exp(-z * w * u) * (Math.cos(wd * u) + (z * w / wd) * Math.sin(wd * u));
+    var e = 1 - Math.exp(-z * w) * (Math.cos(wd) + (z * w / wd) * Math.sin(wd));
+    return r / e;
+  }
+
+  var W = 294, H = 208, DPR = 2;
+  var elT1 = document.getElementById("t1");
+  var elT2 = document.getElementById("t2");
+  var elSub = document.getElementById("sub");
+  var cards = [0, 1, 2, 3].map(function (i) { return document.getElementById("card" + i); });
+
+  var gCtx = document.getElementById("cvGauge").getContext("2d");
+  var rCtx = document.getElementById("cvRadar").getContext("2d");
+  var lCtx = document.getElementById("cvLevel").getContext("2d");
+  var bCtx = document.getElementById("cvBars").getContext("2d");
+
+  /* ===== 微件 1：半圆分段刻度仪表盘 ===== */
+  function drawGauge(p) {
+    gCtx.save();
+    gCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    gCtx.clearRect(0, 0, W, H);
+
+    var cx = W / 2, cy = 128, rOut = 84, rIn = 64;
+    var ticks = 32;
+    var targetRatio = 0.72;
+    var curRatio = targetRatio * p;
+    var activeTicks = Math.round(curRatio * ticks);
+
+    for (var i = 0; i <= ticks; i++) {
+      var frac = i / ticks;
+      var ang = Math.PI + frac * Math.PI;
+      var isOn = i <= activeTicks;
+      var col;
+      if (!isOn) col = "#e5e7eb";
+      else if (frac < 0.35) col = "#ef6458";
+      else if (frac < 0.62) col = "#e8a849";
+      else col = "#15b878";
+
+      gCtx.strokeStyle = col;
+      gCtx.lineWidth = 3.2;
+      gCtx.lineCap = "round";
+      gCtx.beginPath();
+      gCtx.moveTo(cx + Math.cos(ang) * rIn, cy + Math.sin(ang) * rIn);
+      gCtx.lineTo(cx + Math.cos(ang) * rOut, cy + Math.sin(ang) * rOut);
+      gCtx.stroke();
+    }
+
+    /* 细针指示器 */
+    var needleAng = Math.PI + curRatio * Math.PI;
+    gCtx.strokeStyle = "#111214";
+    gCtx.lineWidth = 2.6;
+    gCtx.lineCap = "round";
+    gCtx.beginPath();
+    gCtx.moveTo(cx, cy);
+    gCtx.lineTo(cx + Math.cos(needleAng) * 52, cy + Math.sin(needleAng) * 52);
+    gCtx.stroke();
+    gCtx.fillStyle = "#111214";
+    gCtx.beginPath(); gCtx.arc(cx, cy, 4.5, 0, Math.PI * 2); gCtx.fill();
+
+    /* 中央大号读数（Canvas 无衬线绘制，零宋体回退与 DOM 抖动） */
+    var pctVal = Math.round(72 * p);
+    gCtx.textAlign = "center";
+    gCtx.fillStyle = "#0fa968";
+    gCtx.font = '700 28px "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+    gCtx.fillText("进度", cx - 36, 178);
+    gCtx.fillStyle = "#111214";
+    gCtx.font = '700 30px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+    gCtx.fillText(pctVal + "%", cx + 38, 178);
+    gCtx.restore();
+  }
+
+  /* ===== 微件 2：五维能力雷达图 ===== */
+  var RADAR_LABELS = ["缓动", "确定", "层次", "对比", "节奏"];
+  var RADAR_VALS   = [0.88, 0.82, 0.68, 0.78, 0.74];
+
+  function drawRadar(p) {
+    rCtx.save();
+    rCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    rCtx.clearRect(0, 0, W, H);
+
+    var cx = W / 2, cy = 112, R = 68;
+    var rings = [0.33, 0.66, 1.0];
+
+    /* 同心五边形网格 */
+    rCtx.strokeStyle = "#e6e8ec";
+    rCtx.lineWidth = 1;
+    for (var ri = 0; ri < rings.length; ri++) {
+      rCtx.beginPath();
+      for (var k = 0; k < 5; k++) {
+        var a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+        var px = cx + Math.cos(a) * R * rings[ri];
+        var py = cy + Math.sin(a) * R * rings[ri];
+        if (k === 0) rCtx.moveTo(px, py); else rCtx.lineTo(px, py);
+      }
+      rCtx.closePath();
+      rCtx.stroke();
+    }
+    /* 放射轴线 + 顶点文字 */
+    rCtx.font = '600 13px "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+    rCtx.fillStyle = "#6b7078";
+    rCtx.textAlign = "center";
+    rCtx.textBaseline = "middle";
+    for (var k = 0; k < 5; k++) {
+      var a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+      rCtx.beginPath();
+      rCtx.moveTo(cx, cy);
+      rCtx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+      rCtx.stroke();
+      rCtx.fillText(RADAR_LABELS[k], cx + Math.cos(a) * (R + 20), cy + Math.sin(a) * (R + 18));
+    }
+
+    /* 展开多边形 */
+    if (p > 0.01) {
+      rCtx.beginPath();
+      for (var k = 0; k < 5; k++) {
+        var a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+        var rv = RADAR_VALS[k] * p * R;
+        var vx = cx + Math.cos(a) * rv;
+        var vy = cy + Math.sin(a) * rv;
+        if (k === 0) rCtx.moveTo(vx, vy); else rCtx.lineTo(vx, vy);
+      }
+      rCtx.closePath();
+      rCtx.fillStyle = "rgba(15, 169, 104, 0.16)";
+      rCtx.fill();
+      rCtx.strokeStyle = "#0fa968";
+      rCtx.lineWidth = 2.2;
+      rCtx.stroke();
+
+      rCtx.fillStyle = "#0fa968";
+      for (var k = 0; k < 5; k++) {
+        var a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+        var rv = RADAR_VALS[k] * p * R;
+        rCtx.beginPath();
+        rCtx.arc(cx + Math.cos(a) * rv, cy + Math.sin(a) * rv, 3.6, 0, Math.PI * 2);
+        rCtx.fill();
+      }
+    }
+    rCtx.restore();
+  }
+
+  /* ===== 微件 3：阈值参考线（终点严格落到锚点 84.8 参考点，锚定清晰） ===== */
+  var LV_PTS = [0.22, 0.25, 0.23, 0.27, 0.24, 0.30, 0.36, 0.42, 0.39, 0.46, 0.56, 0.59, 0.53, 0.514];
+  function drawLevels(p) {
+    lCtx.save();
+    lCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    lCtx.clearRect(0, 0, W, H);
+
+    var x0 = 14, x1 = 196, yTop = 28, yBot = 178;
+    var levels = [
+      { label: "上限", val: "90.0", y: 36,  color: "#0fa968" },
+      { label: "锚点", val: "84.8", y: 102, color: "#111214" },
+      { label: "下限", val: "62.4", y: 168, color: "#dc4c41" }
+    ];
+
+    /* 虚线参考位 + 左侧轨迹 */
+    for (var i = 0; i < levels.length; i++) {
+      var lv = levels[i];
+      var lu = quintOut(span(p, 0.22 + i * 0.16, 0.72 + i * 0.16));
+      lCtx.save();
+      lCtx.strokeStyle = lv.color;
+      lCtx.globalAlpha = lu * 0.45;
+      lCtx.setLineDash([4, 4]);
+      lCtx.lineWidth = 1.2;
+      lCtx.beginPath();
+      lCtx.moveTo(x0, lv.y);
+      lCtx.lineTo(x1, lv.y);
+      lCtx.stroke();
+      lCtx.setLineDash([]);
+
+      lCtx.globalAlpha = lu;
+      lCtx.fillStyle = lv.color;
+      lCtx.beginPath(); lCtx.arc(x1, lv.y, 4.2, 0, Math.PI * 2); lCtx.fill();
+
+      lCtx.font = '600 12px "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+      lCtx.fillText(lv.label, x1 + 12, lv.y - 3);
+      lCtx.font = '700 15px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+      lCtx.fillText(lv.val, x1 + 12, lv.y + 14);
+      lCtx.restore();
+    }
+
+    /* 走势曲线裁剪绘制 */
+    var curveP = quintOut(span(p, 0, 0.78));
+    if (curveP > 0.01) {
+      lCtx.save();
+      lCtx.beginPath();
+      lCtx.rect(x0 - 2, yTop - 8, (x1 - x0) * curveP + 4, yBot - yTop + 16);
+      lCtx.clip();
+
+      lCtx.beginPath();
+      for (var k = 0; k < LV_PTS.length; k++) {
+        var px = lerp(x0, x1, k / (LV_PTS.length - 1));
+        var py = lerp(yBot - 8, yTop + 8, LV_PTS[k]);
+        if (k === 0) lCtx.moveTo(px, py); else lCtx.lineTo(px, py);
+      }
+      lCtx.strokeStyle = "#111214";
+      lCtx.lineWidth = 2.4;
+      lCtx.lineJoin = "round";
+      lCtx.lineCap = "round";
+      lCtx.stroke();
+      lCtx.restore();
+    }
+    lCtx.restore();
+  }
+
+  /* ===== 微件 4：水平占比条（三项严格合计 100%，条宽按真实 0-100% 刻度） ===== */
+  var SCENARIOS = [
+    { name: "现代首选", pct: 48, color: "#15b878" },
+    { name: "通用数据", pct: 34, color: "#181a1f" },
+    { name: "风格特效", pct: 18, color: "#e5564c" }
+  ];
+  function drawBars(p) {
+    bCtx.save();
+    bCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    bCtx.clearRect(0, 0, W, H);
+
+    var bx = 14, bw = W - 28;
+    for (var i = 0; i < SCENARIOS.length; i++) {
+      var s = SCENARIOS[i];
+      var su = quintOut(span(p, i * 0.14, 0.68 + i * 0.14));
+      var y = 32 + i * 58;
+
+      bCtx.fillStyle = "#4b515a";
+      bCtx.textAlign = "left";
+      bCtx.font = '600 15px "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+      bCtx.fillText(s.name, bx, y);
+
+      bCtx.fillStyle = "#111214";
+      bCtx.textAlign = "right";
+      bCtx.font = '700 17px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+      bCtx.fillText(Math.round(s.pct * su) + "%", bx + bw, y);
+
+      /* 轨道与圆角进度条（真实 0-100% 比例） */
+      bCtx.fillStyle = "#ecece8";
+      bCtx.beginPath();
+      bCtx.roundRect(bx, y + 11, bw, 11, 6);
+      bCtx.fill();
+
+      var fillW = Math.max(0, (s.pct / 100) * bw * su);
+      if (fillW > 2) {
+        bCtx.fillStyle = s.color;
+        bCtx.beginPath();
+        bCtx.roundRect(bx, y + 11, fillW, 11, 6);
+        bCtx.fill();
+      }
+    }
+    bCtx.restore();
+  }
+
+  window.reelDraw = function (t) {
+    /* 左侧标题错峰裁切入场 */
+    var u1 = quintOut(span(t, 0.06, 0.72));
+    var u2 = quintOut(span(t, 0.18, 0.86));
+    var uS = quintOut(span(t, 0.36, 1.02));
+    elT1.style.transform = "translate3d(0," + lerp(115, 0, u1).toFixed(2) + "%,0)";
+    elT1.style.opacity   = clamp(span(t, 0.06, 0.36), 0, 1).toFixed(4);
+    elT2.style.transform = "translate3d(0," + lerp(115, 0, u2).toFixed(2) + "%,0)";
+    elT2.style.opacity   = clamp(span(t, 0.18, 0.48), 0, 1).toFixed(4);
+    elSub.style.transform = "translate3d(0," + lerp(115, 0, uS).toFixed(2) + "%,0)";
+    elSub.style.opacity   = clamp(span(t, 0.36, 0.68), 0, 1).toFixed(4);
+
+    /* 右侧 4 张 Bento 卡片错峰微浮入场（t=0 时第 1 张已微现，避免白屏） */
+    for (var i = 0; i < 4; i++) {
+      var cu = springOut(span(t, 0.12 + i * 0.14, 0.92 + i * 0.14));
+      cards[i].style.opacity = clamp(span(t, 0.08 + i * 0.14, 0.42 + i * 0.14), 0, 1).toFixed(4);
+      cards[i].style.transform = "translate3d(0," + lerp(28, 0, cu).toFixed(2) + "px,0) scale(" + lerp(0.96, 1, cu).toFixed(4) + ")";
+    }
+
+    /* 四枚数据微件统一由 t 精确求值，落定后持续到 4.55s 并在尾段定格 */
+    drawGauge(quintOut(span(t, 0.55, 2.85)) * 0.94 + quintOut(span(t, 2.85, 4.35)) * 0.06);
+    drawRadar(quintOut(span(t, 0.85, 2.95)));
+    drawLevels(quintOut(span(t, 1.15, 3.55)));
+    drawBars(quintOut(span(t, 1.35, 3.85)));
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,483 @@
+<!doctype html>
+<!--
+  配色说明：本文件硬编码了 12 个颜色（暖白浅场 #f5f5f3 + 墨黑浮层 #0d0e11 + 翡翠绿/珊瑚红语义色）。
+  配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
+  分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
+  哪些会随明度变、哪些不会：见 ../THEMING.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>胶囊变形浮层 · 现代视频首选机制（灵动胶囊无缝变形 + 贝塞尔模拟光标交互）</title>
+<script>
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = { duration: 5.6, fps: (q > 0 && q <= 60) ? Math.round(q) : 60, width: 1280, height: 720 };
+  })();
+</script>
+<style>
+  html, body { margin: 0; background: #f5f5f3; }
+  .stage {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #f5f5f3;
+    color: #111214;
+    font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 顶部居中大标题换句槽 */
+  .head-slot {
+    position: absolute;
+    left: 0;
+    top: 76px;
+    width: 1280px;
+    height: 62px;
+    overflow: hidden;
+    text-align: center;
+  }
+  .head-line {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 62px;
+    letter-spacing: -0.015em;
+  }
+
+  /* 模拟桌面窗口（下方滑入，抽象骨架线条不抢主视觉） */
+  .desktop {
+    position: absolute;
+    left: 168px;
+    top: 176px;
+    width: 944px;
+    height: 544px;
+    background: #f9f9f7;
+    border: 1px solid rgba(15, 17, 21, 0.08);
+    border-bottom: none;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 20px 60px rgba(15, 17, 21, 0.07);
+    overflow: hidden;
+  }
+  .menubar {
+    height: 52px;
+    padding: 0 26px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 500;
+    color: #3f434a;
+    background: rgba(255, 255, 255, 0.72);
+    border-bottom: 1px solid rgba(15, 17, 21, 0.06);
+  }
+  .menu-left { display: flex; gap: 22px; }
+  .menu-right {
+    font-variant-numeric: tabular-nums;
+    color: #5b6068;
+  }
+
+  /* 抽象编辑区骨架（灰条替代真实文字，聚焦胶囊交互） */
+  .doc-card {
+    margin: 26px 46px 0 46px;
+    height: 466px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 17, 21, 0.06);
+    border-radius: 14px 14px 0 0;
+    padding: 44px 58px;
+    box-sizing: border-box;
+  }
+  .sk-line {
+    height: 11px;
+    border-radius: 6px;
+    background: #ecece9;
+    margin-bottom: 22px;
+  }
+  .sk-title {
+    height: 16px;
+    width: 34%;
+    background: #e1e1dd;
+    margin-bottom: 34px;
+  }
+  .sk-caret {
+    display: inline-block;
+    width: 2px;
+    height: 15px;
+    background: #8c929c;
+    vertical-align: -2px;
+    margin-left: 4px;
+  }
+
+  /* 核心变形体：灵动胶囊 ↔ 展开浮层卡片 */
+  .pill {
+    position: absolute;
+    left: 640px;
+    top: 176px;
+    transform: translateX(-50%);
+    background: #0d0e11;
+    color: #f5f5f7;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* 紧凑态内容 */
+  .compact-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 52px;
+    padding: 0 22px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    white-space: nowrap;
+  }
+  .c-left { display: flex; align-items: center; gap: 10px; }
+  .c-dot { width: 8px; height: 8px; border-radius: 50%; background: #2fd496; }
+  .c-sym { font-size: 16px; font-weight: 700; letter-spacing: 0.02em; }
+  .c-right { display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; }
+  .c-price { font-size: 16px; font-weight: 600; color: #f5f5f7; }
+  .c-chg { font-size: 15px; font-weight: 600; color: #2fd496; }
+
+  /* 展开态浮层内容 */
+  .panel-body {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 446px;
+    padding: 20px 22px 18px 22px;
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 10px;
+  }
+  #totalCanvas {
+    display: block;
+    width: 230px;
+    height: 54px;
+  }
+  .today-wrap { text-align: right; padding-top: 2px; }
+  .today-lab { font-size: 12px; line-height: 16px; color: rgba(245, 245, 247, 0.45); margin-bottom: 10px; }
+  .today-val {
+    font-size: 18px;
+    font-weight: 700;
+    color: #2fd496;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .row {
+    height: 52px;
+    padding: 0 10px;
+    margin: 2px -10px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: border-box;
+  }
+  .row-id { width: 92px; }
+  .row-sym { font-size: 15px; font-weight: 700; line-height: 20px; }
+  .row-sub { font-size: 11px; color: rgba(245, 245, 247, 0.42); line-height: 15px; }
+  .row-spark { width: 104px; height: 28px; }
+  .row-price {
+    width: 82px;
+    text-align: right;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .row-badge {
+    width: 72px;
+    height: 26px;
+    line-height: 26px;
+    text-align: center;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge-up { background: rgba(47, 212, 150, 0.16); color: #3be0a2; }
+  .badge-dn { background: rgba(238, 106, 94, 0.18); color: #f47c71; }
+
+  /* 矢量模拟光标 */
+  .cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 28px;
+    height: 28px;
+    pointer-events: none;
+    z-index: 20;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.24));
+  }
+
+  .footnote {
+    position: absolute;
+    right: 36px;
+    bottom: 22px;
+    font-size: 12px;
+    color: #a1a6af;
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="head-slot">
+    <div class="head-line" id="h1">抬头就能看到。</div>
+    <div class="head-line" id="h2">移上去，展开完整信息。</div>
+  </div>
+
+  <div class="desktop" id="desktop">
+    <div class="menubar">
+      <div class="menu-left">
+        <span>模板</span><span>特效</span><span>预览</span><span>导出</span>
+      </div>
+      <div class="menu-right" id="menuMeta">1280×720 · 60fps</div>
+    </div>
+    <div class="doc-card">
+      <div class="sk-line sk-title"></div>
+      <div class="sk-line" style="width: 88%;"></div>
+      <div class="sk-line" style="width: 76%;"></div>
+      <div class="sk-line" style="width: 82%;"></div>
+      <div class="sk-line" style="width: 64%;"></div>
+      <div class="sk-line" style="width: 48%;"></div>
+    </div>
+  </div>
+
+  <div class="pill" id="pill">
+    <div class="compact-bar" id="compactBar">
+      <div class="c-left">
+        <span class="c-dot" id="cDot"></span>
+        <span class="c-sym" id="cSym">CHART</span>
+      </div>
+      <div class="c-right">
+        <span class="c-price" id="cPrice">区间/曲线</span>
+        <span class="c-chg" id="cChg">f(t) 确定</span>
+      </div>
+    </div>
+
+    <div class="panel-body" id="panelBody">
+      <div class="panel-head">
+        <canvas id="totalCanvas" width="460" height="104"></canvas>
+        <div class="today-wrap">
+          <div class="today-lab">确定性</div>
+          <div class="today-val">100% Seek</div>
+        </div>
+      </div>
+      <div id="rowsHost"></div>
+    </div>
+  </div>
+
+  <!-- 极简矢量 macOS 光标 -->
+  <svg class="cursor" id="cursor" viewBox="0 0 28 28" fill="none">
+    <path d="M5 3.5L5 22.8L9.9 18.2L13.5 25L16.3 23.6L12.7 16.9L19.4 16.9L5 3.5Z"
+          fill="#111214" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+  </svg>
+
+  <div class="footnote">Lucky Reel Library · 胶囊形态变形演示</div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  document.getElementById("menuMeta").textContent = window.REEL.width + "×" + window.REEL.height + " · " + window.REEL.fps + "fps";
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) {
+    if (!(b > a)) return t >= b ? 1 : 0;
+    return clamp((t - a) / (b - a), 0, 1);
+  }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function cubicInOut(u) {
+    u = clamp(u, 0, 1);
+    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  }
+  function springOut(u, omega, zeta) {
+    u = clamp(u, 0, 1);
+    if (u <= 0) return 0;
+    if (u >= 1) return 1;
+    omega = omega || 9.2;
+    zeta = zeta || 0.80;
+    var wd = omega * Math.sqrt(1 - zeta * zeta);
+    var raw = 1 - Math.exp(-zeta * omega * u) * (Math.cos(wd * u) + (zeta * omega / wd) * Math.sin(wd * u));
+    var end = 1 - Math.exp(-zeta * omega) * (Math.cos(wd) + (zeta * omega / wd) * Math.sin(wd));
+    return raw / end;
+  }
+  function bezier2D(p0, p1, p2, p3, u) {
+    u = clamp(u, 0, 1);
+    var m = 1 - u;
+    return {
+      x: m*m*m*p0[0] + 3*m*m*u*p1[0] + 3*m*u*u*p2[0] + u*u*u*p3[0],
+      y: m*m*m*p0[1] + 3*m*m*u*p1[1] + 3*m*u*u*p2[1] + u*u*u*p3[1]
+    };
+  }
+
+  /* 紧凑胶囊轮播特性 */
+  var TICKERS = [
+    { sym: "CHART", price: "区间/曲线", chg: "f(t) 确定", up: true },
+    { sym: "BENTO", price: "4 维微件", chg: "0 抖动",   up: true },
+    { sym: "MORPH", price: "极性转场", chg: "任意画幅", up: true }
+  ];
+
+  /* 展开列表 5 行（特效库核心机制） */
+  var ROWS = [
+    { sym: "标题裁切", sub: "基线无残影换句", price: "A 类", chg: "首选", up: true, pts: [18,16,17,14,15,13,12,10,11,8] },
+    { sym: "指标图表", sub: "区间柱 · 拟合曲线", price: "A 类", chg: "首选", up: true, pts: [22,19,20,16,14,15,11,9,10,6] },
+    { sym: "胶囊浮层", sub: "贝塞尔光标交互", price: "A 类", chg: "首选", up: true, pts: [17,18,15,16,14,13,14,12,10,9] },
+    { sym: "极性转场", sub: "铺屏 · 垂幕 · 收束", price: "A 类", chg: "无缝", up: true, pts: [16,15,16,14,13,14,12,11,10,8] },
+    { sym: "Bento看板", sub: "四微件全 Canvas", price: "A 类", chg: "高定", up: true, pts: [19,17,18,16,15,14,15,13,12,11] }
+  ];
+
+  function sparkSvg(pts, up) {
+    var col = up ? "#2fd496" : "#ee6a5e";
+    var d = [];
+    for (var i = 0; i < pts.length; i++) {
+      var x = (i / (pts.length - 1)) * 96 + 4;
+      d.push((i === 0 ? "M" : "L") + x.toFixed(1) + "," + pts[i].toFixed(1));
+    }
+    return '<svg class="row-spark" viewBox="0 0 104 28"><path d="' + d.join(" ") +
+           '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
+  var rowsHost = document.getElementById("rowsHost");
+  var rowEls = [];
+  for (var i = 0; i < ROWS.length; i++) {
+    var r = ROWS[i];
+    var el = document.createElement("div");
+    el.className = "row";
+    el.innerHTML =
+      '<div class="row-id"><div class="row-sym">' + r.sym + '</div><div class="row-sub">' + r.sub + '</div></div>' +
+      sparkSvg(r.pts, r.up) +
+      '<div class="row-price">' + r.price + '</div>' +
+      '<div class="row-badge ' + (r.up ? 'badge-up' : 'badge-dn') + '">' + r.chg + '</div>';
+    rowsHost.appendChild(el);
+    rowEls.push(el);
+  }
+
+  var elH1 = document.getElementById("h1");
+  var elH2 = document.getElementById("h2");
+  var elDesktop = document.getElementById("desktop");
+  var elPill = document.getElementById("pill");
+  var elCompact = document.getElementById("compactBar");
+  var elPanel = document.getElementById("panelBody");
+  var elCursor = document.getElementById("cursor");
+  var elCDot = document.getElementById("cDot");
+  var elCSym = document.getElementById("cSym");
+  var elCPrice = document.getElementById("cPrice");
+  var elCChg = document.getElementById("cChg");
+  var totalCanvas = document.getElementById("totalCanvas");
+  var tctx = totalCanvas.getContext("2d");
+
+  function fmtUSD(v) {
+    var s = v.toFixed(2);
+    var parts = s.split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return "$" + parts[0] + "." + parts[1];
+  }
+
+  function drawTotal(val) {
+    tctx.save();
+    tctx.setTransform(2, 0, 0, 2, 0, 0);
+    tctx.clearRect(0, 0, 230, 54);
+    tctx.fillStyle = "rgba(245,245,247,0.45)";
+    tctx.font = '500 12px "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+    tctx.fillText("Lucky Reel Library", 0, 14);
+    tctx.fillStyle = "#f5f5f7";
+    tctx.font = '700 26px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+    tctx.fillText(Math.round(val) + " 套可 Seek", 0, 47);
+    tctx.restore();
+  }
+
+  window.reelDraw = function (t) {
+    /* 0.0-0.65: 桌面窗口从底端平滑上滑就位，胶囊先居中后随顶栏入位 */
+    var deskIn = quintOut(span(t, 0.08, 0.85));
+    var deskY = lerp(210, 0, deskIn);
+    elDesktop.style.transform = "translate3d(0," + deskY.toFixed(2) + "px,0)";
+    elDesktop.style.opacity = clamp(span(t, 0.05, 0.45), 0, 1).toFixed(4);
+
+    /* 标题裁切入场 + 2.45s 换句 */
+    var h1In  = quintOut(span(t, 0.22, 0.86));
+    var swOut = cubicInOut(span(t, 2.35, 2.78));
+    var h2In  = quintOut(span(t, 2.52, 3.16));
+    elH1.style.transform = "translate3d(0," + (lerp(112, 0, h1In) - lerp(0, 115, swOut)).toFixed(2) + "%,0)";
+    elH1.style.opacity = (clamp(span(t, 0.22, 0.50), 0, 1) * (1 - span(t, 2.42, 2.72))).toFixed(4);
+    elH2.style.transform = "translate3d(0," + lerp(112, 0, h2In).toFixed(2) + "%,0)";
+    elH2.style.opacity = clamp(span(t, 2.52, 2.86), 0, 1).toFixed(4);
+
+    /* 胶囊紧凑态特性轮播（0.0-0.95 CHART / 0.95-1.75 BENTO / 1.75+ MORPH） */
+    var tkIdx = t < 0.95 ? 0 : (t < 1.75 ? 1 : 2);
+    var tk = TICKERS[tkIdx];
+    elCSym.textContent = tk.sym;
+    elCPrice.textContent = tk.price;
+    elCChg.textContent = tk.chg;
+    elCDot.style.background = tk.up ? "#2fd496" : "#ee6a5e";
+    elCChg.style.color = tk.up ? "#2fd496" : "#f47c71";
+
+    /* 单一变形进度 morph：2.55s → 3.30s，胶囊宽/高/圆角/内容同步演变 */
+    var morph = springOut(span(t, 2.55, 3.32), 9.0, 0.82);
+    var pillTop = lerp(lerp(292, 176, deskIn), 176, clamp(morph, 0, 1));
+    var pillW = lerp(332, 446, morph);
+    var pillH = lerp(52, 396, morph);
+    var pillR = lerp(26, 20, clamp(morph, 0, 1));
+
+    elPill.style.top = pillTop.toFixed(2) + "px";
+    elPill.style.width = pillW.toFixed(2) + "px";
+    elPill.style.height = pillH.toFixed(2) + "px";
+    elPill.style.borderRadius = pillR.toFixed(2) + "px";
+
+    /* 紧凑态淡出 vs 展开态淡入（错开区间避免叠字） */
+    var compactOp = 1 - span(t, 2.55, 2.80);
+    var panelOp   = span(t, 2.84, 3.16);
+    elCompact.style.opacity = clamp(compactOp, 0, 1).toFixed(4);
+    elPanel.style.opacity   = clamp(panelOp, 0, 1).toFixed(4);
+
+    /* 列表 5 行错峰微浮 + 光标悬停高亮第 2 行 */
+    var hover2 = cubicInOut(span(t, 3.85, 4.30));
+    for (var i = 0; i < rowEls.length; i++) {
+      var ru = quintOut(span(t, 2.84 + i * 0.055, 3.30 + i * 0.055));
+      rowEls[i].style.opacity = ru.toFixed(4);
+      rowEls[i].style.transform = "translate3d(0," + lerp(12, 0, ru).toFixed(2) + "px,0)";
+      if (i === 1) {
+        rowEls[i].style.background = "rgba(255,255,255," + (0.08 * hover2).toFixed(4) + ")";
+      } else {
+        rowEls[i].style.background = "transparent";
+      }
+    }
+
+    /* 预置机制数量 Canvas 读数 */
+    var val = lerp(19, 26, cubicInOut(span(t, 3.10, 4.30)));
+    drawTotal(val);
+
+    /* 模拟光标轨迹：1.55s 从右下平滑滑向胶囊 → 3.45s 滑向第 2 行 */
+    var curIn = span(t, 1.48, 1.72);
+    var seg1 = cubicInOut(span(t, 1.55, 2.48));
+    var seg2 = cubicInOut(span(t, 3.45, 4.22));
+    var pos;
+    if (t < 3.45) {
+      pos = bezier2D([920, 560], [835, 420], [790, 260], [740, 206], seg1);
+    } else {
+      pos = bezier2D([740, 206], [718, 250], [696, 308], [678, 356], seg2);
+    }
+    elCursor.style.opacity = curIn.toFixed(4);
+    elCursor.style.transform = "translate3d(" + pos.x.toFixed(2) + "px," + pos.y.toFixed(2) + "px,0)";
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

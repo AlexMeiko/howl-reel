@@ -1,0 +1,378 @@
+<!doctype html>
+<!--
+  模板：modern-launch / template-explainer.html（现代科普 / 观点 / 数据讲解模板）
+  画幅：1280×720 · 60fps · 12.0s（有配音时把 duration 改成 timeline.json 的 duration）
+  特点：
+    1. 完整示范 reel.cue(n, d) 与无配音兜底时间轴的共存写法（不炸 ReferenceError）；
+    2. 遵循「暗场开篇定调 → 垂幕翻白讲核心对比/趋势 → 胶囊铺屏转暗收束三点结论」的现代讲解节奏；
+    3. 底部预留安全区，默认兼容 runtime/kit.js 的字幕与 gbar 进度条变量。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>modern-launch · 现代科普与数据讲解模板</title>
+<script>
+  window.REEL = { duration: 12.0, fps: 60, width: 1280, height: 720 };
+</script>
+<style>
+  html, body { margin: 0; background: #0a0a0c; }
+  .stage {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0a0a0c;
+    color: #f5f5f7;
+    font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC",
+                 "SF Pro Display", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    /* 与 runtime/kit.js 字幕/进度条的默认风格对齐 */
+    --reel-caption-fg: #f5f5f7;
+    --reel-gbar-track: rgba(255, 255, 255, 0.10);
+    --reel-gbar-fill: #f5f5f7;
+    --reel-gbar-fg: rgba(245, 245, 247, 0.62);
+    --reel-gbar-fg-on: #0a0a0c;
+  }
+
+  .scene {
+    position: absolute;
+    left: 0; top: 0; width: 1280px; height: 720px;
+    overflow: hidden;
+  }
+
+  /* ===== Scene 1：暗场定调（0.0-3.8s） ===== */
+  #sc1 { background: #0a0a0c; z-index: 1; }
+  .s1-body { position: absolute; left: 108px; top: 158px; width: 1064px; }
+  .eyebrow {
+    font-size: 15px; font-weight: 600; letter-spacing: 0.14em; color: #7c8cff;
+    margin-bottom: 18px;
+  }
+  .mask-h { overflow: hidden; height: 72px; }
+  .h-xl {
+    font-size: 54px; font-weight: 700; line-height: 72px; letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .s1-sub {
+    margin-top: 22px; font-size: 22px; line-height: 1.5; color: rgba(245,245,247,0.58);
+    max-width: 780px;
+  }
+  .s1-kpi {
+    margin-top: 44px; display: inline-flex; align-items: center; gap: 28px;
+    padding: 18px 28px; border-radius: 16px;
+    background: #121317; border: 1px solid rgba(255,255,255,0.085);
+  }
+  .kpi-num {
+    font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums;
+    color: #2fd496; letter-spacing: -0.02em;
+  }
+  .kpi-desc { font-size: 16px; color: rgba(245,245,247,0.68); line-height: 1.45; }
+
+  /* ===== Scene 2：浅场数据对比与趋势（严格落在安全区 y[93,629] 内） ===== */
+  #sc2 {
+    background: #f5f5f3; color: #111214; z-index: 6;
+    clip-path: inset(100% 0 0 0);
+  }
+  .s2-head { position: absolute; left: 108px; top: 96px; width: 1064px; }
+  .s2-h { font-size: 40px; font-weight: 700; line-height: 52px; letter-spacing: -0.02em; }
+  .s2-sub { margin-top: 6px; font-size: 17px; color: #6b7078; }
+
+  .s2-grid {
+    position: absolute; left: 108px; top: 196px; width: 1064px; height: 382px;
+    display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px;
+  }
+  .w-card {
+    position: relative; background: #ffffff;
+    border: 1px solid rgba(15,17,21,0.06); border-radius: 22px;
+    box-shadow: 0 12px 32px rgba(15,17,21,0.055);
+    padding: 22px 26px; box-sizing: border-box; overflow: hidden;
+  }
+  .wc-label { font-size: 15px; font-weight: 600; color: #6b7078; }
+  #trendCanvas { display: block; width: 556px; height: 288px; margin-top: 12px; }
+  #compCanvas  { display: block; width: 392px; height: 288px; margin-top: 12px; }
+  .source-note {
+    position: absolute; left: 108px; top: 596px; font-size: 12px; line-height: 18px; color: #8c929c;
+  }
+
+  /* ===== Scene 3：暗场三点收束 Bento 卡片（8.2-12.0s） ===== */
+  #sc3Flood {
+    position: absolute; left: 640px; top: 360px; transform: translate(-50%,-50%);
+    background: #0a0a0c; z-index: 12;
+  }
+  #sc3 { z-index: 16; color: #f5f5f7; }
+  .s3-head { position: absolute; left: 108px; top: 142px; width: 1064px; }
+  .s3-eyebrow { font-size: 14px; font-weight: 600; letter-spacing: 0.14em; color: #2fd496; margin-bottom: 12px; }
+  .s3-h { font-size: 44px; font-weight: 700; letter-spacing: -0.02em; }
+
+  .s3-cards {
+    position: absolute; left: 108px; top: 278px; width: 1064px; height: 274px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px;
+  }
+  .d-card {
+    background: #121317; border: 1px solid rgba(255,255,255,0.085);
+    border-radius: 20px; padding: 26px 26px; box-sizing: border-box;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .dc-idx {
+    font-size: 13px; font-weight: 700; letter-spacing: 0.08em;
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "Segoe UI", sans-serif; color: #7c8cff;
+  }
+  .dc-title { margin-top: 16px; font-size: 24px; font-weight: 700; line-height: 1.35; }
+  .dc-body { margin-top: 12px; font-size: 16px; line-height: 1.6; color: rgba(245,245,247,0.58); }
+  .dc-tag {
+    align-self: flex-start; padding: 5px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; background: rgba(255,255,255,0.06);
+    color: rgba(245,245,247,0.78);
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+  <!-- Scene 1: 暗场开篇定调 -->
+  <div class="scene" id="sc1">
+    <div class="s1-body">
+      <div class="eyebrow" id="s1Eye">EXPLAINER TEMPLATE · 01</div>
+      <div class="mask-h"><div class="h-xl" id="s1H1">把复杂机制讲清，</div></div>
+      <div class="mask-h"><div class="h-xl" id="s1H2">不需要塞满一屏特效。</div></div>
+      <div class="s1-sub" id="s1Sub">
+        用明暗双极性划分段落节奏，每一幕只聚焦一个核心指标或核心结论。
+      </div>
+      <div class="s1-kpi" id="s1Kpi">
+        <div class="kpi-num">≤ 3</div>
+        <div class="kpi-desc">同一时刻屏幕信息点上限<br/>主视觉留白 ≥ 35%，观众一眼抓住重点</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scene 2: 浅场核心趋势与对比 -->
+  <div class="scene" id="sc2">
+    <div class="s2-head" id="s2Head">
+      <div class="s2-h">三阶段变化，比堆十行文字更直观。</div>
+      <div class="s2-sub">左侧看时间演进，右侧给关键倍率对照（示意数据）</div>
+    </div>
+    <div class="s2-grid">
+      <div class="w-card" id="wTrend">
+        <div class="wc-label">分阶段效率演进曲线（示意）</div>
+        <canvas id="trendCanvas" width="1112" height="576"></canvas>
+      </div>
+      <div class="w-card" id="wComp">
+        <div class="wc-label">核心指标对照（示意）</div>
+        <canvas id="compCanvas" width="784" height="576"></canvas>
+      </div>
+    </div>
+    <div class="source-note">口径说明：本页数据为模板演示示意，实际出片请替换为已核实来源</div>
+  </div>
+
+  <!-- Scene 3: 暗场三点结论卡 -->
+  <div id="sc3Flood"></div>
+  <div class="scene" id="sc3">
+    <div class="s3-head" id="s3Head">
+      <div class="s3-eyebrow">TAKEAWAYS · 总结收束</div>
+      <div class="s3-h">记住这三条，整片就稳了。</div>
+    </div>
+    <div class="s3-cards">
+      <div class="d-card" id="dc0">
+        <div>
+          <div class="dc-idx">01 / RHYTHM</div>
+          <div class="dc-title">暗深浅亮交替</div>
+          <div class="dc-body">用极性翻转替代花哨几何转场，自然建立章节停顿。</div>
+        </div>
+        <div class="dc-tag">#0A0A0C ↔ #F5F5F3</div>
+      </div>
+      <div class="d-card" id="dc1">
+        <div>
+          <div class="dc-idx" style="color:#e8a849;">02 / CLARITY</div>
+          <div class="dc-title">一幕一件事</div>
+          <div class="dc-body">把视觉重心留给曲线与数据卡，剔除扫描线与装饰噪音。</div>
+        </div>
+        <div class="dc-tag">基线裁切上浮</div>
+      </div>
+      <div class="d-card" id="dc2">
+        <div>
+          <div class="dc-idx" style="color:#2fd496;">03 / TIMELINE</div>
+          <div class="dc-title">时刻绑口播</div>
+          <div class="dc-body">画面锚点优先走 reel.cue(n, d)，改稿后重跑 TTS 自动对齐。</div>
+        </div>
+        <div class="dc-tag">100% Seekable</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) { return b > a ? clamp((t - a) / (b - a), 0, 1) : (t >= b ? 1 : 0); }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function quartInOut(u) { u = clamp(u, 0, 1); return u < 0.5 ? 8*u*u*u*u : 1 - Math.pow(-2*u+2, 4)/2; }
+  function springOut(u) {
+    u = clamp(u, 0, 1); if (u <= 0) return 0; if (u >= 1) return 1;
+    var w = 9.0, z = 0.82, wd = w * Math.sqrt(1 - z*z);
+    var r = 1 - Math.exp(-z*w*u)*(Math.cos(wd*u)+(z*w/wd)*Math.sin(wd*u));
+    var e = 1 - Math.exp(-z*w)*(Math.cos(wd)+(z*w/wd)*Math.sin(wd));
+    return r / e;
+  }
+
+  /* 兜底 cue：有 sidecar timeline.json 时自动切到 reel.cue(n, d) */
+  function cueOr(R, lineNo, offset, fallbackSec) {
+    if (R && typeof R.line === "function" && R.line(lineNo)) {
+      return R.cue(lineNo, offset || 0);
+    }
+    return fallbackSec;
+  }
+
+  var TREND = [0.18, 0.21, 0.20, 0.24, 0.28, 0.34, 0.42, 0.48, 0.57, 0.68, 0.76, 0.85, 0.90];
+  var BARS = [
+    { name: "优化后方案", val: 88, text: "88%", color: "#0fa968" },
+    { name: "行业平均",   val: 52, text: "52%", color: "#181a1f" },
+    { name: "旧流程基线", val: 26, text: "26%", color: "#c9cdd4" }
+  ];
+
+  var tCtx = document.getElementById("trendCanvas").getContext("2d");
+  var cCtx = document.getElementById("compCanvas").getContext("2d");
+
+  function drawTrend(p) {
+    var W = 556, H = 288;
+    tCtx.save(); tCtx.setTransform(2,0,0,2,0,0); tCtx.clearRect(0,0,W,H);
+    var x0 = 20, x1 = W - 26, yTop = 22, yBot = H - 40, plotW = x1 - x0, plotH = yBot - yTop;
+
+    /* 三阶段淡底色柱 */
+    var segs = [
+      { label: "冷启动", rgb: "124,140,255", col: "#5b6be0" },
+      { label: "爬坡期", rgb: "232,168,73",  col: "#c9831e" },
+      { label: "稳态期", rgb: "15,169,104",  col: "#0fa968" }
+    ];
+    for (var s = 0; s < 3; s++) {
+      var en = span(p, s/3 - 0.04, s/3 + 0.12);
+      if (en <= 0) continue;
+      var sx = x0 + (s / 3) * plotW, sw = plotW / 3;
+      var gr = tCtx.createLinearGradient(0, yTop, 0, yBot);
+      gr.addColorStop(0, "rgba(" + segs[s].rgb + "," + (0.04 * en).toFixed(4) + ")");
+      gr.addColorStop(1, "rgba(" + segs[s].rgb + "," + (0.18 * en).toFixed(4) + ")");
+      tCtx.fillStyle = gr; tCtx.fillRect(sx, yTop, sw, plotH);
+      tCtx.fillStyle = segs[s].col;
+      tCtx.font = '600 13px "PingFang SC", "Microsoft YaHei UI", sans-serif';
+      tCtx.fillText(segs[s].label, sx + 10, H - 12);
+    }
+
+    /* 折线绘制 */
+    if (p > 0.01) {
+      tCtx.save();
+      tCtx.beginPath(); tCtx.rect(x0 - 2, yTop - 8, plotW * p + 4, plotH + 16); tCtx.clip();
+      tCtx.beginPath();
+      for (var i = 0; i < TREND.length; i++) {
+        var px = lerp(x0, x1, i / (TREND.length - 1));
+        var py = lerp(yBot - 8, yTop + 12, TREND[i]);
+        if (i === 0) tCtx.moveTo(px, py); else tCtx.lineTo(px, py);
+      }
+      tCtx.strokeStyle = "#111214"; tCtx.lineWidth = 3; tCtx.lineJoin = "round"; tCtx.lineCap = "round";
+      tCtx.stroke();
+      tCtx.restore();
+
+      var pos = p * (TREND.length - 1), i0 = Math.floor(pos), i1 = Math.min(TREND.length - 1, i0 + 1);
+      var hx = x0 + plotW * p, hy = lerp(yBot - 8, yTop + 12, lerp(TREND[i0], TREND[i1], pos - i0));
+      tCtx.fillStyle = "#0fa968";
+      tCtx.beginPath(); tCtx.arc(hx, hy, 5.5, 0, Math.PI * 2); tCtx.fill();
+    }
+    tCtx.restore();
+  }
+
+  function drawComp(p) {
+    var W = 392, H = 288;
+    cCtx.save(); cCtx.setTransform(2,0,0,2,0,0); cCtx.clearRect(0,0,W,H);
+    for (var i = 0; i < BARS.length; i++) {
+      var b = BARS[i], bu = quintOut(span(p, i * 0.14, 0.68 + i * 0.14));
+      var y = 44 + i * 82;
+      cCtx.fillStyle = "#3f434a"; cCtx.textAlign = "left";
+      cCtx.font = '600 16px "PingFang SC", "Microsoft YaHei UI", sans-serif';
+      cCtx.fillText(b.name, 4, y);
+      cCtx.fillStyle = "#111214"; cCtx.textAlign = "right";
+      cCtx.font = '700 20px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+      cCtx.fillText(Math.round(b.val * bu) + "%", W - 4, y);
+
+      cCtx.fillStyle = "#ecece8";
+      cCtx.beginPath(); cCtx.roundRect(4, y + 14, W - 8, 15, 8); cCtx.fill();
+      var fw = (b.val / 100) * (W - 8) * bu;
+      if (fw > 2) {
+        cCtx.fillStyle = b.color;
+        cCtx.beginPath(); cCtx.roundRect(4, y + 14, fw, 15, 8); cCtx.fill();
+      }
+    }
+    cCtx.restore();
+  }
+
+  var stage = document.getElementById("stage");
+  var sc1 = document.getElementById("sc1");
+  var sc2 = document.getElementById("sc2");
+  var sc3 = document.getElementById("sc3");
+  var sc3Flood = document.getElementById("sc3Flood");
+
+  window.reelDraw = function (t) {
+    var R = (typeof reel !== "undefined" && reel) ? reel : null;
+    var T_S2 = cueOr(R, 3, 0, 3.80);
+    var T_S3 = cueOr(R, 6, 0, 8.20);
+
+    /* 动态切字幕色，保证暗/浅场景下 sidecar 字幕始终高对比 */
+    var inLight = t >= (T_S2 + 0.25) && t < (T_S3 + 0.30);
+    stage.style.setProperty("--reel-caption-fg", inLight ? "#111214" : "#f5f5f7");
+
+    /* ----- Scene 1（第 0 拍首行 t=0 即干净就位，无露边裁切；次行/卡片顺接上浮） ----- */
+    var u2 = quintOut(span(t, 0.14, 0.78));
+    var uSub = quintOut(span(t, 0.36, 0.96));
+    var uKpi = springOut(span(t, 0.65, 1.38));
+    document.getElementById("s1Eye").style.opacity = "1";
+    document.getElementById("s1H1").style.transform = "translate3d(0,0%,0)";
+    document.getElementById("s1H2").style.transform = "translate3d(0," + lerp(115, 0, u2).toFixed(2) + "%,0)";
+    document.getElementById("s1H2").style.opacity = clamp(span(t, 0.14, 0.38), 0, 1).toFixed(4);
+    document.getElementById("s1Sub").style.opacity = clamp(uSub, 0, 1).toFixed(4);
+    document.getElementById("s1Kpi").style.opacity = clamp(span(t, 0.65, 1.05), 0, 1).toFixed(4);
+    document.getElementById("s1Kpi").style.transform = "translate3d(0," + lerp(22, 0, uKpi).toFixed(2) + "px,0)";
+
+    /* ----- Scene 2（垂幕翻白，完全覆盖后隐藏 sc1 并清空 clip-path） ----- */
+    var wipe = quartInOut(span(t, T_S2, T_S2 + 0.54));
+    sc1.style.opacity = wipe >= 0.999 ? "0" : "1";
+    sc2.style.clipPath = wipe >= 0.999 ? "none" : "inset(" + ((1 - wipe) * 100).toFixed(3) + "% 0 0 0)";
+    if (wipe > 0.001) {
+      var l2 = t - (T_S2 + 0.24);
+      var hIn = quintOut(span(l2, 0, 0.55));
+      document.getElementById("s2Head").style.opacity = clamp(hIn, 0, 1).toFixed(4);
+      document.getElementById("s2Head").style.transform = "translate3d(0," + lerp(18, 0, hIn).toFixed(2) + "px,0)";
+      var c1 = springOut(span(l2, 0.08, 0.72)), c2 = springOut(span(l2, 0.22, 0.86));
+      document.getElementById("wTrend").style.transform = "translate3d(0," + lerp(24, 0, c1).toFixed(2) + "px,0)";
+      document.getElementById("wComp").style.transform  = "translate3d(0," + lerp(24, 0, c2).toFixed(2) + "px,0)";
+      drawTrend(quintOut(span(l2, 0.30, 2.35)));
+      drawComp(quintOut(span(l2, 0.60, 2.45)));
+    }
+
+    /* ----- Scene 3（胶囊铺屏转暗，完全覆盖后隐藏 sc2） ----- */
+    var f3 = quartInOut(span(t, T_S3, T_S3 + 0.58));
+    sc2.style.opacity = f3 >= 0.999 ? "0" : (wipe > 0.001 ? "1" : "0");
+    if (f3 <= 0.001) {
+      sc3Flood.style.opacity = "0"; sc3Flood.style.width = "0px"; sc3Flood.style.height = "0px";
+      sc3.style.opacity = "0";
+    } else {
+      sc3Flood.style.opacity = "1";
+      sc3Flood.style.width = lerp(180, 1560, f3).toFixed(2) + "px";
+      sc3Flood.style.height = lerp(64, 1020, f3).toFixed(2) + "px";
+      sc3Flood.style.borderRadius = lerp(32, 0, span(f3, 0.55, 1.0)).toFixed(2) + "px";
+
+      var l3 = t - (T_S3 + 0.42);
+      sc3.style.opacity = clamp(span(l3, 0, 0.30), 0, 1).toFixed(4);
+      var sh = quintOut(span(l3, 0, 0.55));
+      document.getElementById("s3Head").style.transform = "translate3d(0," + lerp(20, 0, sh).toFixed(2) + "px,0)";
+      for (var i = 0; i < 3; i++) {
+        var el = document.getElementById("dc" + i);
+        var du = springOut(span(l3, 0.14 + i * 0.14, 0.82 + i * 0.14));
+        el.style.opacity = clamp(span(l3, 0.12 + i * 0.14, 0.42 + i * 0.14), 0, 1).toFixed(4);
+        el.style.transform = "translate3d(0," + lerp(28, 0, du).toFixed(2) + "px,0)";
+      }
+    }
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 28 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 13 个颜色，是演示这套机制时搭的一套 2026 曜石粒子配色（Obsidian #0a0a0c + 微光靛核 #121426 + 电感靛蓝 #7c8cff + 翡翠绿 #2fd496 + 纯净白 #f5f5f7）。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：B 类 —— 用到加色混合 / 发光，换浅底时把 screen 改 multiply、发光改投影，机制不变。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,38 +10,46 @@
 <meta charset="utf-8" />
 <title>粒子聚合 · PARTICLE MORPH</title>
 <script>
-  window.REEL = { duration: 5.0, fps: 30, width: 1280, height: 720 };
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = { duration: 5.0, fps: (q > 0 && q <= 60) ? Math.round(q) : 60, width: 1280, height: 720 };
+  })();
 </script>
 <style>
-  html, body { margin: 0; padding: 0; background: #04070b; }
+  html, body { margin: 0; padding: 0; background: #0a0a0c; }
   .stage {
     position: relative;
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: radial-gradient(1020px 660px at 50% 47%, #13232f 0%, #0a141d 46%, #04070b 100%);
-    color: #eaf3f8;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: radial-gradient(960px 620px at 50% 48%, #121426 0%, #0d0e16 46%, #0a0a0c 100%);
+    color: #f5f5f7;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
   }
   #cv { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
-  .hd { position: absolute; left: 72px; top: 62px; }
-  .hd h1 { margin: 0; font-size: 46px; line-height: 1.06; font-weight: 800;
-           letter-spacing: .05em; color: #f1f8fc; }
-  .hd .sub { margin: 12px 0 0; font-family: "Noto Sans Mono CJK SC", monospace;
-             font-size: 13px; letter-spacing: .2em; color: #7c92a4; }
-  .hd .sub b { color: #2c4152; font-weight: 400; }
-  .ft { position: absolute; left: 72px; right: 72px; bottom: 64px;
+  .hd { position: absolute; left: 72px; top: 60px; }
+  .hd h1 { margin: 0; font-size: 42px; line-height: 1.06; font-weight: 700;
+           letter-spacing: .04em; color: #f5f5f7; }
+  .hd .sub { margin: 11px 0 0;
+             font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+             font-size: 12px; letter-spacing: .18em; color: #7d859c; }
+  .hd .sub b { color: #383d52; font-weight: 400; }
+  .ft { position: absolute; left: 72px; right: 72px; bottom: 60px;
         display: flex; align-items: center; gap: 16px;
-        font-family: "Noto Sans Mono CJK SC", monospace; font-size: 13px; letter-spacing: .12em; }
+        font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+        font-variant-numeric: tabular-nums; font-size: 12px; letter-spacing: .12em; }
   .ft .dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%;
-             background: currentColor; box-shadow: 0 0 10px currentColor; color: #4c6478; }
-  .ft .ph { flex: 0 0 auto; font-weight: 700; color: #dceaf4; }
-  .ft .en { flex: 0 0 auto; color: #5b7488; }
-  .ft .track { flex: 1 1 auto; height: 2px; background: #16262f; position: relative; overflow: hidden; }
-  .ft .track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
-                 background: linear-gradient(90deg, #2b7f8b, #5ce4d6 52%, #ffae4e); }
-  .ft .pct { flex: 0 0 auto; width: 46px; text-align: right; color: #9fb6c4; }
-  .ft .meta { flex: 0 0 auto; color: #4c6478; }
+             background: currentColor; box-shadow: 0 0 10px currentColor; color: #5c6378; }
+  .ft .ph { flex: 0 0 auto;
+            font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+            font-size: 13px; font-weight: 600; letter-spacing: .06em; color: #f5f5f7; }
+  .ft .en { flex: 0 0 auto; color: #7d859c; }
+  .ft .track { flex: 1 1 auto; height: 2px; border-radius: 99px; background: rgba(255,255,255,.09); position: relative; overflow: hidden; }
+  .ft .track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; border-radius: 99px;
+                 background: linear-gradient(90deg, #7c8cff 0%, #2fd496 68%, #f5f5f7 100%); }
+  .ft .pct { flex: 0 0 auto; width: 46px; text-align: right; color: #c8cddc; }
+  .ft .meta { flex: 0 0 auto; color: #5c6378; }
 </style>
 </head>
 <body>
@@ -57,12 +65,14 @@
     <span class="en" id="en">STANDBY</span>
     <div class="track"><i id="fill"></i></div>
     <span class="pct" id="pct">0%</span>
-    <span class="meta">30 FPS · 1280×720</span>
+    <span class="meta" id="fpsMeta">60 FPS · 1280×720</span>
   </footer>
 </div>
 <script>
 (function () {
   'use strict';
+
+  document.getElementById('fpsMeta').textContent = window.REEL.fps + ' FPS · ' + window.REEL.width + '×' + window.REEL.height;
 
   /* ---------- 时间轴常量（全片唯一时间真值来源） ---------- */
   var T_GO    = 0.40;   // 粒子起飞
@@ -95,7 +105,7 @@
   /* ---------- 目标点集：离屏 canvas 画字 → 采样非透明像素 ---------- */
   var TEXT = 'REEL';
   var OW = 1000, OH = 340;
-  var FONT = '700 250px "Noto Sans CJK SC", "Noto Sans CJK JP", sans-serif';
+  var FONT = '700 250px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
 
   var SX, SY, CXc, CYc, TX, TY, EX, EY, FX, FY, D0, D1, E0, E1;
   var PX, PY, BUCKET;
@@ -112,7 +122,7 @@
     var asc = m.actualBoundingBoxAscent || 180;
     var desc = m.actualBoundingBoxDescent || 0;
     var baseY = (OH - (asc + desc)) / 2 + asc;
-    c.fillStyle = '#fff';
+    c.fillStyle = '#f5f5f7';
     c.fillText(TEXT, OW / 2, baseY);
 
     var d = c.getImageData(0, 0, OW, OH).data;
@@ -234,14 +244,14 @@
   var pctEl = document.getElementById('pct');
 
   var NCOL = 5;
-  var COL = ['#5ce4d6', '#8fe79c', '#f6e36b', '#ffb04a', '#ff7b45'];
+  var COL = ['#7c8cff', '#5baef0', '#2fd496', '#a8f0d4', '#f5f5f7'];
   var RAD = [1.62, 1.90, 2.20, 2.52, 2.85];
-  var TRAIL_C = ['', '#ff8a3c', '#ff9e4e', '#ffb768', '#ffd08a'];
-  var TRAIL_A = [0, 0.30, 0.155, 0.072, 0.030];
+  var TRAIL_C = ['', '#f5f5f7', '#2fd496', '#7c8cff', '#4f5bd5'];
+  var TRAIL_A = [0, 0.34, 0.19, 0.095, 0.040];
   var TRAIL_W = [0, 1.9, 1.5, 1.1, 0.8];
   var PH = ['待机', '聚合中', '成形', '爆散', '完成'];
   var PH_EN = ['STANDBY', 'ASSEMBLING', 'FORMED', 'DISPERSE', 'COMPLETE'];
-  var PH_COL = ['#4c6478', '#5ce4d6', '#9fe8d6', '#ff9a52', '#8fe79c'];
+  var PH_COL = ['#5c6378', '#7c8cff', '#2fd496', '#f5f5f7', '#2fd496'];
 
   function drawGlow(t) {
     var form = span(t, 0.9, 2.95);
@@ -249,8 +259,9 @@
     var a = 0.085 * form + 0.34 * fl;
     if (a <= 0.002) return;
     var g = ctx.createRadialGradient(CX0, CY0, 0, CX0, CY0, 540);
-    g.addColorStop(0, 'rgba(96,206,255,' + a.toFixed(4) + ')');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
+    g.addColorStop(0, 'rgba(124,140,255,' + a.toFixed(4) + ')');
+    g.addColorStop(0.55, 'rgba(47,212,150,' + (a * 0.25).toFixed(4) + ')');
+    g.addColorStop(1, 'rgba(10,10,12,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }
@@ -258,8 +269,8 @@
   function drawMark(t) {
     var a = span(t, T_M0, T_M1);
     if (a <= 0.001) return;
-    ctx.globalAlpha = a * 0.9;
-    ctx.fillStyle = '#eaf7ff';
+    ctx.globalAlpha = a * 0.92;
+    ctx.fillStyle = '#f5f5f7';
     ctx.font = FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
@@ -296,7 +307,7 @@
 
     // 辉光晕
     ctx.globalAlpha = 0.055;
-    ctx.fillStyle = '#bfe9ff';
+    ctx.fillStyle = '#7c8cff';
     ctx.beginPath();
     for (i = 0; i < N; i++) {
       r = RAD[BUCKET[i]] + 3.0;

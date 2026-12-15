@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 41 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 36 个颜色，采用 2026 深夜靛蓝建筑/山岭大气配色（#080a12 → #141b30 → #1e2845，暖香槟月色 #f3d59b，#f5f5f7 标题）。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,42 +10,60 @@
 <meta charset="utf-8" />
 <title>运镜与视差 · SINGLE-CAMERA PARALLAX</title>
 <script>
-  window.REEL = { duration: 5.0, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5.0, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; padding: 0; background: #04050b; }
+  html, body { margin: 0; padding: 0; background: #080a12; }
   .stage {
     position: relative; width: 1280px; height: 720px; overflow: hidden;
-    background: #0a1024; color: #eef3ff;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: #080a12; color: #f5f5f7;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
   }
   /* 相机只动 .world 里面的层，.stage 的宽高永不改 */
   .world { position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
-           transform-origin: 50% 50%; will-change: transform; }
+           transform-origin: 50% 50%; }
   /* 每层比画面大一圈(1920x900)，中心正好落在画面中心(640,360)，所以缩放/旋转同源 */
   .layer { position: absolute; left: -320px; top: -90px; width: 1920px; height: 900px;
-           transform-origin: 50% 50%; will-change: transform; }
+           transform-origin: 50% 50%; }
   .layer > svg { display: block; width: 1920px; height: 900px; }
-  .mote { position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 50%;
-          background: #ffedc4; box-shadow: 0 0 20px 7px rgba(255,206,132,.62); }
-  .mote.cool { background: #dcefff; box-shadow: 0 0 20px 7px rgba(168,214,255,.55); }
-  .blob { position: absolute; border-radius: 50%; background: #03050c; opacity: .92; }
-  .hud { position: absolute; left: 72px; top: 64px; }
-  .hud h1 { margin: 0; font-size: 36px; font-weight: 800; letter-spacing: .07em;
-            color: #f5f8ff; text-shadow: 0 2px 16px rgba(3,5,14,.85); }
-  .hud .sub { margin: 12px 0 0; font-family: "Noto Sans Mono CJK SC", monospace;
-              font-size: 13px; letter-spacing: .17em; color: #a8b8de;
-              text-shadow: 0 1px 12px rgba(3,5,14,.9); }
-  .phase { position: absolute; right: 72px; top: 64px; text-align: right; }
-  .phase b { display: block; font-size: 23px; font-weight: 700; letter-spacing: .1em;
-             color: #ffdfa4; text-shadow: 0 2px 14px rgba(3,5,14,.9); }
-  .phase span { font-family: "Noto Sans Mono CJK SC", monospace; font-size: 12px;
-                letter-spacing: .2em; color: #a8b8de; }
-  .cam { position: absolute; left: 72px; bottom: 64px;
-         font-family: "Noto Sans Mono CJK SC", monospace; font-size: 18px;
-         letter-spacing: .03em; color: #c9d8f7; line-height: 1.7;
-         text-shadow: 0 1px 12px rgba(3,5,14,.95); }
-  .cam b { color: #ffdfa4; font-weight: 600; }
+  .mote { position: absolute; left: 0; top: 0; width: 6px; height: 6px; border-radius: 50%;
+          background: #f3d59b; box-shadow: 0 0 18px 6px rgba(243, 213, 155, .44); }
+  .mote.cool { background: #d4e4ff; box-shadow: 0 0 18px 6px rgba(156, 188, 255, .38); }
+  .blob { position: absolute; border-radius: 50%; background: #05070e; opacity: .90; }
+  .hud { position: absolute; left: 68px; top: 56px; }
+  .hud h1 { margin: 0; font-size: 38px; font-weight: 700; letter-spacing: .04em;
+            color: #f5f5f7; text-shadow: 0 2px 18px rgba(8, 10, 18, .72); }
+  .hud .sub { margin: 10px 0 0;
+              font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "PingFang SC", "Microsoft YaHei UI", "Noto Sans Mono CJK SC", ui-monospace, monospace;
+              font-size: 12px; font-weight: 500; letter-spacing: .20em; color: rgba(245, 245, 247, .62);
+              text-shadow: 0 1px 12px rgba(8, 10, 18, .85); }
+  .phase {
+    position: absolute; right: 68px; top: 56px; text-align: right;
+    background: rgba(10, 13, 24, .56);
+    border: 1px solid rgba(255, 255, 255, .10);
+    border-radius: 12px; padding: 11px 18px;
+    box-shadow: 0 10px 28px rgba(4, 6, 14, .34);
+  }
+  .phase b { display: block; font-size: 18px; font-weight: 700; letter-spacing: .06em;
+             color: #f3d59b; }
+  .phase span { display: block; margin-top: 3px;
+                font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "PingFang SC", "Microsoft YaHei UI", "Noto Sans Mono CJK SC", ui-monospace, monospace;
+                font-size: 11px; letter-spacing: .16em; color: #9aa7c4; }
+  .cam {
+    position: absolute; left: 68px; bottom: 52px;
+    display: inline-flex; align-items: center; gap: 18px;
+    padding: 9px 18px; border-radius: 999px;
+    background: rgba(10, 13, 24, .64);
+    border: 1px solid rgba(255, 255, 255, .10);
+    box-shadow: 0 10px 28px rgba(4, 6, 14, .36);
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "PingFang SC", "Microsoft YaHei UI", "Noto Sans Mono CJK SC", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px; letter-spacing: .04em; color: #96a4c2; line-height: 1;
+  }
+  .cam .item { white-space: nowrap; }
+  .cam b { color: #f3d59b; font-weight: 600; margin-left: 5px; }
 </style>
 </head>
 <body>
@@ -54,35 +72,41 @@
     <div class="layer" id="Lsky"><svg viewBox="0 0 1920 900" width="1920" height="900">
       <defs>
         <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0"    stop-color="#04061a"/>
-          <stop offset="0.15" stop-color="#0b1334"/>
-          <stop offset="0.30" stop-color="#1d2450"/>
-          <stop offset="0.42" stop-color="#43355f"/>
-          <stop offset="0.50" stop-color="#8a4d5f"/>
-          <stop offset="0.565" stop-color="#d98b45"/>
-          <stop offset="0.615" stop-color="#6b3f54"/>
-          <stop offset="0.74" stop-color="#291733"/>
-          <stop offset="1"    stop-color="#100a19"/>
+          <stop offset="0"    stop-color="#080a12"/>
+          <stop offset="0.20" stop-color="#0d1222"/>
+          <stop offset="0.38" stop-color="#141b30"/>
+          <stop offset="0.52" stop-color="#1e2845"/>
+          <stop offset="0.62" stop-color="#2c395d"/>
+          <stop offset="0.72" stop-color="#1a223b"/>
+          <stop offset="0.86" stop-color="#101526"/>
+          <stop offset="1"    stop-color="#080a12"/>
         </linearGradient>
         <radialGradient id="gGlow" cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0"    stop-color="#ffdca6" stop-opacity="0.88"/>
-          <stop offset="0.38" stop-color="#ff9d55" stop-opacity="0.30"/>
-          <stop offset="1"    stop-color="#ff7a3c" stop-opacity="0"/>
+          <stop offset="0"    stop-color="#f3d59b" stop-opacity="0.62"/>
+          <stop offset="0.36" stop-color="#d4b885" stop-opacity="0.20"/>
+          <stop offset="0.70" stop-color="#5d72a8" stop-opacity="0.08"/>
+          <stop offset="1"    stop-color="#1e2845" stop-opacity="0"/>
         </radialGradient>
         <radialGradient id="gSun" cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0"    stop-color="#fffaea"/>
-          <stop offset="0.62" stop-color="#ffeec0"/>
-          <stop offset="0.88" stop-color="#ffd085"/>
-          <stop offset="1"    stop-color="#ff9d47"/>
+          <stop offset="0"    stop-color="#fffdf7"/>
+          <stop offset="0.58" stop-color="#f9ead0"/>
+          <stop offset="0.86" stop-color="#f3d59b"/>
+          <stop offset="1"    stop-color="#d4b072"/>
         </radialGradient>
+        <linearGradient id="gMist" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#6e82b5" stop-opacity="0"/>
+          <stop offset="0.5" stop-color="#8fa4d4" stop-opacity="0.14"/>
+          <stop offset="1" stop-color="#1e2845" stop-opacity="0"/>
+        </linearGradient>
         <filter id="fCloud" filterUnits="userSpaceOnUse" x="-200" y="-200" width="2320" height="1300">
           <feGaussianBlur stdDeviation="16"/>
         </filter>
       </defs>
       <rect x="0" y="0" width="1920" height="900" fill="url(#gSky)"/>
       <g id="gStars"></g>
-      <circle id="sunGlow" cx="900" cy="380" r="330" fill="url(#gGlow)"/>
-      <circle id="sunDisc" cx="900" cy="380" r="52" fill="url(#gSun)"/>
+      <circle id="sunGlow" cx="900" cy="380" r="340" fill="url(#gGlow)"/>
+      <circle id="sunDisc" cx="900" cy="380" r="50" fill="url(#gSun)"/>
+      <rect x="0" y="340" width="1920" height="220" fill="url(#gMist)"/>
       <g id="gClouds" filter="url(#fCloud)"></g>
     </svg></div>
 
@@ -92,7 +116,7 @@
           <feGaussianBlur stdDeviation="2.6"/>
         </filter>
       </defs>
-      <path id="pFar" fill="#7d6f9e" opacity="0.62" filter="url(#fHaze)"></path>
+      <path id="pFar" fill="#253050" opacity="0.96" filter="url(#fHaze)"></path>
     </svg></div>
 
     <div class="layer" id="Lmid"><svg viewBox="0 0 1920 900" width="1920" height="900">
@@ -101,7 +125,7 @@
           <feGaussianBlur stdDeviation="1"/>
         </filter>
       </defs>
-      <path id="pMid" fill="#4d4675" opacity="0.9" filter="url(#fHaze2)"></path>
+      <path id="pMid" fill="#1c243e" opacity="0.94" filter="url(#fHaze2)"></path>
       <g id="gBirds"></g>
     </svg></div>
 
@@ -111,8 +135,8 @@
     </svg></div>
 
     <div class="layer" id="Lhill"><svg viewBox="0 0 1920 900" width="1920" height="900">
-      <path id="pHill" fill="#131a2f"></path>
-      <path id="pHillRim" fill="none" stroke="#33406b" stroke-width="3" opacity="0.75"></path>
+      <path id="pHill" fill="#0d1220"></path>
+      <path id="pHillRim" fill="none" stroke="#3c4c78" stroke-width="2.4" opacity="0.58"></path>
       <g id="gPines"></g>
     </svg></div>
 
@@ -128,15 +152,17 @@
 
   <div class="hud">
     <h1>运镜与视差</h1>
-    <p class="sub">SINGLE-CAMERA PARALLAX <b>/</b> 7 LAYERS <b>/</b> 1280&times;720</p>
+    <p class="sub">SINGLE-CAMERA PARALLAX</p>
   </div>
   <div class="phase">
     <b id="ph">广角起手</b>
     <span id="phe">WIDE ESTABLISH</span>
   </div>
   <div class="cam">
-    <div>CAMERA&nbsp;&nbsp;X <b id="cx">0.0</b>px&nbsp;&nbsp;Y <b id="cy">0.0</b>px&nbsp;&nbsp;Z <b id="cz">0.000</b>&nbsp;&nbsp;ROLL <b id="cr">0.00</b>&deg;</div>
-    <div>DEPTH&nbsp;&nbsp;0.00 &rarr; 1.00&nbsp;&nbsp;&middot;&nbsp;&nbsp;FACTOR = 0.15 + DEPTH&nbsp;&nbsp;&middot;&nbsp;&nbsp;EASE <b id="ce">0.000</b></div>
+    <span class="item">X<b id="cx">0.0</b>px</span>
+    <span class="item">Y<b id="cy">0.0</b>px</span>
+    <span class="item">Z<b id="cz">0.000</b></span>
+    <span class="item">ROLL<b id="cr">0.00</b>&deg;</span>
   </div>
 </div>
 
@@ -245,7 +271,7 @@
       y = 18 + hash(i * 5.3 + 1.9) * 300;
       a = (0.22 + hash(i * 11.3 + 5.7) * 0.7) * (1 - y / 430);
       el('circle', { cx: f1(x), cy: f1(y), r: (0.8 + hash(i * 7.9 + 3.1) * 1.2).toFixed(2),
-                     fill: '#e2eaff', opacity: Math.max(0.06, a).toFixed(3) }, g);
+                     fill: '#e6eeff', opacity: Math.max(0.06, a).toFixed(3) }, g);
     }
     clouds = $('gClouds');
     for (i = 0; i < 10; i++) {
@@ -254,8 +280,8 @@
       el('ellipse', {
         cx: f1(hash(i * 5.1 + 2.3) * 1920), cy: f1(y),
         rx: f1(110 + hash(i * 9.3 + 4.7) * 300), ry: f1(7 + hash(i * 2.9 + 7.7) * 15),
-        fill: warm ? '#ffb377' : '#372c58',
-        opacity: (warm ? 0.10 + hash(i * 13.1) * 0.13 : 0.20 + hash(i * 17.3) * 0.18).toFixed(3)
+        fill: warm ? '#f3d59b' : '#4a5c8a',
+        opacity: (warm ? 0.06 + hash(i * 13.1) * 0.08 : 0.12 + hash(i * 17.3) * 0.12).toFixed(3)
       }, clouds);
     }
     $('sunDisc').setAttribute('cy', f1(sunY));
@@ -276,7 +302,7 @@
     var g = $('gBirds');
     for (var i = 0; i < 3; i++) {
       BIRDS.push({
-        p: el('path', { fill: 'none', stroke: '#1a2040', 'stroke-width': '2.4', 'stroke-linecap': 'round' }, g),
+        p: el('path', { fill: 'none', stroke: '#101528', 'stroke-width': '2.4', 'stroke-linecap': 'round' }, g),
         x0: 380 + i * 150 + hash(i * 3.3) * 140,
         y0: 300 + i * 30 + hash(i * 7.7) * 46,
         sp: 15 + hash(i * 5.1) * 11,
@@ -310,7 +336,7 @@
       d += 'M' + f1(T.x) + ',700L' + f1(T.x) + ',' + f1(T.top) + 'L' + f1(T.x + T.w) + ',' + f1(T.top) + 'L' + f1(T.x + T.w) + ',700Z';
       if (T.top < 486) d += 'M' + f1(T.x + T.w * 0.62) + ',' + f1(T.top) + 'L' + f1(T.x + T.w * 0.62) + ',' + f1(T.top - 34) + 'L' + f1(T.x + T.w * 0.62 + 3) + ',' + f1(T.top - 34) + 'L' + f1(T.x + T.w * 0.62 + 3) + ',' + f1(T.top) + 'Z';
     }
-    el('path', { d: d, fill: '#1b2140' }, g);
+    el('path', { d: d, fill: '#12182b' }, g);
     for (k = 0; k < towers.length; k++) {
       var B = towers[k];
       gw = el('g', {}, g);
@@ -321,7 +347,8 @@
           wx = B.x + 9 + c * 15; wy = B.top + 14 + r * 23;
           if (wx + 6 > B.x + B.w - 5) continue;
           if (hash(B.i * 37.1 + c * 7.3 + r * 3.9 + 5.5) < 0.45) continue;
-          el('rect', { x: f1(wx), y: f1(wy), width: 6, height: 9, fill: '#ffd18a' }, gw);
+          var winCol = hash(B.i * 19.3 + c * 5.1 + r * 11.7) < 0.28 ? '#9ab3e6' : '#f3d59b';
+          el('rect', { x: f1(wx), y: f1(wy), width: 6, height: 9, fill: winCol }, gw);
         }
       }
       CITY.push({ g: gw, ph: hash(B.i * 15.7 + 2.2) * 6.283 });
@@ -346,9 +373,9 @@
       d += 'M' + f1(bx - hw - 7) + ',' + f1(y) + 'L' + f1(bx + hw + 7) + ',' + f1(y);
     }
     d += 'M' + f1(bx) + ',' + top + 'L' + f1(bx) + ',' + (top - 26);   // 天线
-    el('path', { d: d, fill: 'none', stroke: '#141931', 'stroke-width': '4', 'stroke-linejoin': 'round' }, g);
-    el('path', { d: 'M' + f1(bx - halfTop) + ',' + top + 'L' + f1(bx + halfTop) + ',' + top + 'L' + f1(bx + halfBot) + ',' + bot + 'L' + f1(bx - halfBot) + ',' + bot + 'Z', fill: '#141931' }, g);
-    var beacon = el('circle', { cx: bx, cy: top - 28, r: 4.2, fill: '#ff7a62' }, g);
+    el('path', { d: d, fill: 'none', stroke: '#0e1324', 'stroke-width': '4', 'stroke-linejoin': 'round' }, g);
+    el('path', { d: 'M' + f1(bx - halfTop) + ',' + top + 'L' + f1(bx + halfTop) + ',' + top + 'L' + f1(bx + halfBot) + ',' + bot + 'L' + f1(bx - halfBot) + ',' + bot + 'Z', fill: '#0e1324' }, g);
+    var beacon = el('circle', { cx: bx, cy: top - 28, r: 4.2, fill: '#f07167' }, g);
     towers.push({ beacon: beacon });
   }
   function drawTower(t) {
@@ -363,8 +390,8 @@
       y = ridgeY(HILL, x);
       h = 26 + hash(i * 7.1 + 4.3) * 48;
       w = h * 0.44;
-      el('path', { d: 'M' + f1(x) + ',' + f1(y - h) + 'L' + f1(x + w) + ',' + f1(y + 10) + 'L' + f1(x - w) + ',' + f1(y + 10) + 'Z', fill: '#0b1020' }, g);
-      el('path', { d: 'M' + f1(x) + ',' + f1(y - h * 1.24) + 'L' + f1(x + w * 0.72) + ',' + f1(y - h * 0.34) + 'L' + f1(x - w * 0.72) + ',' + f1(y - h * 0.34) + 'Z', fill: '#0b1020' }, g);
+      el('path', { d: 'M' + f1(x) + ',' + f1(y - h) + 'L' + f1(x + w) + ',' + f1(y + 10) + 'L' + f1(x - w) + ',' + f1(y + 10) + 'Z', fill: '#080b15' }, g);
+      el('path', { d: 'M' + f1(x) + ',' + f1(y - h * 1.24) + 'L' + f1(x + w * 0.72) + ',' + f1(y - h * 0.34) + 'L' + f1(x - w * 0.72) + ',' + f1(y - h * 0.34) + 'Z', fill: '#080b15' }, g);
       x += 24 + hash(i * 3.3 + 8.1) * 46;
       i++;
     }
@@ -375,17 +402,17 @@
   function buildRail() {
     var g = $('gRail'), x, i, d1 = '', d2 = '', dp = '', dp2 = '';
     for (i = 0; i <= 48; i++) { x = i * 40; d1 += (i ? 'L' : 'M') + f1(x) + ',' + f1(railTopY(x)); }
-    el('path', { d: d1, fill: 'none', stroke: '#04060e', 'stroke-width': '16', 'stroke-linecap': 'round' }, g);
+    el('path', { d: d1, fill: 'none', stroke: '#05070e', 'stroke-width': '16', 'stroke-linecap': 'round' }, g);
     for (i = 0; i <= 48; i++) { x = i * 40; d2 += (i ? 'L' : 'M') + f1(x) + ',' + f1(railTopY(x) + 96); }
-    el('path', { d: d2, fill: 'none', stroke: '#04060e', 'stroke-width': '9' }, g);
+    el('path', { d: d2, fill: 'none', stroke: '#05070e', 'stroke-width': '9' }, g);
     for (x = 24, i = 0; x < 1920; i++) {
       dp += 'M' + f1(x) + ',' + f1(railTopY(x) - 6) + 'L' + f1(x) + ',900';
       if (i % 4 === 0) dp2 += 'M' + f1(x) + ',' + f1(railTopY(x) - 8) + 'L' + f1(x) + ',900';
       x += 62;
     }
-    el('path', { d: dp, fill: 'none', stroke: '#04060e', 'stroke-width': '11' }, g);
-    el('path', { d: dp2, fill: 'none', stroke: '#04060e', 'stroke-width': '19' }, g);
-    el('path', { d: d1, fill: 'none', stroke: '#aebde8', 'stroke-width': '2.6', opacity: '0.4', transform: 'translate(0,-7)' }, g);
+    el('path', { d: dp, fill: 'none', stroke: '#05070e', 'stroke-width': '11' }, g);
+    el('path', { d: dp2, fill: 'none', stroke: '#05070e', 'stroke-width': '19' }, g);
+    el('path', { d: d1, fill: 'none', stroke: '#8fa3cc', 'stroke-width': '2.4', opacity: '0.32', transform: 'translate(0,-7)' }, g);
   }
 
   /* ---------- 前景漂浮粒子（确定性） ---------- */
@@ -412,7 +439,7 @@
       var x = m.x + Math.sin(t * m.sx + p * 3.1) * m.ax;
       var y = m.y + Math.cos(t * m.sy + p * 2.3) * m.ay;
       var s = m.sc * (0.72 + 0.42 * (0.5 + 0.5 * Math.sin(t * m.pu * 0.6 + p)));
-      m.el.style.transform = 'translate3d(' + f2(x) + 'px,' + f2(y) + 'px,0) scale(' + s.toFixed(3) + ')';
+      m.el.style.transform = 'translate(' + f2(x) + 'px,' + f2(y) + 'px) scale(' + s.toFixed(3) + ')';
       m.el.style.opacity = (m.a0 * (0.55 + 0.45 * Math.sin(t * m.pu + p * 1.9))).toFixed(3);
     }
   }
@@ -430,21 +457,20 @@
     for (var k = 0; k < LAYERS.length; k++) {
       var L = LAYERS[k], f = F0 + L.depth;
       var tx = c.x * f, ty = c.y * f, s = 1 + c.z * f;
-      L.el.style.transform = 'translate3d(' + f2(tx) + 'px,' + f2(ty) + 'px,0) scale(' + s.toFixed(6) + ')';
+      L.el.style.transform = 'translate(' + f2(tx) + 'px,' + f2(ty) + 'px) scale(' + s.toFixed(6) + ')';
       L.last = { tx: tx, ty: ty, s: s, f: f };
     }
     worldEl.style.transform = 'rotate(' + c.roll.toFixed(4) + 'deg)';   // 机身横滚：所有层共用
   }
 
   /* ---------- HUD：数字和画面同源（同一次 cam 计算） ---------- */
-  var cxEl = $('cx'), cyEl = $('cy'), czEl = $('cz'), crEl = $('cr'), ceEl = $('ce');
+  var cxEl = $('cx'), cyEl = $('cy'), czEl = $('cz'), crEl = $('cr');
   var phEl = $('ph'), pheEl = $('phe');
   function drawHud(t, c) {
     cxEl.textContent = c.x.toFixed(1);
     cyEl.textContent = c.y.toFixed(1);
     czEl.textContent = c.z.toFixed(3);
     crEl.textContent = c.roll.toFixed(2);
-    ceEl.textContent = c.e.toFixed(3);
     var ph, en;
     if (t < T_A1) { ph = '起手 · 广角'; en = 'WIDE ESTABLISH'; }
     else if (t < T_B1) { ph = '主体 · 推近右移'; en = 'DOLLY IN · PAN RIGHT'; }

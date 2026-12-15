@@ -1,0 +1,279 @@
+<!doctype html>
+<!--
+  配色说明：本文件硬编码了 6 个颜色（纯暗底 #0a0a0c + 月光冰蓝/纯白啸月狼徽标 #d9f6ff/#ffffff + 主副标灰阶）。
+  配色由使用者按题材决定 —— 沿用或整套换掉（如浅底深标）都行，机制不受影响。
+  分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
+  哪些会随明度变、哪些不会：见 ../THEMING.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>几何品牌演绎 · Lucky Reel Library（啸月银狼极坐标月蚀揭示 + 星点谐波闪烁 + 字标锁排）</title>
+<script>
+  window.REEL = { duration: 4.8, fps: 60, width: 1280, height: 720 };
+</script>
+<style>
+  html, body { margin: 0; background: #0a0a0c; }
+  .stage {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0a0a0c;
+    color: #f5f5f7;
+    font-family: "SF Pro Display", "PingFang SC", "Segoe UI", "Microsoft YaHei UI",
+                 "Noto Sans CJK SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 中心锁定位：啸月银狼徽标 + 品牌字标水平锁排 */
+  .lockup {
+    position: absolute;
+    left: 640px;
+    top: 312px;
+    height: 154px;
+    display: flex;
+    align-items: center;
+    transform: translate(-50%, -50%);
+  }
+  .mark-wrap {
+    position: relative;
+    width: 164px;
+    height: 154px;
+    flex: 0 0 164px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .moon-halo {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 240px;
+    height: 240px;
+    margin: -120px 0 0 -120px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(178, 240, 255, 0.24) 0%, rgba(124, 184, 255, 0.08) 44%, rgba(10, 10, 12, 0) 72%);
+    pointer-events: none;
+  }
+  .mark-svg {
+    position: relative;
+    z-index: 2;
+    width: 164px;
+    height: 154px;
+    overflow: visible;
+  }
+
+  /* 字标横向裁切盒（从徽标右侧平滑滑出） */
+  .word-mask {
+    overflow: hidden;
+    height: 88px;
+    display: flex;
+    align-items: center;
+  }
+  .wordmark {
+    padding-left: 20px;
+    font-size: 56px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 88px;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+
+  /* 副标题与引擎标语基线裁切区 */
+  .meta {
+    position: absolute;
+    left: 0;
+    top: 416px;
+    width: 1280px;
+    text-align: center;
+  }
+  .sub-mask {
+    overflow: hidden;
+    height: 36px;
+  }
+  .sub-text {
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 36px;
+    color: rgba(245, 245, 247, 0.74);
+    letter-spacing: 0.04em;
+  }
+  .url-mask {
+    overflow: hidden;
+    height: 28px;
+    margin-top: 14px;
+  }
+  .url-text {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 28px;
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "Segoe UI", sans-serif;
+    color: rgba(245, 245, 247, 0.56);
+    letter-spacing: 0.01em;
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="lockup" id="lockup">
+    <div class="mark-wrap" id="markWrap">
+      <div class="moon-halo" id="moonHalo"></div>
+      <svg class="mark-svg" viewBox="36 54 428 396" fill="none">
+        <defs>
+          <linearGradient id="wolfGrad" x1="120" y1="220" x2="420" y2="260" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="52%" stop-color="#ecfbff"/>
+            <stop offset="100%" stop-color="#d4f4ff"/>
+          </linearGradient>
+          <clipPath id="eclipseClip">
+            <path id="wedgePath" d=""/>
+          </clipPath>
+        </defs>
+        <g id="wolfGroup" transform="translate(250,252) rotate(0) scale(1) translate(-250,-252)">
+          <g clip-path="url(#eclipseClip)">
+            <path fill="url(#wolfGrad)" d="M233.8 76.2 Q247.5 75.0 253.2 74.8 Q259.0 74.5 271.5 76.0 Q284.0 77.5 300.0 82.5 Q316.0 87.5 334.5 98.0 Q353.0 108.5 364.8 119.2 Q376.5 130.0 387.5 145.0 Q398.5 160.0 403.0 169.0 Q407.5 178.0 411.0 188.0 Q414.5 198.0 417.5 213.5 Q420.5 229.0 420.5 247.0 Q420.5 265.0 417.0 282.5 Q413.5 300.0 406.0 317.0 Q398.5 334.0 391.5 344.5 Q384.5 355.0 373.2 366.8 Q362.0 378.5 347.8 364.8 Q333.5 351.0 333.8 350.2 Q334.0 349.5 338.2 349.2 Q342.5 349.0 335.0 342.0 Q327.5 335.0 324.0 329.0 Q320.5 323.0 333.8 318.2 Q347.0 313.5 349.8 310.8 Q352.5 308.0 351.8 306.2 Q351.0 304.5 327.0 292.0 Q303.0 279.5 303.2 278.2 Q303.5 277.0 296.8 270.2 Q290.0 263.5 284.0 258.5 Q278.0 253.5 272.5 250.5 Q267.0 247.5 253.5 247.5 Q240.0 247.5 225.5 236.0 Q211.0 224.5 209.5 226.5 Q208.0 228.5 204.5 229.5 Q201.0 230.5 199.0 230.0 Q197.0 229.5 195.2 236.8 Q193.5 244.0 201.0 254.5 Q208.5 265.0 211.5 273.0 Q214.5 281.0 213.2 281.2 Q212.0 281.5 199.0 276.0 Q186.0 270.5 184.8 270.8 Q183.5 271.0 183.0 274.0 Q182.5 277.0 184.0 280.0 Q185.5 283.0 197.5 295.0 Q209.5 307.0 213.0 313.5 Q216.5 320.0 217.5 324.0 Q218.5 328.0 218.5 336.5 Q218.5 345.0 217.0 351.0 Q215.5 357.0 219.0 355.5 Q222.5 354.0 220.5 364.0 Q218.5 374.0 218.5 382.5 Q218.5 391.0 221.5 387.5 Q224.5 384.0 225.0 394.5 Q225.5 405.0 227.5 411.5 Q229.5 418.0 232.0 422.5 Q234.5 427.0 233.2 427.2 Q232.0 427.5 228.2 423.8 Q224.5 420.0 220.0 411.5 Q215.5 403.0 214.0 397.5 Q212.5 392.0 213.0 378.5 Q213.5 365.0 209.0 365.0 Q204.5 365.0 208.0 356.5 Q211.5 348.0 212.0 342.0 Q212.5 336.0 211.0 328.5 Q209.5 321.0 205.5 314.0 Q201.5 307.0 192.0 298.0 Q182.5 289.0 179.5 283.0 Q176.5 277.0 177.5 272.5 Q178.5 268.0 181.2 265.8 Q184.0 263.5 185.0 263.5 Q186.0 263.5 187.0 265.5 Q188.0 267.5 189.5 266.0 Q191.0 264.5 192.5 267.0 Q194.0 269.5 195.2 269.2 Q196.5 269.0 192.0 257.5 Q187.5 246.0 188.0 241.0 Q188.5 236.0 191.5 227.0 Q194.5 218.0 197.2 215.2 Q200.0 212.5 201.5 212.5 Q203.0 212.5 222.5 227.0 Q242.0 241.5 253.0 241.0 Q264.0 240.5 272.5 244.0 Q281.0 247.5 293.5 259.0 Q306.0 270.5 309.5 271.5 Q313.0 272.5 312.8 274.8 Q312.5 277.0 313.2 277.8 Q314.0 278.5 321.5 282.0 Q329.0 285.5 332.8 280.2 Q336.5 275.0 341.5 264.5 Q346.5 254.0 350.0 238.5 Q353.5 223.0 353.0 206.5 Q352.5 190.0 349.0 179.0 Q345.5 168.0 337.5 153.5 Q329.5 139.0 320.2 128.8 Q311.0 118.5 298.0 109.0 Q285.0 99.5 273.5 94.5 Q262.0 89.5 248.5 86.5 Q235.0 83.5 217.8 83.2 Q200.5 83.0 210.2 80.2 Q220.0 77.5 233.8 76.2 Z"/>
+            <path fill="url(#wolfGrad)" d="M84.5 277.0 Q83.5 263.0 87.5 276.5 Q91.5 290.0 95.5 298.5 Q99.5 307.0 105.5 316.0 Q111.5 325.0 119.2 333.2 Q127.0 341.5 135.5 348.0 Q144.0 354.5 152.0 359.0 Q160.0 363.5 172.5 368.0 Q185.0 372.5 194.2 373.8 Q203.5 375.0 203.5 383.0 Q203.5 391.0 204.5 396.0 Q205.5 401.0 210.8 412.8 Q216.0 424.5 205.0 421.5 Q194.0 418.5 180.0 412.0 Q166.0 405.5 152.5 395.5 Q139.0 385.5 129.2 375.2 Q119.5 365.0 112.0 354.0 Q104.5 343.0 98.5 330.0 Q92.5 317.0 89.0 304.0 Q85.5 291.0 84.5 277.0 Z"/>
+          </g>
+          <path id="wolfEar" fill="#ffffff" d="M305.8 301.8 Q302.5 291.0 303.8 290.8 Q305.0 290.5 315.0 295.0 Q325.0 299.5 328.5 301.5 Q332.0 303.5 333.8 305.8 Q335.5 308.0 322.2 310.2 Q309.0 312.5 305.8 301.8 Z"/>
+          <path id="wolfEye" fill="#ffffff" d="M252.8 260.2 Q250.5 257.0 255.2 257.2 Q260.0 257.5 262.2 261.8 Q264.5 266.0 259.8 264.8 Q255.0 263.5 252.8 260.2 Z"/>
+          <g id="starsHost"></g>
+        </g>
+      </svg>
+    </div>
+    <div class="word-mask" id="wordMask">
+      <div class="wordmark" id="wordmark">Lucky Reel Library</div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <div class="sub-mask"><div class="sub-text" id="subText">26 套可 Seek 动效与任意画幅视频模板库</div></div>
+    <div class="url-mask"><div class="url-text" id="urlText">Pure f(t) · 100% Seekable Motion Engine</div></div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) { return b > a ? clamp((t - a) / (b - a), 0, 1) : (t >= b ? 1 : 0); }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function cubicInOut(u) { u = clamp(u, 0, 1); return u < 0.5 ? 4*u*u*u : 1 - Math.pow(-2*u+2, 3)/2; }
+  function springOut(u) {
+    u = clamp(u, 0, 1); if (u <= 0) return 0; if (u >= 1) return 1;
+    var w = 9.8, z = 0.78, wd = w * Math.sqrt(1 - z*z);
+    var r = 1 - Math.exp(-z*w*u)*(Math.cos(wd*u)+(z*w/wd)*Math.sin(wd*u));
+    var e = 1 - Math.exp(-z*w)*(Math.cos(wd)+(z*w/wd)*Math.sin(wd));
+    return r / e;
+  }
+
+  /* 8 颗环月星点（顺时针排序） */
+  var STARS = [
+    [159.0,  93.0, 9.2],
+    [330.5,  76.5, 5.6],
+    [437.0, 195.5, 9.0],
+    [362.0, 417.0, 9.2],
+    [116.0, 387.0, 5.5],
+    [ 60.0, 281.0, 7.4],
+    [ 79.0, 226.0, 5.3],
+    [179.0, 196.5, 5.2]
+  ];
+
+  var starsHost = document.getElementById("starsHost");
+  var starEls = STARS.map(function (st) {
+    var c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", String(st[0]));
+    c.setAttribute("cy", String(st[1]));
+    c.setAttribute("r", String(st[2]));
+    c.setAttribute("fill", "#dff8ff");
+    starsHost.appendChild(c);
+    return c;
+  });
+
+  /* 纯函数极坐标月蚀扇形裁切路径：p ∈ [0, 1] 顺时针完整展开弯月与啸月狼 */
+  function sectorPath(cx, cy, r, p) {
+    p = clamp(p, 0, 1);
+    if (p <= 0.001) return "";
+    if (p >= 0.999) return "M0 0 H512 V512 H0 Z";
+    var a0 = -Math.PI * 0.68;
+    var sweep = p * Math.PI * 2;
+    var steps = 28;
+    var d = ["M" + cx + " " + cy];
+    for (var i = 0; i <= steps; i++) {
+      var a = a0 + (sweep * i) / steps;
+      d.push("L" + (cx + Math.cos(a) * r).toFixed(1) + " " + (cy + Math.sin(a) * r).toFixed(1));
+    }
+    d.push("Z");
+    return d.join(" ");
+  }
+
+  var wedgePath = document.getElementById("wedgePath");
+  var wolfGroup = document.getElementById("wolfGroup");
+  var wolfEar   = document.getElementById("wolfEar");
+  var wolfEye   = document.getElementById("wolfEye");
+  var moonHalo  = document.getElementById("moonHalo");
+  var markWrap  = document.getElementById("markWrap");
+  var wordMask  = document.getElementById("wordMask");
+  var wordmark  = document.getElementById("wordmark");
+  var subText   = document.getElementById("subText");
+  var urlText   = document.getElementById("urlText");
+
+  var WORD_W = Math.ceil(wordmark.getBoundingClientRect().width) + 6;
+
+  window.reelDraw = function (t) {
+    /* 1. 月晕呼吸 + 极坐标月蚀旋转揭示（t=0 带微亮起笔避免黑屏） */
+    var sweep = quintOut(span(t, -0.05, 1.20));
+    wedgePath.setAttribute("d", sectorPath(250, 252, 260, lerp(0.06, 1.0, sweep)));
+
+    var rot = lerp(-16, 0, sweep);
+    var sc  = lerp(0.86, 1.0, sweep);
+    wolfGroup.setAttribute("transform",
+      "translate(250,252) rotate(" + rot.toFixed(2) + ") scale(" + sc.toFixed(4) + ") translate(-250,-252)");
+
+    var haloOp = clamp(span(t, -0.04, 0.72), 0.12, 1) * (0.86 + 0.14 * Math.sin(t * 2.2));
+    moonHalo.style.opacity = haloOp.toFixed(4);
+    moonHalo.style.transform = "scale(" + (0.94 + 0.06 * Math.sin(t * 1.8)).toFixed(4) + ")";
+
+    /* 2. 耳廓与狼眼点亮 */
+    var earP = springOut(span(t, 0.62, 1.18));
+    var eyeP = springOut(span(t, 0.78, 1.32));
+    wolfEar.setAttribute("opacity", clamp(span(t, 0.62, 0.88), 0, 1).toFixed(4));
+    wolfEar.setAttribute("transform",
+      "translate(319,301) scale(" + Math.max(0.01, earP).toFixed(4) + ") translate(-319,-301)");
+    wolfEye.setAttribute("opacity", clamp(span(t, 0.78, 1.00), 0, 1).toFixed(4));
+    wolfEye.setAttribute("transform",
+      "translate(258,261) scale(" + Math.max(0.01, eyeP).toFixed(4) + ") translate(-258,-261)");
+
+    /* 3. 8 颗星点顺时针错峰弹入 + 确定性谐波闪烁 */
+    for (var i = 0; i < starEls.length; i++) {
+      var st = STARS[i];
+      var su = springOut(span(t, 0.56 + i * 0.085, 1.08 + i * 0.085));
+      var tw = 0.70 + 0.30 * Math.sin(t * 3.1 + i * 1.15);
+      var rCur = st[2] * su * (0.88 + 0.14 * Math.cos(t * 2.4 + i * 0.9));
+      starEls[i].setAttribute("r", Math.max(0, rCur).toFixed(2));
+      starEls[i].setAttribute("opacity", clamp(span(t, 0.54 + i * 0.085, 0.76 + i * 0.085) * tw, 0, 1).toFixed(4));
+    }
+
+    /* 4. 水平锁排展开品牌字标（1.55-2.45s） */
+    var reveal = cubicInOut(span(t, 1.55, 2.45));
+    markWrap.style.transform = "scale(" + lerp(1.14, 0.92, reveal).toFixed(4) + ")";
+    wordMask.style.width = (WORD_W * reveal).toFixed(2) + "px";
+    wordmark.style.transform = "translate3d(" + lerp(-36, 0, quintOut(span(t, 1.62, 2.52))).toFixed(2) + "px,0,0)";
+    wordmark.style.opacity = clamp(span(t, 1.64, 2.08), 0, 1).toFixed(4);
+
+    /* 5. 副标题与标语基线裁切上浮（2.35-3.45s） */
+    var subP = quintOut(span(t, 2.35, 3.12));
+    var urlP = quintOut(span(t, 2.68, 3.45));
+    subText.style.transform = "translate3d(0," + lerp(115, 0, subP).toFixed(2) + "%,0)";
+    subText.style.opacity   = clamp(span(t, 2.35, 2.72), 0, 1).toFixed(4);
+    urlText.style.transform = "translate3d(0," + lerp(115, 0, urlP).toFixed(2) + "%,0)";
+    urlText.style.opacity   = clamp(span(t, 2.68, 3.04), 0, 1).toFixed(4);
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

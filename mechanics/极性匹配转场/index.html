@@ -1,0 +1,322 @@
+<!doctype html>
+<!--
+  配色说明：本文件硬编码了 9 个颜色（暖白 #f5f5f3 ↔ 深黑 #0a0a0c 双极性画布 + 4 个柔和强调色）。
+  配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
+  分类：A 类 —— 机制与配色无关 —— 改双极性底色变量即可，机制一行不用动。
+  哪些会随明度变、哪些不会：见 ../THEMING.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>极性匹配转场 · 现代视频首选机制（胶囊铺屏 / 垂幕拉起 / 多卡收束）</title>
+<script>
+  window.REEL = { duration: 6.0, fps: 60, width: 1280, height: 720 };
+</script>
+<style>
+  html, body { margin: 0; background: #f5f5f3; }
+  .stage {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #f5f5f3;
+    font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .scene {
+    position: absolute;
+    left: 0; top: 0; width: 1280px; height: 720px;
+  }
+
+  /* 场景 1：浅场居中等待胶囊 */
+  .s1 { background: #f5f5f3; color: #111214; }
+  .s1-tag {
+    position: absolute; left: 0; top: 196px; width: 1280px; text-align: center;
+    font-size: 16px; font-weight: 600; letter-spacing: 0.14em; color: #6b7078;
+  }
+  .s1-title {
+    position: absolute; left: 0; top: 232px; width: 1280px; text-align: center;
+    font-size: 40px; font-weight: 700; letter-spacing: -0.015em;
+  }
+  .s1-sub {
+    position: absolute; left: 0; top: 446px; width: 1280px; text-align: center;
+    font-size: 18px; color: #6b7078;
+  }
+
+  /* 匹配切核心：居中黑胶囊扩张成整个暗场 */
+  .pill-flood {
+    position: absolute;
+    left: 640px;
+    top: 360px;
+    background: #0a0a0c;
+    transform: translate(-50%, -50%);
+    z-index: 4;
+  }
+
+  /* 场景 2：暗场内容（在胶囊铺满后居中呈现） */
+  .s2 {
+    z-index: 6;
+    color: #f5f5f7;
+    pointer-events: none;
+  }
+  .s2-wrap {
+    position: absolute; left: 0; top: 248px; width: 1280px; text-align: center;
+  }
+  .s2-kicker {
+    font-size: 15px; font-weight: 600; letter-spacing: 0.16em; color: #7c8cff; margin-bottom: 14px;
+  }
+  .s2-title {
+    font-size: 52px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 18px;
+  }
+  .s2-desc {
+    font-size: 20px; color: rgba(245, 245, 247, 0.56);
+  }
+
+  /* 场景 3：垂幕拉起 → 浅场 2×2 卡片 */
+  .s3 {
+    z-index: 10;
+    background: #f5f5f3;
+    color: #111214;
+    clip-path: inset(100% 0 0 0);
+  }
+  .s3-left {
+    position: absolute; left: 108px; top: 238px; width: 420px;
+  }
+  .s3-kicker {
+    font-size: 15px; font-weight: 600; letter-spacing: 0.14em; color: #0fa968; margin-bottom: 14px;
+  }
+  .s3-title {
+    font-size: 46px; font-weight: 700; line-height: 1.24; letter-spacing: -0.02em;
+  }
+  .s3-sub {
+    margin-top: 16px; font-size: 18px; line-height: 1.55; color: #6b7078;
+  }
+
+  /* 4 张可收束变形为居中叠放胶囊的 Bento 卡片 */
+  .bento-card {
+    position: absolute;
+    background: #ffffff;
+    border: 1px solid rgba(15, 17, 21, 0.06);
+    box-shadow: 0 12px 32px rgba(15, 17, 21, 0.06);
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .bc-inner {
+    padding: 24px 26px;
+  }
+  .bc-k { font-size: 13px; font-weight: 600; color: #6b7078; margin-bottom: 12px; }
+  .bc-v { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .bc-bar { margin-top: 22px; height: 8px; border-radius: 99px; background: #ecece8; overflow: hidden; }
+  .bc-bar i { display: block; height: 100%; border-radius: 99px; }
+
+  /* 场景 4：收束后终场暗幕 */
+  .s4-flood {
+    position: absolute;
+    left: 640px;
+    top: 360px;
+    transform: translate(-50%, -50%);
+    background: #0a0a0c;
+    z-index: 16;
+  }
+  .s4-text {
+    position: absolute;
+    left: 0; top: 274px; width: 1280px; text-align: center;
+    z-index: 18;
+    color: #f5f5f7;
+  }
+  .s4-title { font-size: 50px; font-weight: 700; letter-spacing: -0.02em; }
+  .s4-sub { margin-top: 16px; font-size: 18px; color: rgba(245, 245, 247, 0.52); }
+
+  /* 底部极细步骤指示（低调不抢戏） */
+  .step-pill {
+    position: absolute;
+    left: 50%;
+    bottom: 34px;
+    transform: translateX(-50%);
+    z-index: 30;
+    padding: 7px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <!-- 场景 1 -->
+  <div class="scene s1" id="s1">
+    <div class="s1-tag" id="s1Tag">TRANSITION 01 · PILL FLOOD</div>
+    <div class="s1-title" id="s1Title">胶囊扩张，无缝切入暗场</div>
+    <div class="s1-sub" id="s1Sub">上一个画面的主体直接成为下一个画面的底色</div>
+  </div>
+
+  <!-- 匹配切黑胶囊 -->
+  <div class="pill-flood" id="pillFlood"></div>
+
+  <!-- 场景 2 -->
+  <div class="scene s2" id="s2">
+    <div class="s2-wrap" id="s2Wrap">
+      <div class="s2-kicker">TRANSITION 02 · CURTAIN WIPE</div>
+      <div class="s2-title">垂幕拉起，反转明暗极性。</div>
+      <div class="s2-desc">无百叶窗、无噪点闪烁，干脆一刀切出浅色看板</div>
+    </div>
+  </div>
+
+  <!-- 场景 3：垂幕浅场 + 4 张 Bento 卡片 -->
+  <div class="scene s3" id="s3">
+    <div class="s3-left" id="s3Left">
+      <div class="s3-kicker">TRANSITION 03 · COLLAPSE</div>
+      <div class="s3-title">多卡收束，<br/>自然回到起点。</div>
+      <div class="s3-sub">四张信息卡同步向中心叠合，<br/>无缝展开定格片尾。</div>
+    </div>
+    <div class="bento-card" id="c0"><div class="bc-inner"><div class="bc-k">分段仪表</div><div class="bc-v" style="color:#0fa968;">72%</div><div class="bc-bar"><i style="width:72%;background:#2fd496;"></i></div></div></div>
+    <div class="bento-card" id="c1"><div class="bc-inner"><div class="bc-k">五维雷达</div><div class="bc-v">8.6</div><div class="bc-bar"><i style="width:86%;background:#7c8cff;"></i></div></div></div>
+    <div class="bento-card" id="c2"><div class="bc-inner"><div class="bc-k">阈值标尺</div><div class="bc-v">90.0</div><div class="bc-bar"><i style="width:68%;background:#e8a849;"></i></div></div></div>
+    <div class="bento-card" id="c3"><div class="bc-inner"><div class="bc-k">水平占比</div><div class="bc-v">48%</div><div class="bc-bar"><i style="width:48%;background:#111214;"></i></div></div></div>
+  </div>
+
+  <!-- 场景 4：收束后扩张暗幕 -->
+  <div class="s4-flood" id="s4Flood"></div>
+  <div class="s4-text" id="s4Text">
+    <div class="s4-title">一套流畅的极性叙事闭环。</div>
+    <div class="s4-sub">浅场收束 → 胶囊铺屏 → 深场定格</div>
+  </div>
+
+  <div class="step-pill" id="stepPill"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) {
+    if (!(b > a)) return t >= b ? 1 : 0;
+    return clamp((t - a) / (b - a), 0, 1);
+  }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function quartInOut(u) {
+    u = clamp(u, 0, 1);
+    return u < 0.5 ? 8 * u * u * u * u : 1 - Math.pow(-2 * u + 2, 4) / 2;
+  }
+  function lerpRgb(c1, c2, u) {
+    u = clamp(u, 0, 1);
+    return "rgb(" +
+      Math.round(lerp(c1[0], c2[0], u)) + "," +
+      Math.round(lerp(c1[1], c2[1], u)) + "," +
+      Math.round(lerp(c1[2], c2[2], u)) + ")";
+  }
+
+  /* 4 张 Bento 卡片初始位置（2×2 网格）与严格居中对称的叠放胶囊目标 */
+  var CARDS = [
+    { el: document.getElementById("c0"), x: 584, y: 146, w: 286, h: 196, dx: -18, dy: -14 },
+    { el: document.getElementById("c1"), x: 892, y: 146, w: 286, h: 196, dx:  18, dy: -8 },
+    { el: document.getElementById("c2"), x: 584, y: 364, w: 286, h: 196, dx: -12, dy:  10 },
+    { el: document.getElementById("c3"), x: 892, y: 364, w: 286, h: 196, dx:  16, dy:  14 }
+  ];
+  var CARD_INNERS = CARDS.map(function (c) { return c.el.querySelector(".bc-inner"); });
+
+  var elS1Tag = document.getElementById("s1Tag");
+  var elS1Title = document.getElementById("s1Title");
+  var elS1Sub = document.getElementById("s1Sub");
+  var elPillFlood = document.getElementById("pillFlood");
+  var elS2Wrap = document.getElementById("s2Wrap");
+  var elS3 = document.getElementById("s3");
+  var elS3Left = document.getElementById("s3Left");
+  var elS4Flood = document.getElementById("s4Flood");
+  var elS4Text = document.getElementById("s4Text");
+  var elStep = document.getElementById("stepPill");
+
+  window.reelDraw = function (t) {
+    /* ===== 阶段 1 (0.00-1.50s)：浅场黑胶囊扩张铺屏 ===== */
+    var flood1 = quartInOut(span(t, 0.55, 1.38));
+    var s1Out  = span(t, 0.50, 0.90);
+    elS1Tag.style.opacity   = (1 - s1Out).toFixed(4);
+    elS1Title.style.opacity = (1 - s1Out).toFixed(4);
+    elS1Sub.style.opacity   = (1 - s1Out).toFixed(4);
+
+    /* 胶囊从 220×78 (r=39) 扩张至 1560×1020 (r=0) */
+    var p1W = lerp(220, 1560, flood1);
+    var p1H = lerp(78, 1020, flood1);
+    var p1R = lerp(39, 0, span(flood1, 0.65, 1.0));
+    elPillFlood.style.width = p1W.toFixed(2) + "px";
+    elPillFlood.style.height = p1H.toFixed(2) + "px";
+    elPillFlood.style.borderRadius = p1R.toFixed(2) + "px";
+
+    /* ===== 阶段 2 (1.28-2.90s)：暗场标题浮现 ===== */
+    var s2In  = quintOut(span(t, 1.24, 1.82));
+    elS2Wrap.style.opacity = clamp(span(t, 1.24, 1.56), 0, 1).toFixed(4);
+    elS2Wrap.style.transform = "translate3d(0," + lerp(28, 0, s2In).toFixed(2) + "px,0)";
+
+    /* ===== 阶段 3 (2.40-4.15s)：垂幕拉起，露出浅场 Bento（满格清空 clip-path 避免 1px 顶边缝） ===== */
+    var wipe = quartInOut(span(t, 2.40, 3.05));
+    elS3.style.clipPath = wipe >= 0.999 ? "none" : "inset(" + ((1 - wipe) * 100).toFixed(3) + "% 0 0 0)";
+
+    var leftIn  = quintOut(span(t, 2.74, 3.35));
+    var leftOut = span(t, 4.02, 4.35);
+    elS3Left.style.opacity = (clamp(leftIn, 0, 1) * (1 - leftOut)).toFixed(4);
+    elS3Left.style.transform = "translate3d(0," + lerp(24, 0, leftIn).toFixed(2) + "px,0)";
+
+    /* ===== 阶段 4 (4.05-5.35s)：四张 Bento 卡快速转深并居中叠合为黑胶囊 → 铺屏终场 ===== */
+    var col = quartInOut(span(t, 4.08, 4.78));
+    var colTone = quintOut(span(t, 4.10, 4.46));
+    var innerFade = 1 - span(t, 4.04, 4.28);
+
+    for (var i = 0; i < CARDS.length; i++) {
+      var c = CARDS[i];
+      var enter = quintOut(span(t, 2.82 + i * 0.08, 3.38 + i * 0.08));
+      var curW = lerp(c.w, 224, col);
+      var curH = lerp(c.h, 96, col);
+      var cxTarget = 640 + c.dx - curW / 2;
+      var cyTarget = 360 + c.dy - curH / 2;
+      var curX = lerp(c.x, cxTarget, col);
+      var curY = lerp(c.y + lerp(26, 0, enter), cyTarget, col);
+      var curR = lerp(20, 34, col);
+
+      c.el.style.left = curX.toFixed(2) + "px";
+      c.el.style.top = curY.toFixed(2) + "px";
+      c.el.style.width = curW.toFixed(2) + "px";
+      c.el.style.height = curH.toFixed(2) + "px";
+      c.el.style.borderRadius = curR.toFixed(2) + "px";
+      c.el.style.opacity = clamp(enter, 0, 1).toFixed(4);
+
+      /* 卡片表面迅速转深墨黑（跳过平庸中灰），呈现利落的叠放黑胶囊 */
+      var toneTarget = [12 + i * 7, 13 + i * 7, 16 + i * 7];
+      c.el.style.background = lerpRgb([255, 255, 255], toneTarget, colTone);
+      CARD_INNERS[i].style.opacity = clamp(innerFade, 0, 1).toFixed(4);
+    }
+
+    /* 叠放胶囊再一次扩张铺满全屏进入终场暗幕 */
+    var flood2 = quartInOut(span(t, 4.70, 5.28));
+    if (flood2 <= 0.001) {
+      elS4Flood.style.opacity = "0";
+      elS4Flood.style.width = "0px";
+      elS4Flood.style.height = "0px";
+    } else {
+      elS4Flood.style.opacity = "1";
+      elS4Flood.style.width = lerp(236, 1560, flood2).toFixed(2) + "px";
+      elS4Flood.style.height = lerp(104, 1020, flood2).toFixed(2) + "px";
+      elS4Flood.style.borderRadius = lerp(36, 0, span(flood2, 0.55, 1.0)).toFixed(2) + "px";
+    }
+
+    var s4In = quintOut(span(t, 5.14, 5.72));
+    elS4Text.style.opacity = clamp(span(t, 5.14, 5.46), 0, 1).toFixed(4);
+    elS4Text.style.transform = "translate3d(0," + lerp(24, 0, s4In).toFixed(2) + "px,0)";
+
+    /* 底部状态标签与阶段严格同步 */
+    var isDark = (t >= 1.05 && t < 2.75) || t >= 4.98;
+    elStep.style.background = isDark ? "rgba(255,255,255,0.09)" : "rgba(17,18,20,0.07)";
+    elStep.style.color = isDark ? "rgba(245,245,247,0.72)" : "rgba(17,18,20,0.65)";
+    if (t < 2.2)      elStep.textContent = "01 / 胶囊扩张铺屏 · 浅 → 深";
+    else if (t < 3.4) elStep.textContent = "02 / 垂幕拉起 · 深 → 浅";
+    else              elStep.textContent = "03 / 多卡收束胶囊 → 深场闭环";
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

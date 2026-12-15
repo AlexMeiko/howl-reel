@@ -1,0 +1,712 @@
+<!doctype html>
+<!--
+  模板：modern-launch / template-adaptive.html（任意画幅自适应现代视频模板）
+  不限制 16:9 或 9:16 —— 修改下方 window.REEL 的 width / height 为任意偶数宽高即可自动重排：
+    · 16:9 横屏   : 1280×720 / 1920×1080  (mode = wide)
+    · 21:9 超宽   : 1680×720 / 2560×1080  (mode = ultrawide，Bento 自动展开为 4×1 横排)
+    · 4:3  经典   : 1440×1080             (mode = wide)
+    · 1:1  方形   : 1080×1080             (mode = square，上下结构 + 2×2 紧凑看板)
+    · 3:4 / 4:5   : 1080×1440 / 1080×1350 (mode = portrait，信息流竖卡结构)
+    · 9:16 竖屏   : 1080×1920             (mode = tall，自动预留底部平台 UI 安全区)
+  全片 100% 纯函数 f(t) 可精确 seek，零 vw/vh、零外链字体、支持 reel.cue(n, d)。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Lucky Reel Library · 任意画幅自适应模板</title>
+<script>
+  /* 只需改这里任意偶数宽高，整片自动重排（也可预览时加 ?w=1080&h=1080 快速看不同比例） */
+  (function () {
+    var q = typeof location !== "undefined" ? new URLSearchParams(location.search) : null;
+    var w = q && Number(q.get("w")) > 0 ? Math.round(Number(q.get("w")) / 2) * 2 : 1280;
+    var h = q && Number(q.get("h")) > 0 ? Math.round(Number(q.get("h")) / 2) * 2 : 720;
+    var qf = q ? Number(q.get("fps")) : 0;
+    var fps = (qf > 0 && qf <= 60) ? Math.round(qf) : 60;
+    window.REEL = { duration: 12.0, fps: fps, width: w, height: h };
+  })();
+</script>
+<style>
+  html, body { margin: 0; background: #0a0a0c; }
+  .stage {
+    position: relative;
+    overflow: hidden;
+    background: #0a0a0c;
+    color: #f5f5f7;
+    font-family: "SF Pro Display", "PingFang SC", "Segoe UI", "Microsoft YaHei UI",
+                 "Noto Sans CJK SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+  .scene {
+    position: absolute;
+    left: 0; top: 0; width: 100%; height: 100%;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* ===== ACT 1：暗场分段时序折线 ===== */
+  #act1 { background: #0a0a0c; z-index: 1; }
+  .a1-head { position: absolute; display: flex; align-items: flex-start; justify-content: space-between; }
+  .a1-hslot { position: relative; overflow: hidden; }
+  .a1-h { position: absolute; left: 0; top: 0; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+  #a1Clock { display: block; flex: 0 0 auto; }
+  #a1Chart { position: absolute; display: block; }
+  .a1-phases { position: absolute; display: grid; }
+  .a1-phase { box-sizing: border-box; }
+  .a1-pname { font-weight: 600; }
+  .a1-prange { color: rgba(245, 245, 247, 0.46); font-variant-numeric: tabular-nums; }
+
+  /* ===== ACT 2：垂幕翻白 + 自适应 Bento 看板 ===== */
+  #act2 { background: #f5f5f3; color: #111214; z-index: 6; clip-path: inset(100% 0 0 0); }
+  .a2-copy { position: absolute; }
+  .a2-tmask { overflow: hidden; }
+  .a2-tline { font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+  .a2-sub { color: #6b7078; line-height: 1.45; }
+  .a2-grid { position: absolute; display: grid; }
+  .a2-card {
+    position: relative;
+    background: #ffffff;
+    border: 1px solid rgba(15, 17, 21, 0.055);
+    box-shadow: 0 12px 32px rgba(15, 17, 21, 0.055), 0 1px 2px rgba(15, 17, 21, 0.04);
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .a2-ctitle { position: absolute; font-weight: 600; color: #6b7078; }
+  .a2-cv { position: absolute; display: block; }
+
+  /* ===== ACT 3：胶囊铺屏 + 居中几何品牌标版 ===== */
+  #flood {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    background: #0a0a0c;
+    z-index: 12;
+  }
+  #act3 { z-index: 16; color: #f5f5f7; }
+  .a3-center {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .a3-lockup { display: flex; align-items: center; justify-content: center; }
+  .a3-word { font-weight: 700; letter-spacing: -0.03em; color: #ffffff; white-space: nowrap; }
+  .a3-qslot { position: relative; overflow: hidden; text-align: center; }
+  .a3-quote {
+    position: absolute; left: 0; top: 0; width: 100%;
+    font-weight: 500; letter-spacing: 0.08em;
+    color: rgba(245, 245, 247, 0.82); white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <!-- ACT 1 -->
+  <div class="scene" id="act1">
+    <div class="a1-head" id="a1Head">
+      <div class="a1-hslot" id="a1Hslot">
+        <div class="a1-h" id="a1H1">26 套动效，任意画幅自适应。</div>
+        <div class="a1-h" id="a1H2">同一时间轴，自然适配每块屏。</div>
+      </div>
+      <canvas id="a1Clock"></canvas>
+    </div>
+    <canvas id="a1Chart"></canvas>
+    <div class="a1-phases" id="a1Phases"></div>
+  </div>
+
+  <!-- ACT 2 -->
+  <div class="scene" id="act2">
+    <div class="a2-copy" id="a2Copy">
+      <div class="a2-tmask" id="a2Tm1"><div class="a2-tline" id="a2T1">四枚核心微件，</div></div>
+      <div class="a2-tmask" id="a2Tm2"><div class="a2-tline" id="a2T2">一屏自适应排布。</div></div>
+      <div class="a2-sub" id="a2Sub">仪表、雷达、标尺、占比条，按画幅比例自动重排。</div>
+    </div>
+    <div class="a2-grid" id="a2Grid">
+      <div class="a2-card" id="c0"><div class="a2-ctitle">分段仪表盘</div><canvas class="a2-cv" id="cvG"></canvas></div>
+      <div class="a2-card" id="c1"><div class="a2-ctitle">五维雷达图</div><canvas class="a2-cv" id="cvR"></canvas></div>
+      <div class="a2-card" id="c2"><div class="a2-ctitle">阈值参考线</div><canvas class="a2-cv" id="cvL"></canvas></div>
+      <div class="a2-card" id="c3"><div class="a2-ctitle">水平占比条</div><canvas class="a2-cv" id="cvB"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ACT 3：Lucky 常驻 + 下方一行三句依次切换 -->
+  <div id="flood"></div>
+  <div class="scene" id="act3">
+    <div class="a3-center" id="a3Center">
+      <div class="a3-lockup" id="a3Lockup">
+        <svg id="a3Mark" viewBox="36 54 428 396" fill="none" style="overflow:visible;">
+          <defs>
+            <linearGradient id="adWGrad" x1="120" y1="220" x2="420" y2="260" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#ffffff"/><stop offset="52%" stop-color="#ecfbff"/><stop offset="100%" stop-color="#d4f4ff"/>
+            </linearGradient>
+          </defs>
+          <g id="adWolfG" transform="translate(250,252) rotate(0) translate(-250,-252)">
+            <path fill="url(#adWGrad)" d="M233.8 76.2 Q247.5 75.0 253.2 74.8 Q259.0 74.5 271.5 76.0 Q284.0 77.5 300.0 82.5 Q316.0 87.5 334.5 98.0 Q353.0 108.5 364.8 119.2 Q376.5 130.0 387.5 145.0 Q398.5 160.0 403.0 169.0 Q407.5 178.0 411.0 188.0 Q414.5 198.0 417.5 213.5 Q420.5 229.0 420.5 247.0 Q420.5 265.0 417.0 282.5 Q413.5 300.0 406.0 317.0 Q398.5 334.0 391.5 344.5 Q384.5 355.0 373.2 366.8 Q362.0 378.5 347.8 364.8 Q333.5 351.0 333.8 350.2 Q334.0 349.5 338.2 349.2 Q342.5 349.0 335.0 342.0 Q327.5 335.0 324.0 329.0 Q320.5 323.0 333.8 318.2 Q347.0 313.5 349.8 310.8 Q352.5 308.0 351.8 306.2 Q351.0 304.5 327.0 292.0 Q303.0 279.5 303.2 278.2 Q303.5 277.0 296.8 270.2 Q290.0 263.5 284.0 258.5 Q278.0 253.5 272.5 250.5 Q267.0 247.5 253.5 247.5 Q240.0 247.5 225.5 236.0 Q211.0 224.5 209.5 226.5 Q208.0 228.5 204.5 229.5 Q201.0 230.5 199.0 230.0 Q197.0 229.5 195.2 236.8 Q193.5 244.0 201.0 254.5 Q208.5 265.0 211.5 273.0 Q214.5 281.0 213.2 281.2 Q212.0 281.5 199.0 276.0 Q186.0 270.5 184.8 270.8 Q183.5 271.0 183.0 274.0 Q182.5 277.0 184.0 280.0 Q185.5 283.0 197.5 295.0 Q209.5 307.0 213.0 313.5 Q216.5 320.0 217.5 324.0 Q218.5 328.0 218.5 336.5 Q218.5 345.0 217.0 351.0 Q215.5 357.0 219.0 355.5 Q222.5 354.0 220.5 364.0 Q218.5 374.0 218.5 382.5 Q218.5 391.0 221.5 387.5 Q224.5 384.0 225.0 394.5 Q225.5 405.0 227.5 411.5 Q229.5 418.0 232.0 422.5 Q234.5 427.0 233.2 427.2 Q232.0 427.5 228.2 423.8 Q224.5 420.0 220.0 411.5 Q215.5 403.0 214.0 397.5 Q212.5 392.0 213.0 378.5 Q213.5 365.0 209.0 365.0 Q204.5 365.0 208.0 356.5 Q211.5 348.0 212.0 342.0 Q212.5 336.0 211.0 328.5 Q209.5 321.0 205.5 314.0 Q201.5 307.0 192.0 298.0 Q182.5 289.0 179.5 283.0 Q176.5 277.0 177.5 272.5 Q178.5 268.0 181.2 265.8 Q184.0 263.5 185.0 263.5 Q186.0 263.5 187.0 265.5 Q188.0 267.5 189.5 266.0 Q191.0 264.5 192.5 267.0 Q194.0 269.5 195.2 269.2 Q196.5 269.0 192.0 257.5 Q187.5 246.0 188.0 241.0 Q188.5 236.0 191.5 227.0 Q194.5 218.0 197.2 215.2 Q200.0 212.5 201.5 212.5 Q203.0 212.5 222.5 227.0 Q242.0 241.5 253.0 241.0 Q264.0 240.5 272.5 244.0 Q281.0 247.5 293.5 259.0 Q306.0 270.5 309.5 271.5 Q313.0 272.5 312.8 274.8 Q312.5 277.0 313.2 277.8 Q314.0 278.5 321.5 282.0 Q329.0 285.5 332.8 280.2 Q336.5 275.0 341.5 264.5 Q346.5 254.0 350.0 238.5 Q353.5 223.0 353.0 206.5 Q352.5 190.0 349.0 179.0 Q345.5 168.0 337.5 153.5 Q329.5 139.0 320.2 128.8 Q311.0 118.5 298.0 109.0 Q285.0 99.5 273.5 94.5 Q262.0 89.5 248.5 86.5 Q235.0 83.5 217.8 83.2 Q200.5 83.0 210.2 80.2 Q220.0 77.5 233.8 76.2 Z"/>
+            <path fill="url(#adWGrad)" d="M84.5 277.0 Q83.5 263.0 87.5 276.5 Q91.5 290.0 95.5 298.5 Q99.5 307.0 105.5 316.0 Q111.5 325.0 119.2 333.2 Q127.0 341.5 135.5 348.0 Q144.0 354.5 152.0 359.0 Q160.0 363.5 172.5 368.0 Q185.0 372.5 194.2 373.8 Q203.5 375.0 203.5 383.0 Q203.5 391.0 204.5 396.0 Q205.5 401.0 210.8 412.8 Q216.0 424.5 205.0 421.5 Q194.0 418.5 180.0 412.0 Q166.0 405.5 152.5 395.5 Q139.0 385.5 129.2 375.2 Q119.5 365.0 112.0 354.0 Q104.5 343.0 98.5 330.0 Q92.5 317.0 89.0 304.0 Q85.5 291.0 84.5 277.0 Z"/>
+            <path fill="#ffffff" d="M305.8 301.8 Q302.5 291.0 303.8 290.8 Q305.0 290.5 315.0 295.0 Q325.0 299.5 328.5 301.5 Q332.0 303.5 333.8 305.8 Q335.5 308.0 322.2 310.2 Q309.0 312.5 305.8 301.8 Z"/>
+            <path fill="#ffffff" d="M252.8 260.2 Q250.5 257.0 255.2 257.2 Q260.0 257.5 262.2 261.8 Q264.5 266.0 259.8 264.8 Q255.0 263.5 252.8 260.2 Z"/>
+            <g id="adStars"></g>
+          </g>
+        </svg>
+        <div class="a3-word" id="a3Word">Lucky</div>
+      </div>
+      <div class="a3-qslot" id="a3Qslot">
+        <div class="a3-quote" id="a3Q1">生活就像海洋</div>
+        <div class="a3-quote" id="a3Q2">只有意志坚强的人</div>
+        <div class="a3-quote" id="a3Q3">才能到达彼岸</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) { return b > a ? clamp((t - a) / (b - a), 0, 1) : (t >= b ? 1 : 0); }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function cubicInOut(u) { u = clamp(u, 0, 1); return u < 0.5 ? 4*u*u*u : 1 - Math.pow(-2*u+2, 3)/2; }
+  function quartInOut(u) { u = clamp(u, 0, 1); return u < 0.5 ? 8*u*u*u*u : 1 - Math.pow(-2*u+2, 4)/2; }
+  function springOut(u) {
+    u = clamp(u, 0, 1); if (u <= 0) return 0; if (u >= 1) return 1;
+    var w = 9.0, z = 0.82, wd = w * Math.sqrt(1 - z*z);
+    var r = 1 - Math.exp(-z*w*u)*(Math.cos(wd*u)+(z*w/wd)*Math.sin(wd*u));
+    var e = 1 - Math.exp(-z*w)*(Math.cos(wd)+(z*w/wd)*Math.sin(wd));
+    return r / e;
+  }
+  function fmtHHMM(mins) {
+    var m = ((Math.round(mins) % 1440) + 1440) % 1440;
+    var hh = Math.floor(m / 60), mm = m % 60;
+    return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+  }
+
+  /* 任意画幅自适应计算 */
+  var W = window.REEL.width, H = window.REEL.height;
+  var aspect = W / H;
+  var mode = aspect >= 2.05 ? "ultrawide"
+           : aspect >= 1.28 ? "wide"
+           : aspect >= 0.88 ? "square"
+           : aspect >= 0.65 ? "portrait"
+           : "tall";
+  var u = Math.min(W, H) / 720;
+  var safeX = Math.round(clamp(W * 0.068, 44 * u, 112 * u));
+  var safeTop = Math.round(mode === "tall" ? H * 0.09 : clamp(H * 0.095, 48 * u, 96 * u));
+  var safeBot = Math.round(mode === "tall" ? H * 0.19 : clamp(H * 0.095, 48 * u, 96 * u));
+  var innerW = W - safeX * 2;
+  var innerH = H - safeTop - safeBot;
+
+  var stage = document.getElementById("stage");
+  stage.style.width = W + "px";
+  stage.style.height = H + "px";
+
+  var NUM_FONT = '"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+  var CN_FONT  = '"PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+  var MONO_FONT = '"SF Mono", "Cascadia Mono", "Consolas", "Microsoft YaHei UI", ui-monospace, monospace';
+
+  /* 折线面积图主色一键切换：默认 "green" 翡翠绿，改为 "red" 即切换珊瑚红（亦支持 ?tone=red 预览） */
+  var CHART_TONE = (typeof location !== "undefined" && new URLSearchParams(location.search).get("tone") === "red") ? "red" : "green";
+  var TONE = CHART_TONE === "red"
+    ? { line: "#ee6a5e", rgb: "238,106,94" }
+    : { line: "#2fd496", rgb: "47,212,150" };
+
+  var PHASES = [
+    { name: "时间原语", range: "单段 · 错峰", color: TONE.line, rgb: TONE.rgb, min0: 0,   min1: 180 },
+    { name: "交互变形", range: "胶囊 · 光标", color: TONE.line, rgb: TONE.rgb, min0: 180, min1: 360 },
+    { name: "图表切换", range: "柱体 · 曲线", color: TONE.line, rgb: TONE.rgb, min0: 360, min1: 540 },
+    { name: "看板收束", range: "Bento · 标版", color: TONE.line, rgb: TONE.rgb, min0: 540, min1: 720 }
+  ];
+  var SERIES = [
+    0.34,0.35,0.33,0.35,0.37,0.34,0.31,0.33,0.36,0.38,0.37,0.41,0.39,0.36,0.38,0.35,
+    0.33,0.31,0.28,0.29,0.26,0.28,0.30,0.32,0.30,0.33,0.36,0.39,0.37,0.40,0.36,0.31,
+    0.27,0.31,0.36,0.38,0.35,0.42,0.49,0.56,0.62,0.69,0.75,0.80,0.84,0.87,0.88,0.85,
+    0.83,0.84,0.81,0.78,0.75,0.72,0.69,0.67,0.64,0.63,0.60,0.58,0.57
+  ];
+
+  /* ---------- 按画幅计算 ACT 1 几何 ---------- */
+  var isStacked = (mode === "square" || mode === "portrait" || mode === "tall");
+  var a1Head = document.getElementById("a1Head");
+  var a1Hslot = document.getElementById("a1Hslot");
+  var a1H1 = document.getElementById("a1H1");
+  var a1H2 = document.getElementById("a1H2");
+  var a1Clock = document.getElementById("a1Clock");
+  var a1Chart = document.getElementById("a1Chart");
+  var a1Phases = document.getElementById("a1Phases");
+
+  var h1Fs = Math.round(clamp(innerW * 0.044, 28 * u, 50 * u));
+  var h1Lh = Math.round(h1Fs * 1.35);
+  var clkW = Math.round(156 * u), clkH = Math.round(72 * u);
+
+  a1Head.style.left = safeX + "px";
+  a1Head.style.top = safeTop + "px";
+  a1Head.style.width = innerW + "px";
+  a1Hslot.style.width = (innerW - clkW - Math.round(16 * u)) + "px";
+  a1Hslot.style.height = h1Lh + "px";
+  a1H1.style.fontSize = h1Fs + "px"; a1H1.style.lineHeight = h1Lh + "px";
+  a1H2.style.fontSize = h1Fs + "px"; a1H2.style.lineHeight = h1Lh + "px";
+  a1Clock.style.width = clkW + "px"; a1Clock.style.height = clkH + "px";
+  a1Clock.width = clkW * 2; a1Clock.height = clkH * 2;
+
+  var phH = (innerW < 620) ? Math.round(92 * u) : Math.round(62 * u);
+  var chartPadR = Math.round(22 * u);
+  var chartPlotW = innerW;
+  var chartCanvasW = innerW + chartPadR;
+
+  var headH = Math.max(h1Lh, clkH);
+  var headGap = Math.round((isStacked ? 38 : 26) * u);
+  var phGap = Math.round(16 * u);
+  var availChartH = innerH - headH - headGap - phGap - phH;
+  var chartH = Math.max(Math.round(180 * u), availChartH);
+  if (mode === "tall") chartH = Math.min(chartH, Math.round(H * 0.46));
+
+  var a1TotalH = headH + headGap + chartH + phGap + phH;
+  var a1BaseTop = safeTop + Math.max(0, Math.round((innerH - a1TotalH) * 0.45));
+  var chartTop = a1BaseTop + headH + headGap;
+
+  a1Head.style.top = a1BaseTop + "px";
+  a1Chart.style.left = safeX + "px";
+  a1Chart.style.top = chartTop + "px";
+  a1Chart.style.width = chartCanvasW + "px";
+  a1Chart.style.height = chartH + "px";
+  a1Chart.width = chartCanvasW * 2; a1Chart.height = chartH * 2;
+
+  a1Phases.style.left = safeX + "px";
+  a1Phases.style.top = (chartTop + chartH + phGap) + "px";
+  a1Phases.style.width = chartPlotW + "px";
+  a1Phases.style.gridTemplateColumns = (innerW < 620) ? "1fr 1fr" : "repeat(4, 1fr)";
+  a1Phases.style.gap = Math.round(10 * u) + "px";
+
+  var phaseEls = PHASES.map(function (p) {
+    var d = document.createElement("div");
+    d.className = "a1-phase";
+    d.innerHTML =
+      '<div class="a1-pname" style="color:' + p.color + ';font-size:' + Math.round(19 * u) + 'px;line-height:1.3;">' + p.name + '</div>' +
+      '<div class="a1-prange" style="font-size:' + Math.round(13 * u) + 'px;margin-top:' + Math.round(3 * u) + 'px;">' + p.range + '</div>';
+    a1Phases.appendChild(d);
+    return d;
+  });
+
+  /* ---------- 按画幅计算 ACT 2 (Bento) 几何 ---------- */
+  var a2Copy = document.getElementById("a2Copy");
+  var a2Grid = document.getElementById("a2Grid");
+  var a2T1 = document.getElementById("a2T1"), a2T2 = document.getElementById("a2T2");
+  var a2Tm1 = document.getElementById("a2Tm1"), a2Tm2 = document.getElementById("a2Tm2");
+  var a2Sub = document.getElementById("a2Sub");
+  var cardEls = [0,1,2,3].map(function (i) { return document.getElementById("c" + i); });
+  var cvIds = ["cvG", "cvR", "cvL", "cvB"];
+
+  var gap = Math.round(18 * u);
+  var cardR = Math.round(20 * u);
+  var gridX, gridY, gridW, gridH, cols, rows;
+
+  if (mode === "ultrawide") {
+    /* 21:9 超宽：顶部横排标题 + 充裕留白 + 下方 4×1 单行 Bento */
+    var uwTop = Math.round(safeTop * 0.85);
+    var tFs = Math.round(42 * u), tLh = Math.round(tFs * 1.26);
+    a2Copy.style.left = safeX + "px"; a2Copy.style.top = uwTop + "px"; a2Copy.style.width = innerW + "px";
+    a2Tm1.style.display = "inline-block"; a2Tm2.style.display = "inline-block";
+    a2Tm1.style.height = tLh + "px"; a2Tm2.style.height = tLh + "px";
+    a2T1.style.fontSize = tFs + "px"; a2T1.style.lineHeight = tLh + "px";
+    a2T2.style.fontSize = tFs + "px"; a2T2.style.lineHeight = tLh + "px";
+    a2Sub.style.fontSize = Math.round(17 * u) + "px"; a2Sub.style.marginTop = Math.round(8 * u) + "px";
+    gridX = safeX; gridY = uwTop + tLh + Math.round(68 * u);
+    gridW = innerW; gridH = H - uwTop - gridY;
+    cols = 4; rows = 1;
+  } else if (mode === "wide") {
+    /* 16:9 / 4:3：左文右 2×2 Bento */
+    var leftW = Math.round(innerW * 0.34);
+    var tFs2 = Math.round(clamp(leftW * 0.125, 34 * u, 48 * u)), tLh2 = Math.round(tFs2 * 1.32);
+    a2Copy.style.left = safeX + "px"; a2Copy.style.top = Math.round(safeTop + innerH * 0.28) + "px"; a2Copy.style.width = leftW + "px";
+    a2Tm1.style.height = tLh2 + "px"; a2Tm2.style.height = tLh2 + "px";
+    a2T1.style.fontSize = tFs2 + "px"; a2T1.style.lineHeight = tLh2 + "px";
+    a2T2.style.fontSize = tFs2 + "px"; a2T2.style.lineHeight = tLh2 + "px";
+    a2Sub.style.fontSize = Math.round(17 * u) + "px"; a2Sub.style.marginTop = Math.round(14 * u) + "px";
+    gridX = safeX + leftW + Math.round(32 * u);
+    gridY = safeTop;
+    gridW = innerW - leftW - Math.round(32 * u);
+    gridH = innerH;
+    cols = 2; rows = 2;
+  } else {
+    /* 1:1 / 3:4 / 4:5 / 9:16：上文下 2×2 Bento，安全区内垂直居中均衡 */
+    var tFs3 = Math.round(clamp(innerW * 0.072, 34 * u, 60 * u)), tLh3 = Math.round(tFs3 * 1.24);
+    var headBlockH = tLh3 * 2 + Math.round(54 * u);
+    var gridGapY = Math.round(28 * u);
+    gridW = innerW;
+    gridH = Math.min(innerH - headBlockH - gridGapY, Math.round(innerW * 1.08));
+    var a2TotalH = headBlockH + gridGapY + gridH;
+    var a2BaseTop = safeTop + Math.max(0, Math.round((innerH - a2TotalH) * 0.45));
+    a2Copy.style.left = safeX + "px"; a2Copy.style.top = a2BaseTop + "px"; a2Copy.style.width = innerW + "px";
+    a2Tm1.style.height = tLh3 + "px"; a2Tm2.style.height = tLh3 + "px";
+    a2T1.style.fontSize = tFs3 + "px"; a2T1.style.lineHeight = tLh3 + "px";
+    a2T2.style.fontSize = tFs3 + "px"; a2T2.style.lineHeight = tLh3 + "px";
+    a2Sub.style.fontSize = Math.round(18 * u) + "px"; a2Sub.style.marginTop = Math.round(12 * u) + "px";
+    gridX = safeX;
+    gridY = a2BaseTop + headBlockH + gridGapY;
+    cols = 2; rows = 2;
+  }
+
+  a2Grid.style.left = gridX + "px";
+  a2Grid.style.top = gridY + "px";
+  a2Grid.style.width = gridW + "px";
+  a2Grid.style.height = gridH + "px";
+  a2Grid.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
+  a2Grid.style.gridTemplateRows = "repeat(" + rows + ", 1fr)";
+  a2Grid.style.gap = gap + "px";
+
+  var cellW = Math.floor((gridW - gap * (cols - 1)) / cols);
+  var cellH = Math.floor((gridH - gap * (rows - 1)) / rows);
+  var padX = Math.round(16 * u), titleTop = Math.round(14 * u), titleFs = Math.round(14 * u);
+  var cvTop = Math.round(38 * u), cvW = Math.max(120, cellW - padX * 2), cvH = Math.max(100, cellH - cvTop - Math.round(12 * u));
+
+  var cvCtxs = [];
+  for (var ci = 0; ci < 4; ci++) {
+    cardEls[ci].style.borderRadius = cardR + "px";
+    var ct = cardEls[ci].querySelector(".a2-ctitle");
+    ct.style.left = padX + "px"; ct.style.top = titleTop + "px"; ct.style.fontSize = titleFs + "px";
+    var cv = document.getElementById(cvIds[ci]);
+    cv.style.left = padX + "px"; cv.style.top = cvTop + "px";
+    cv.style.width = cvW + "px"; cv.style.height = cvH + "px";
+    cv.width = cvW * 2; cv.height = cvH * 2;
+    cvCtxs.push(cv.getContext("2d"));
+  }
+
+  /* ---------- 按画幅计算 ACT 3 标版几何（啸月银狼 + Lucky 常驻 + 下方单行三句切换） ---------- */
+  var markH = Math.round(124 * u), markW = Math.round(markH * 428 / 396);
+  var a3Mark = document.getElementById("a3Mark");
+  a3Mark.setAttribute("width", String(markW));
+  a3Mark.setAttribute("height", String(markH));
+  var AD_STARS = [
+    [159.0, 93.0, 9.2], [330.5, 76.5, 5.6], [437.0, 195.5, 9.0], [362.0, 417.0, 9.2],
+    [116.0, 387.0, 5.5], [60.0, 281.0, 7.4], [79.0, 226.0, 5.3], [179.0, 196.5, 5.2]
+  ];
+  var adStarsHost = document.getElementById("adStars");
+  var adStarEls = AD_STARS.map(function (st) {
+    var c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", String(st[0])); c.setAttribute("cy", String(st[1]));
+    c.setAttribute("r", String(st[2])); c.setAttribute("fill", "#dff8ff");
+    adStarsHost.appendChild(c);
+    return c;
+  });
+  var a3Word = document.getElementById("a3Word");
+  a3Word.style.fontSize = Math.round(clamp(W * 0.068, 44 * u, 68 * u)) + "px";
+  a3Word.style.paddingLeft = Math.round(18 * u) + "px";
+  var qFs = Math.round(clamp(W * 0.028, 20 * u, 28 * u));
+  var qLh = Math.round(qFs * 1.6);
+  var a3Qslot = document.getElementById("a3Qslot");
+  a3Qslot.style.width = innerW + "px";
+  a3Qslot.style.height = qLh + "px";
+  a3Qslot.style.marginTop = Math.round(22 * u) + "px";
+  ["a3Q1", "a3Q2", "a3Q3"].forEach(function (id) {
+    var el = document.getElementById(id);
+    el.style.fontSize = qFs + "px";
+    el.style.lineHeight = qLh + "px";
+  });
+
+  var a1Ctx = a1Chart.getContext("2d");
+  var clkCtx = a1Clock.getContext("2d");
+  var act1 = document.getElementById("act1");
+  var act2 = document.getElementById("act2");
+  var act3 = document.getElementById("act3");
+  var flood = document.getElementById("flood");
+
+  /* ---------- 四个自适应 Canvas 微件 ---------- */
+  function drawWidgets(lt) {
+    var sMin = Math.min(cvW, cvH);
+
+    /* 1. 仪表盘 */
+    var gCtx = cvCtxs[0], gp = quintOut(span(lt, 0.25, 1.80));
+    gCtx.save(); gCtx.setTransform(2,0,0,2,0,0); gCtx.clearRect(0,0,cvW,cvH);
+    var tallCard = cvH > cvW * 1.08;
+    var gCx = cvW / 2, gCy = cvH * (tallCard ? 0.54 : 0.62), rOut = sMin * 0.42, rIn = rOut * 0.77, ticks = 30;
+    var act = Math.round(0.72 * gp * ticks);
+    for (var i = 0; i <= ticks; i++) {
+      var fr = i / ticks, ang = Math.PI + fr * Math.PI;
+      gCtx.strokeStyle = i > act ? "#e5e7eb" : (fr < 0.35 ? "#ef6458" : (fr < 0.62 ? "#e8a849" : "#15b878"));
+      gCtx.lineWidth = Math.max(2.2, sMin * 0.015); gCtx.lineCap = "round";
+      gCtx.beginPath(); gCtx.moveTo(gCx + Math.cos(ang)*rIn, gCy + Math.sin(ang)*rIn);
+      gCtx.lineTo(gCx + Math.cos(ang)*rOut, gCy + Math.sin(ang)*rOut); gCtx.stroke();
+    }
+    var nA = Math.PI + 0.72 * gp * Math.PI;
+    gCtx.strokeStyle = "#111214"; gCtx.lineWidth = Math.max(2, sMin * 0.012);
+    gCtx.beginPath(); gCtx.moveTo(gCx, gCy); gCtx.lineTo(gCx + Math.cos(nA)*(rIn*0.78), gCy + Math.sin(nA)*(rIn*0.78)); gCtx.stroke();
+    var gFs = Math.round(clamp(sMin * 0.145, 16, 30));
+    var gTextY = tallCard ? gCy + gFs * 1.9 : cvH * 0.88;
+    gCtx.textAlign = "center";
+    gCtx.fillStyle = "#0fa968"; gCtx.font = "700 " + gFs + "px " + CN_FONT;
+    gCtx.fillText("进度", gCx - gFs * 1.15, gTextY);
+    gCtx.fillStyle = "#111214"; gCtx.font = "700 " + gFs + "px " + NUM_FONT;
+    gCtx.fillText(Math.round(72 * gp) + "%", gCx + gFs * 1.25, gTextY);
+    gCtx.restore();
+
+    /* 2. 五维雷达 */
+    var rCtx = cvCtxs[1], rp = quintOut(span(lt, 0.42, 1.95));
+    var labs = ["缓动","确定","层次","对比","节奏"], vals = [0.88,0.82,0.68,0.78,0.74];
+    rCtx.save(); rCtx.setTransform(2,0,0,2,0,0); rCtx.clearRect(0,0,cvW,cvH);
+    var rCx = cvW / 2, rCy = cvH * 0.53, RR = sMin * 0.34;
+    rCtx.strokeStyle = "#e6e8ec"; rCtx.lineWidth = 1;
+    [0.33, 0.66, 1].forEach(function (sc) {
+      rCtx.beginPath();
+      for (var k = 0; k < 5; k++) {
+        var a = -Math.PI/2 + k*Math.PI*2/5;
+        if (k === 0) rCtx.moveTo(rCx+Math.cos(a)*RR*sc, rCy+Math.sin(a)*RR*sc);
+        else rCtx.lineTo(rCx+Math.cos(a)*RR*sc, rCy+Math.sin(a)*RR*sc);
+      }
+      rCtx.closePath(); rCtx.stroke();
+    });
+    var rFs = Math.round(clamp(sMin * 0.068, 11, 16));
+    rCtx.font = "600 " + rFs + "px " + CN_FONT; rCtx.fillStyle = "#6b7078";
+    rCtx.textAlign = "center"; rCtx.textBaseline = "middle";
+    for (var k = 0; k < 5; k++) {
+      var a = -Math.PI/2 + k*Math.PI*2/5;
+      rCtx.fillText(labs[k], rCx + Math.cos(a)*(RR + rFs*1.45), rCy + Math.sin(a)*(RR + rFs*1.25));
+    }
+    if (rp > 0.01) {
+      rCtx.beginPath();
+      for (var k = 0; k < 5; k++) {
+        var a = -Math.PI/2 + k*Math.PI*2/5, rv = vals[k]*rp*RR;
+        if (k === 0) rCtx.moveTo(rCx+Math.cos(a)*rv, rCy+Math.sin(a)*rv);
+        else rCtx.lineTo(rCx+Math.cos(a)*rv, rCy+Math.sin(a)*rv);
+      }
+      rCtx.closePath(); rCtx.fillStyle = "rgba(15,169,104,0.16)"; rCtx.fill();
+      rCtx.strokeStyle = "#0fa968"; rCtx.lineWidth = 2.2; rCtx.stroke();
+    }
+    rCtx.restore();
+
+    /* 3. 阈值参考线 */
+    var lCtx = cvCtxs[2], lp = quintOut(span(lt, 0.58, 2.10));
+    var lpts = [0.22,0.26,0.23,0.29,0.36,0.42,0.40,0.49,0.56,0.522];
+    lCtx.save(); lCtx.setTransform(2,0,0,2,0,0); lCtx.clearRect(0,0,cvW,cvH);
+    var lx0 = 6, lx1 = Math.round(cvW * 0.64), lyT = cvH * 0.16, lyB = cvH * 0.84;
+    var lFs = Math.round(clamp(sMin * 0.072, 11, 16));
+    [{lab:"上限",v:"90.0",y:lyT,c:"#0fa968"},{lab:"锚点",v:"84.8",y:(lyT+lyB)/2,c:"#111214"},{lab:"下限",v:"62.4",y:lyB,c:"#dc4c41"}].forEach(function (lv, idx) {
+      var lu = quintOut(span(lp, 0.2+idx*0.16, 0.72+idx*0.16));
+      lCtx.save(); lCtx.globalAlpha = lu*0.45; lCtx.strokeStyle = lv.c; lCtx.setLineDash([4,4]); lCtx.lineWidth = 1.2;
+      lCtx.beginPath(); lCtx.moveTo(lx0, lv.y); lCtx.lineTo(lx1, lv.y); lCtx.stroke(); lCtx.setLineDash([]);
+      lCtx.globalAlpha = lu; lCtx.fillStyle = lv.c; lCtx.beginPath(); lCtx.arc(lx1, lv.y, 4, 0, Math.PI*2); lCtx.fill();
+      lCtx.font = "600 " + Math.round(lFs*0.82) + "px " + CN_FONT; lCtx.fillText(lv.lab, lx1 + 10, lv.y - 2);
+      lCtx.font = "700 " + lFs + "px " + NUM_FONT; lCtx.fillText(lv.v, lx1 + 10, lv.y + lFs + 1);
+      lCtx.restore();
+    });
+    lCtx.save(); lCtx.beginPath(); lCtx.rect(lx0-2, lyT-8, (lx1-lx0)*lp+4, (lyB-lyT)+16); lCtx.clip();
+    lCtx.beginPath();
+    for (var k = 0; k < lpts.length; k++) {
+      var px = lerp(lx0, lx1, k/(lpts.length-1)), py = lerp(lyB, lyT, lpts[k]);
+      if (k === 0) lCtx.moveTo(px, py); else lCtx.lineTo(px, py);
+    }
+    lCtx.strokeStyle = "#111214"; lCtx.lineWidth = 2.4; lCtx.lineJoin = "round"; lCtx.stroke();
+    lCtx.restore(); lCtx.restore();
+
+    /* 4. 水平占比条（严格合计 100%，真实 0-100% 刻度条） */
+    var bCtx = cvCtxs[3], bp = quintOut(span(lt, 0.70, 2.20));
+    var scs = [{n:"现代首选",p:48,c:"#15b878"},{n:"通用数据",p:34,c:"#181a1f"},{n:"风格特效",p:18,c:"#e5564c"}];
+    bCtx.save(); bCtx.setTransform(2,0,0,2,0,0); bCtx.clearRect(0,0,cvW,cvH);
+    var bFs = Math.round(clamp(sMin * 0.078, 12, 18)), barH = Math.max(8, Math.round(sMin * 0.052));
+    var rowStep = cvH * 0.30, yStart = cvH * 0.19;
+    for (var i = 0; i < scs.length; i++) {
+      var s = scs[i], su = quintOut(span(bp, i*0.14, 0.68+i*0.14)), y = yStart + i * rowStep;
+      bCtx.fillStyle = "#4b515a"; bCtx.textAlign = "left";
+      bCtx.font = "600 " + bFs + "px " + CN_FONT; bCtx.fillText(s.n, 4, y);
+      bCtx.fillStyle = "#111214"; bCtx.textAlign = "right";
+      bCtx.font = "700 " + Math.round(bFs*1.08) + "px " + NUM_FONT; bCtx.fillText(Math.round(s.p*su) + "%", cvW - 4, y);
+      bCtx.fillStyle = "#ecece8"; bCtx.beginPath(); bCtx.roundRect(4, y + Math.round(bFs*0.65), cvW - 8, barH, barH/2); bCtx.fill();
+      var fw = (s.p / 100) * (cvW - 8) * su;
+      if (fw > 2) { bCtx.fillStyle = s.c; bCtx.beginPath(); bCtx.roundRect(4, y + Math.round(bFs*0.65), fw, barH, barH/2); bCtx.fill(); }
+    }
+    bCtx.restore();
+  }
+
+  window.reelDraw = function (t) {
+    /* ===== ACT 1 (0.00-3.65s) ===== */
+    var wipe = quartInOut(span(t, 3.60, 4.15));
+    act1.style.opacity = wipe >= 0.999 ? "0" : "1";
+    if (wipe < 0.999) {
+      var axisP = quintOut(span(t, 0.06, 0.66));
+      var headU = span(t, 0.70, 3.30);
+      var n = SERIES.length - 1;
+      var ox = Math.round(42 * u), padTop = Math.round(22 * u), padBot = Math.round(32 * u), padR = Math.round(36 * u);
+      var oy = chartH - padBot, plotW = Math.max(120, chartCanvasW - ox - padR), plotH = Math.max(90, oy - padTop);
+      var xEnd = ox + (plotW + Math.round(18 * u)) * axisP, yEnd = oy - (plotH + Math.round(4 * u)) * axisP;
+      var tickFs = Math.max(10, Math.round(12 * u));
+      function ptYa(v) { return oy - v * (plotH - Math.round(22 * u)); }
+
+      a1Ctx.save(); a1Ctx.setTransform(2,0,0,2,0,0); a1Ctx.clearRect(0,0,chartCanvasW,chartH);
+
+      /* 水平参考线 & Y 刻度（等 Y 箭头扫过后显现，0 刻度与原点平齐） */
+      [[0, "0"], [0.5, "50"], [1.0, "100"]].forEach(function (tk) {
+        var lv = tk[0], ty = ptYa(lv);
+        var yEn = lv === 0 ? clamp(axisP * 4, 0, 1) : clamp((ty - yEnd - 5 * u) / (16 * u), 0, 1);
+        if (yEn <= 0.005) return;
+        if (lv > 0) {
+          a1Ctx.strokeStyle = "rgba(255,255,255," + (0.07 * yEn).toFixed(4) + ")";
+          a1Ctx.lineWidth = 1; a1Ctx.setLineDash([4, 5]);
+          a1Ctx.beginPath(); a1Ctx.moveTo(ox + 1, ty); a1Ctx.lineTo(ox + plotW * axisP, ty); a1Ctx.stroke();
+          a1Ctx.setLineDash([]);
+          a1Ctx.strokeStyle = "rgba(245,245,247," + (0.48 * yEn).toFixed(4) + ")"; a1Ctx.lineWidth = 1.3;
+          a1Ctx.beginPath(); a1Ctx.moveTo(ox - Math.round(5 * u), ty); a1Ctx.lineTo(ox, ty); a1Ctx.stroke();
+        }
+        a1Ctx.fillStyle = "rgba(245,245,247," + (0.48 * yEn).toFixed(4) + ")";
+        a1Ctx.textAlign = "right"; a1Ctx.font = "500 " + tickFs + "px " + NUM_FONT;
+        a1Ctx.fillText(tk[1], ox - Math.round(8 * u), ty + Math.round(4 * u));
+      });
+
+      /* X 刻度（等 X 箭头扫过后显现） */
+      var xLabs = ["00:00", "04:00", "08:00", "12:00"];
+      for (var xi = 0; xi < xLabs.length; xi++) {
+        var xf = xi / (xLabs.length - 1), tx = ox + xf * plotW;
+        var xEn = xi === 0 ? clamp(axisP * 4, 0, 1) : clamp((xEnd - tx - 5 * u) / (11 * u), 0, 1);
+        if (xEn <= 0.005) continue;
+        if (xi > 0) {
+          a1Ctx.strokeStyle = "rgba(245,245,247," + (0.48 * xEn).toFixed(4) + ")"; a1Ctx.lineWidth = 1.3;
+          a1Ctx.beginPath(); a1Ctx.moveTo(tx, oy); a1Ctx.lineTo(tx, oy + Math.round(5 * u)); a1Ctx.stroke();
+        }
+        a1Ctx.fillStyle = "rgba(245,245,247," + (0.48 * xEn).toFixed(4) + ")";
+        a1Ctx.textAlign = xi === 0 ? "left" : (xi === xLabs.length - 1 ? "right" : "center");
+        a1Ctx.font = "500 " + tickFs + "px " + NUM_FONT;
+        a1Ctx.fillText(xLabs[xi], tx, oy + Math.round(20 * u));
+      }
+
+      /* 折线从 Y 轴出发 + 折线到 X 轴面积填充 */
+      if (headU > 0.001) {
+        var pos = headU * n, i0 = Math.floor(pos), i1 = Math.min(n, i0 + 1);
+        var hx = ox + headU * plotW, hy = ptYa(lerp(SERIES[i0], SERIES[i1], pos - i0));
+
+        var areaG = a1Ctx.createLinearGradient(0, padTop + 10, 0, oy);
+        areaG.addColorStop(0.0, "rgba(" + TONE.rgb + ",0.36)");
+        areaG.addColorStop(0.58, "rgba(" + TONE.rgb + ",0.14)");
+        areaG.addColorStop(1.0, "rgba(" + TONE.rgb + ",0.015)");
+        a1Ctx.beginPath();
+        a1Ctx.moveTo(ox, oy);
+        for (var k = 0; k <= i0; k++) a1Ctx.lineTo(ox + (k / n) * plotW, ptYa(SERIES[k]));
+        a1Ctx.lineTo(hx, hy);
+        a1Ctx.lineTo(hx, oy);
+        a1Ctx.closePath();
+        a1Ctx.fillStyle = areaG;
+        a1Ctx.fill();
+
+        a1Ctx.beginPath();
+        for (var k = 0; k <= i0; k++) {
+          var px = ox + (k / n) * plotW, py = ptYa(SERIES[k]);
+          if (k === 0) a1Ctx.moveTo(px, py); else a1Ctx.lineTo(px, py);
+        }
+        a1Ctx.lineTo(hx, hy);
+        a1Ctx.lineJoin = "round"; a1Ctx.lineCap = "round";
+        a1Ctx.strokeStyle = "rgba(" + TONE.rgb + ",0.22)"; a1Ctx.lineWidth = Math.max(6, 7.5 * u); a1Ctx.stroke();
+        a1Ctx.strokeStyle = TONE.line; a1Ctx.lineWidth = Math.max(2.5, 3 * u); a1Ctx.stroke();
+
+        a1Ctx.strokeStyle = "rgba(" + TONE.rgb + ",0.42)"; a1Ctx.lineWidth = 1.1; a1Ctx.setLineDash([4, 4]);
+        a1Ctx.beginPath(); a1Ctx.moveTo(hx, hy + 5 * u); a1Ctx.lineTo(hx, oy); a1Ctx.stroke(); a1Ctx.setLineDash([]);
+
+        var glow = a1Ctx.createRadialGradient(hx, hy, 2, hx, hy, 16 * u);
+        glow.addColorStop(0, "rgba(" + TONE.rgb + ",0.52)"); glow.addColorStop(1, "rgba(" + TONE.rgb + ",0)");
+        a1Ctx.fillStyle = glow; a1Ctx.beginPath(); a1Ctx.arc(hx, hy, 16 * u, 0, Math.PI * 2); a1Ctx.fill();
+        a1Ctx.fillStyle = "#ffffff"; a1Ctx.strokeStyle = TONE.line; a1Ctx.lineWidth = 2;
+        a1Ctx.beginPath(); a1Ctx.arc(hx, hy, 4.8 * u, 0, Math.PI * 2); a1Ctx.fill(); a1Ctx.stroke();
+      }
+
+      /* X / Y 坐标轴从原点延伸 + 箭头 + 原点 */
+      a1Ctx.strokeStyle = "rgba(245,245,247,0.80)"; a1Ctx.lineWidth = Math.max(1.6, 1.8 * u); a1Ctx.lineCap = "round";
+      a1Ctx.beginPath(); a1Ctx.moveTo(ox, oy); a1Ctx.lineTo(xEnd, oy); a1Ctx.stroke();
+      a1Ctx.beginPath(); a1Ctx.moveTo(ox, oy); a1Ctx.lineTo(ox, yEnd); a1Ctx.stroke();
+      if (axisP > 0.14) {
+        var ar = Math.round(7 * u);
+        a1Ctx.beginPath(); a1Ctx.moveTo(xEnd - ar, oy - ar * 0.56); a1Ctx.lineTo(xEnd, oy); a1Ctx.lineTo(xEnd - ar, oy + ar * 0.56); a1Ctx.stroke();
+        a1Ctx.beginPath(); a1Ctx.moveTo(ox - ar * 0.56, yEnd + ar); a1Ctx.lineTo(ox, yEnd); a1Ctx.lineTo(ox + ar * 0.56, yEnd + ar); a1Ctx.stroke();
+      }
+      var lAa = span(axisP, 0.72, 1.0);
+      if (lAa > 0.01) {
+        a1Ctx.fillStyle = "rgba(245,245,247," + (0.64 * lAa).toFixed(3) + ")";
+        a1Ctx.font = "700 " + tickFs + "px " + MONO_FONT; a1Ctx.textAlign = "left";
+        a1Ctx.fillText("Y", ox + Math.round(8 * u), yEnd + Math.round(8 * u));
+        a1Ctx.fillText("X", xEnd + Math.round(6 * u), oy + Math.round(4 * u));
+      }
+      a1Ctx.fillStyle = "#ffffff";
+      a1Ctx.beginPath(); a1Ctx.arc(ox, oy, 3.2 * u * clamp(axisP * 4, 0, 1), 0, Math.PI * 2); a1Ctx.fill();
+      a1Ctx.restore();
+
+      var segF = clamp(headU, 0, 1)*4, si = Math.min(3, Math.floor(segF));
+      var mins = headU >= 1 ? PHASES[3].min1 : lerp(PHASES[si].min0, PHASES[si].min1, segF-si);
+      clkCtx.save(); clkCtx.setTransform(2,0,0,2,0,0); clkCtx.clearRect(0,0,clkW,clkH);
+      clkCtx.textAlign = "right"; clkCtx.fillStyle = "#f5f5f7";
+      clkCtx.font = "600 " + Math.round(36*u) + "px " + NUM_FONT;
+      clkCtx.fillText(fmtHHMM(mins), clkW - 2, Math.round(38*u));
+      clkCtx.fillStyle = "rgba(245,245,247,0.46)";
+      clkCtx.font = "500 " + Math.round(13*u) + "px " + CN_FONT;
+      clkCtx.fillText("虚拟时间轴", clkW - 2, Math.round(60*u));
+      clkCtx.restore();
+
+      var sw = cubicInOut(span(t, 1.72, 2.15)), h2In = quintOut(span(t, 1.88, 2.48));
+      a1H1.style.transform = "translate3d(0," + (-lerp(0, 115, sw)).toFixed(2) + "%,0)";
+      a1H1.style.opacity = (1 - span(t, 1.78, 2.08)).toFixed(4);
+      a1H2.style.transform = "translate3d(0," + lerp(115, 0, h2In).toFixed(2) + "%,0)";
+      a1H2.style.opacity = clamp(span(t, 1.88, 2.22), 0, 1).toFixed(4);
+
+      for (var p = 0; p < 4; p++) {
+        var pStart = p === 0 ? 0.001 : p * 0.25 - 0.01;
+        var ap = quintOut(span(headU, pStart, pStart + 0.07));
+        phaseEls[p].style.opacity = ap.toFixed(4);
+      }
+    }
+
+    /* ===== ACT 2 (3.60-7.25s) ===== */
+    var f3 = quartInOut(span(t, 7.20, 7.82));
+    act2.style.clipPath = wipe >= 0.999 ? "none" : "inset(" + ((1 - wipe)*100).toFixed(3) + "% 0 0 0)";
+    act2.style.opacity = f3 >= 0.999 ? "0" : (wipe > 0.001 ? "1" : "0");
+    if (wipe > 0.001 && f3 < 0.999) {
+      var l2 = t - 3.85;
+      var u1 = quintOut(span(l2, 0, 0.56)), u2 = quintOut(span(l2, 0.12, 0.68)), uS = quintOut(span(l2, 0.28, 0.80));
+      a2T1.style.transform = "translate3d(0," + lerp(115, 0, u1).toFixed(2) + "%,0)";
+      a2T2.style.transform = "translate3d(0," + lerp(115, 0, u2).toFixed(2) + "%,0)";
+      a2Sub.style.opacity = clamp(uS, 0, 1).toFixed(4);
+      for (var i = 0; i < 4; i++) {
+        var cu = springOut(span(l2, 0.06 + i*0.09, 0.72 + i*0.09));
+        cardEls[i].style.opacity = clamp(span(l2, 0.04 + i*0.09, 0.30 + i*0.09), 0, 1).toFixed(4);
+        cardEls[i].style.transform = "translate3d(0," + lerp(24*u, 0, cu).toFixed(2) + "px,0)";
+      }
+      drawWidgets(l2);
+    }
+
+    /* ===== ACT 3 (7.20-12.00s)：Lucky 常驻 + 三句逐次切换 ===== */
+    var maxSpan = Math.hypot(W, H) * 1.15;
+    if (f3 <= 0.001) {
+      flood.style.opacity = "0"; flood.style.width = "0px"; flood.style.height = "0px";
+      act3.style.opacity = "0";
+    } else {
+      flood.style.opacity = "1";
+      flood.style.width = lerp(180*u, maxSpan, f3).toFixed(2) + "px";
+      flood.style.height = lerp(68*u, maxSpan, f3).toFixed(2) + "px";
+      flood.style.borderRadius = lerp(34*u, 0, span(f3, 0.52, 1.0)).toFixed(2) + "px";
+      var oIn = quintOut(span(t, 7.62, 8.26));
+      act3.style.opacity = clamp(span(t, 7.62, 7.96), 0, 1).toFixed(4);
+      document.getElementById("a3Center").style.transform = "translate(-50%,-50%) scale(" + lerp(0.92, 1.0, oIn).toFixed(4) + ")";
+      document.getElementById("adWolfG").setAttribute("transform",
+        "translate(250,252) rotate(" + lerp(-14, 0, oIn).toFixed(2) + ") translate(-250,-252)");
+      for (var si = 0; si < adStarEls.length; si++) {
+        var su = springOut(span(t, 7.70 + si * 0.06, 8.18 + si * 0.06));
+        var tw = 0.68 + 0.32 * Math.sin(t * 3.0 + si * 1.05);
+        adStarEls[si].setAttribute("r", (AD_STARS[si][2] * su * (0.88 + 0.14 * Math.cos(t * 2.3 + si * 0.9))).toFixed(2));
+        adStarEls[si].setAttribute("opacity", (clamp(su, 0, 1) * tw).toFixed(4));
+      }
+
+      function placeQ(id, a0, a1, b0, b1) {
+        var el = document.getElementById(id);
+        var qi = quintOut(span(t, a0, a1));
+        var qo = b0 != null ? cubicInOut(span(t, b0, b1)) : 0;
+        var oi = clamp(span(t, a0, a0 + 0.24), 0, 1);
+        var oo = b0 != null ? (1 - span(t, b0 + 0.06, b1 - 0.04)) : 1;
+        el.style.transform = "translate3d(0," + (lerp(115, 0, qi) - lerp(0, 118, qo)).toFixed(2) + "%,0)";
+        el.style.opacity = clamp(oi * oo, 0, 1).toFixed(4);
+      }
+      placeQ("a3Q1", 7.88, 8.42, 9.05, 9.45);
+      placeQ("a3Q2", 9.20, 9.76, 10.42, 10.82);
+      placeQ("a3Q3", 10.56, 11.16, null, null);
+    }
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

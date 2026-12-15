@@ -48,7 +48,7 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
    ls <技能目录>/tools/
    ```
    出片用 `capture.mjs` / `concat.mjs` / `subs.mjs` / `mux.mjs`。不要假设一定有搜索或 TTS 脚本。
-2. 读 [prompt/generation.md](prompt/generation.md)。风格按题材选、写进 knowledge.md；配色由你定（examples / mechanics 里的都只是各自的一套搭配，合用就沿用）。**有口播就还不能画。**
+2. 读 [prompt/generation.md](prompt/generation.md)。风格按题材选、写进 knowledge.md；需要现代极简产品/科普视觉基线时，优先参考 [presets/README.md](presets/README.md)（`presets/modern-launch/` 令牌、缓动与全片/封面模板）与 `mechanics/` 顶部 7 个现代首选机制；配色由你定，合用就沿用。**有口播就还不能画。**
 3. 调研：先摸清主题有哪些维度、有没有可用数据/口径、大概能讲什么。结论写进 `knowledge.md` 顶部（短）。
 4. 分点：按调研结果列大纲，定分段与承接，写进 `knowledge.md`。
 5. 按分点搜资料。`knowledge.md` 只当短索引；每个分点的资料写 `knowledge/01-*.md`。搜索可用子代理（若可用）：一个分点一个任务，资料由子代理直接落文件，只回传结论和路径，不要囤 SERP。下一段先读索引 + 本段用到的分点文件。
@@ -118,15 +118,16 @@ reel-out/cover-3x4.html/.png   3:4 封面（如抖音）
 输出**一个**自包含 HTML：
 
 1. `window.REEL = { duration, fps, width, height, offset? }`。有配音时 `duration` 等于该段 `timeline.json` 的 `duration`，末句留白已经在里面，不要再加 0.4 秒；宽高偶数。`offset` 是写进页面的字面量，等于前面各段时长之和；前面变了，后面的 HTML 和 MP4 一起过期。
-2. 画面在 `.stage`，尺寸 = width×height，不用 `vw/vh`。`width/height` 就是成片像素，没有倍率；`.stage` 必须等于它。模板里的 1280×720 只是默认画布。文件名不影响分辨率。`--width` / `--height` 只改视口，不会把舞台放大。
+2. 画面在 `.stage`，尺寸 = width×height，不用 `vw/vh`。`width/height` 就是成片像素（任意偶数宽高均可，不限于 16:9 或 9:16，支持 1:1 / 3:4 / 4:5 / 4:3 / 21:9 等自定义比例，自适应写法见 `presets/modern-launch/template-adaptive.html`），没有倍率；`.stage` 必须等于它。模板里的 1280×720 只是默认画布。文件名不影响分辨率。`--width` / `--height` 只改视口，不会把舞台放大。
 3. 运动只能来自 CSS/WAAPI（`fill: both`，禁 `infinite`）、`reelDraw(t)`、`reelSeek(t)`。口播走 srt；进度条走 `gbar.json` + `REEL.offset`（要么不用），不要手画，不要 `REEL.chapters`。
 4. 禁 `Date.now()` / `performance.now()` / 无时钟 rAF。rAF 只读 `window.__reelTime`。
 5. 系统字体；不要外链字体 / `<video>` / 随机数当主运动。
 6. 不要把技能目录（含 `examples/`、`mechanics/`）、`scratch/` 当输出路径。产物写 `$PWD/reel-out/`。
 
 样例只抄契约：[examples/contract.html](examples/contract.html)。不要抄它的样子。
+现代成片视觉与模板预置：[presets/README.md](presets/README.md)（含 `modern-launch` 设计令牌、缓动库、产品发布/科普全片模板与 16:9 / 3:4 封面模板）。
 
-**某种运动不知道怎么写才 seekable**：[mechanics/INDEX.md](mechanics/INDEX.md) 有 19 个可精确 seek 的特效参考实现。
+**某种运动不知道怎么写才 seekable**：[mechanics/INDEX.md](mechanics/INDEX.md) 有 26 个可精确 seek 的特效参考实现（优先看前 7 个现代视频首选机制；后 19 个传统/特定题材机制按需选用）。
 机制直接拿去用；**配色按题材由你定** —— 合用就沿用，不合用再换，机制不受影响。
 不确定某个写法会不会坏，先看 `mechanics/_shared/anti-patterns/`。出片仍走上面的闭环，不要按 mechanics 里的旧 README 导出。
 

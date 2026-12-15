@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 16 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 11 个颜色（Obsidian Dark + Emerald 现代暗色配色），是演示这套机制时搭的一套配色。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,84 +10,115 @@
 <meta charset="utf-8" />
 <title>数字滚动 · 主方案（逐位解析式 + 一次写值）</title>
 <script>
-  window.REEL = { duration: 5, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; background: #080a0c; }
+  html, body { margin: 0; background: #0a0a0c; }
   .stage {
     position: relative;
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: #101418;
-    color: #f6ecd8;
-    font-family: "Noto Sans CJK SC", system-ui, sans-serif;
+    background: #0a0a0c;
+    color: #f5f5f7;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
   }
   .panel {
     position: absolute; left: 64px; top: 64px; width: 1152px; height: 592px;
     box-sizing: border-box;
-    background: linear-gradient(180deg, #1d242b 0%, #171d23 62%, #131920 100%);
-    border: 1px solid rgba(255,255,255,.10);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 18px 44px rgba(0,0,0,.45);
-  }
-  .panel::before {
-    content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
-    background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.016) 0 1px, rgba(255,255,255,0) 1px 5px);
+    border-radius: 22px;
+    background: #121317;
+    border: 1px solid rgba(255,255,255,0.085);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 24px 64px rgba(0,0,0,0.55);
   }
   .head {
-    position: absolute; left: 104px; top: 100px; width: 1072px;
+    position: absolute; left: 108px; top: 100px; width: 1064px;
     display: flex; justify-content: space-between; align-items: center;
   }
-  .kicker { font-size: 19px; letter-spacing: .16em; color: #93a0aa; }
-  .kicker i { font-style: normal; color: #5d6870; margin: 0 .45em; }
-  .status { display: flex; align-items: center; font-family: "Noto Sans Mono CJK SC", monospace;
-            font-size: 18px; letter-spacing: .18em; color: #e6a33c; }
-  .dot { width: 9px; height: 9px; margin-right: 11px; background: #e6a33c; border-radius: 50%; }
+  .kicker {
+    font-size: 14px; font-weight: 600; letter-spacing: .16em; color: #8c919e;
+  }
+  .kicker i { font-style: normal; color: #4c515d; margin: 0 .45em; }
+  .status {
+    display: flex; align-items: center;
+    padding: 6px 14px; border-radius: 999px;
+    background: rgba(47,212,150,0.09);
+    border: 1px solid rgba(47,212,150,0.22);
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+    font-size: 13px; font-weight: 600; letter-spacing: .14em; color: #2fd496;
+  }
+  .dot {
+    width: 8px; height: 8px; margin-right: 9px;
+    background: #2fd496; border-radius: 50%;
+    box-shadow: 0 0 10px rgba(47,212,150,0.65);
+  }
   .label {
     position: absolute; left: 0; top: 158px; width: 1280px; text-align: center;
-    font-size: 25px; letter-spacing: .12em; color: #cbd3d8;
+    font-size: 24px; font-weight: 500; letter-spacing: .06em; color: #a1a6b4;
   }
   .odo {
     position: absolute; left: 0; top: 206px; width: 1280px; height: 224px;
     display: flex; justify-content: center; align-items: center;
   }
-  .wheel { position: relative; overflow: hidden; background: #0b0e11;
-           box-shadow: inset 0 0 0 1px rgba(255,255,255,.055); }
+  .wheel {
+    position: relative; overflow: hidden;
+    background: #090a0d; border-radius: 16px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07), inset 0 10px 24px rgba(0,0,0,0.55), 0 8px 24px rgba(0,0,0,0.35);
+  }
   .strip { position: absolute; left: 0; top: 0; width: 100%; }
   .cell {
     text-align: center;
-    font-family: "Noto Sans Mono CJK SC", monospace;
-    color: #f8efdd;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #f5f5f7;
   }
   .veil {
     position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none;
+    border-radius: 16px;
     background: linear-gradient(180deg,
-      rgba(11,14,17,.97) 0%, rgba(11,14,17,.70) 7%, rgba(11,14,17,0) 26%,
-      rgba(11,14,17,0) 74%, rgba(11,14,17,.70) 93%, rgba(11,14,17,.97) 100%);
+      rgba(9,10,13,0.98) 0%, rgba(9,10,13,0.72) 8%, rgba(9,10,13,0) 27%,
+      rgba(9,10,13,0) 73%, rgba(9,10,13,0.72) 92%, rgba(9,10,13,0.98) 100%);
   }
-  .unit { margin-left: 26px; font-size: 34px; letter-spacing: .06em; color: #e6a33c; }
+  .unit {
+    margin-left: 24px; font-size: 30px; font-weight: 600; letter-spacing: .04em; color: #2fd496;
+  }
   .bar {
-    position: absolute; left: 360px; top: 476px; width: 560px; height: 10px;
-    background: rgba(255,255,255,.10);
+    position: absolute; left: 360px; top: 478px; width: 560px; height: 8px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.08);
   }
-  .fill { position: absolute; left: 0; top: 0; width: 0; height: 10px;
-          background: linear-gradient(90deg, #a3680f 0%, #e6a33c 100%); }
-  .cap  { position: absolute; top: -4px; width: 3px; height: 18px; margin-left: -1px;
-          background: #ffd28a; box-shadow: 0 0 9px rgba(255,210,138,.65); }
+  .fill {
+    position: absolute; left: 0; top: 0; width: 0; height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #178a60 0%, #2fd496 100%);
+  }
+  .cap {
+    position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px;
+    border-radius: 999px;
+    background: #a7f3d0; box-shadow: 0 0 12px rgba(47,212,150,0.8);
+  }
   .barcap {
-    position: absolute; left: 360px; top: 498px; width: 560px;
-    display: flex; justify-content: space-between; font-size: 19px; color: #8b949c;
+    position: absolute; left: 360px; top: 500px; width: 560px;
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 17px; color: #8c919e;
   }
-  .pct { font-family: "Noto Sans Mono CJK SC", monospace; font-size: 19px; color: #e6a33c; }
-  .foot { position: absolute; left: 104px; top: 592px; font-size: 18px;
-          letter-spacing: .10em; color: #7d868e; }
+  .pct {
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+    font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; color: #2fd496;
+  }
+  .foot {
+    position: absolute; left: 0; top: 598px; width: 1280px; text-align: center;
+    font-size: 13px; letter-spacing: .12em; color: #525763;
+  }
 </style>
 </head>
 <body>
 <div class="stage">
   <div class="panel"></div>
   <div class="head">
-    <div class="kicker">特效 05 <i>/</i> 数字滚动 · 里程表</div>
+    <div class="kicker">KPI ODOMETER <i>·</i> 实时增长</div>
     <div class="status" id="status"><span class="dot"></span><span id="statustext">COUNTING</span></div>
   </div>
   <div class="label">本季度新增装机</div>
@@ -97,7 +128,7 @@
     <span id="captext">目标 128 万台</span>
     <span class="pct" id="pct">0%</span>
   </div>
-  <div class="foot">逐位错峰 · 低位先停 · 三级回弹落位收束</div>
+  <div class="foot">2025 Q4 · 核心运营指标监测</div>
 </div>
 <script>
 (function () {

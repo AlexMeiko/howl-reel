@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 27 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 28 个颜色，采用 2026 现代三场景配色（暖雪花石膏 #f5f5f3 / 黑曜石暗色 #0a0a0c / 深邃翡翠 #0e2420）。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -8,85 +8,101 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<title>特效 08 · 遮罩揭示 / 场景转场 —— 主方案（clip-path + mask-image 统一 mask(p)）</title>
+<title>遮罩揭示 / 场景转场 —— 主方案（clip-path + mask-image 统一 mask(p)）</title>
 <script>
-  window.REEL = { duration: 5, fps: 30, width: 1280, height: 720 };
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = { duration: 5, fps: (q > 0 && q <= 60) ? Math.round(q) : 60, width: 1280, height: 720 };
+  })();
 </script>
 <style>
-  html, body { margin: 0; background: #05080c; }
+  html, body { margin: 0; background: #0a0a0c; }
   .stage {
     position: relative;
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: #05080c;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: #0a0a0c;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
     /* 灰度抗锯齿：同一 t 的两次截帧在 LCD 次像素 AA 下可能差 1/255（见 PATTERNS §6） */
     -webkit-font-smoothing: antialiased;
   }
-  .mono { font-family: "Noto Sans Mono CJK SC", ui-monospace, monospace; }
+  .mono {
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "PingFang SC", "Microsoft YaHei UI", "Noto Sans Mono CJK SC", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
 
   /* ============ 两个场景层 + 一个完成态层，全部 1280×720 ============ */
   .scene { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
 
-  /* 场景 A：浅纸稿 */
+  /* 场景 A：Warm Alabaster 现代暖白浅稿 */
   .sA {
-    --bg: #f2eee3; --panel: #fffdf6; --ink: #1b2027; --mut: #6d6659;
-    --rule: #d7cdb9; --acc: #a8400f; --acc2: #14625e; --edge: rgba(0,0,0,.10);
+    --bg: #f5f5f3; --panel: #ffffff; --ink: #111214; --mut: #646a73;
+    --rule: #e4e4e0; --acc: #4f46e5; --acc2: #0fa968;
+    --shadow: 0 1px 2px rgba(17, 18, 20, .04), 0 8px 22px rgba(17, 18, 20, .035);
+    --badge-bg: rgba(79, 70, 229, .08); --badge-bd: rgba(79, 70, 229, .30);
+    background: #f5f5f3; color: #111214;
   }
-  /* 场景 B：深墨稿（同一张信息图，只换配色） */
+  /* 场景 B：Obsidian Dark 现代黑曜石深稿（同一张信息图，只换配色） */
   .sB {
-    --bg: #0d151e; --panel: #16222f; --ink: #eaf1f8; --mut: #8ea3b7;
-    --rule: #2a3b4e; --acc: #ffb347; --acc2: #4fd1c5; --edge: rgba(255,255,255,.10);
-    background: #0d151e; color: #eaf1f8;
+    --bg: #0a0a0c; --panel: #121317; --ink: #f5f5f7; --mut: #8e94a0;
+    --rule: #23252d; --acc: #7c8cff; --acc2: #2fd496;
+    --shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 10px 26px rgba(0, 0, 0, .35);
+    --badge-bg: rgba(124, 140, 255, .12); --badge-bd: rgba(124, 140, 255, .36);
+    background: #0a0a0c; color: #f5f5f7;
   }
-  /* 场景 C = B 的结束态「付印版」。底色翻成 B 家族里的暖强调色，
-     这样第 6 段（径向时钟扫）才有可见的明暗边界 —— 第一版 C 与 B 同为深色，
-     整段扫过去画面几乎没变化，等于白做一次转场。 */
+  /* 场景 C = 完成态「翡翠深境」。与黑曜石中性底拉开清晰色相与明度层级，
+     让第 6 段（径向时钟扫）扫出利落的翡翠光泽边界。 */
   .sC {
-    --bg: #e8a92f; --panel: #fdf6e6; --ink: #221a0b; --mut: #5c4620;
-    --rule: #c98f22; --acc: #a8400f; --acc2: #1c5b56;
+    --bg: #0e2420; --panel: #15332d; --ink: #ecfdf5; --mut: #86b8ac;
+    --rule: #235147; --acc: #34d399; --acc2: #6ee7b7;
+    --shadow: 0 1px 0 rgba(110, 231, 183, .08) inset, 0 12px 28px rgba(4, 15, 13, .38);
+    --badge-bg: rgba(52, 211, 153, .14); --badge-bd: rgba(52, 211, 153, .45);
+    background: radial-gradient(880px 520px at 86% 12%, rgba(52, 211, 153, .16), rgba(14, 36, 32, 0) 70%), #0e2420;
+    color: #ecfdf5;
   }
-  .scene { background: var(--bg); color: var(--ink); }
+  .scene { color: var(--ink); }
 
   /* ---- 头部 ---- */
   .kicker {
-    position: absolute; left: 72px; top: 62px;
-    font-size: 16px; line-height: 20px; letter-spacing: .20em; color: var(--mut);
+    position: absolute; left: 72px; top: 56px;
+    font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .18em; color: var(--acc);
   }
   .title {
-    position: absolute; left: 72px; top: 88px;
-    font-size: 40px; line-height: 50px; font-weight: 700; letter-spacing: .01em;
+    position: absolute; left: 72px; top: 82px;
+    font-size: 38px; line-height: 48px; font-weight: 700; letter-spacing: -.015em;
   }
   .sub {
-    position: absolute; left: 72px; top: 146px;
-    font-size: 18px; line-height: 25px; color: var(--mut);
+    position: absolute; left: 72px; top: 138px;
+    font-size: 16px; line-height: 24px; color: var(--mut);
   }
-  .meta { position: absolute; right: 72px; top: 62px; font-size: 14px; line-height: 20px; color: var(--mut); text-align: right; }
+  .meta { position: absolute; right: 72px; top: 56px; font-size: 13px; line-height: 18px; color: var(--mut); text-align: right; letter-spacing: .04em; }
   .badge {
-    position: absolute; right: 72px; top: 96px;
-    font-size: 15px; line-height: 22px; color: var(--acc);
-    border: 1px solid var(--acc); border-radius: 4px; padding: 3px 10px;
+    position: absolute; right: 72px; top: 90px;
+    font-size: 13px; line-height: 20px; font-weight: 600; letter-spacing: .06em; color: var(--acc);
+    background: var(--badge-bg); border: 1px solid var(--badge-bd); border-radius: 999px; padding: 5px 14px;
   }
-  .titlebar { position: absolute; left: 72px; top: 176px; width: 88px; height: 3px; background: var(--acc2); }
+  .titlebar { position: absolute; left: 72px; top: 172px; width: 64px; height: 3px; border-radius: 999px; background: var(--acc2); }
 
   /* ---- 六张卡片：就是六种转场的目录 ---- */
   .grid {
-    position: absolute; left: 72px; top: 200px; width: 1136px; height: 366px;
+    position: absolute; left: 72px; top: 196px; width: 1136px; height: 366px;
     display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr);
-    gap: 22px 24px;
+    gap: 20px 22px;
   }
   .card {
     position: relative; background: var(--panel);
-    border: 1px solid var(--rule); border-radius: 6px; overflow: hidden;
+    border: 1px solid var(--rule); border-radius: 12px; overflow: hidden;
+    box-shadow: var(--shadow);
   }
-  .idx { position: absolute; left: 16px; top: 13px; font-size: 13px; line-height: 18px; color: var(--mut); letter-spacing: .10em; }
-  .glyph { position: absolute; right: 14px; top: 12px; width: 76px; height: 46px; color: var(--mut); opacity: .85; }
+  .idx { position: absolute; left: 18px; top: 15px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--mut); letter-spacing: .10em; }
+  .glyph { position: absolute; right: 16px; top: 14px; width: 76px; height: 46px; color: var(--acc); opacity: .78; }
   .glyph svg { display: block; width: 76px; height: 46px; }
-  .cname { position: absolute; left: 16px; top: 46px; font-size: 22px; line-height: 28px; font-weight: 700; }
-  .cen { position: absolute; left: 16px; top: 78px; font-size: 12px; line-height: 16px; color: var(--mut); letter-spacing: .10em; text-transform: uppercase; }
-  .cexpr { position: absolute; left: 16px; top: 103px; font-size: 13px; line-height: 17px; color: var(--acc); white-space: nowrap; }
-  .done { position: absolute; left: 16px; top: 134px; width: 54px; height: 3px; background: var(--acc); }
+  .cname { position: absolute; left: 18px; top: 48px; font-size: 21px; line-height: 28px; font-weight: 700; letter-spacing: -.01em; }
+  .cen { position: absolute; left: 18px; top: 80px; font-size: 11px; line-height: 16px; color: var(--mut); letter-spacing: .12em; text-transform: uppercase; }
+  .cexpr { position: absolute; left: 18px; top: 106px; font-size: 12px; line-height: 17px; color: var(--acc); white-space: nowrap; }
+  .done { position: absolute; left: 18px; top: 138px; width: 44px; height: 3px; border-radius: 999px; background: var(--acc); }
 
   /* ---- 同一 p 驱动的柔光：出场景向入场景的底色靠拢 ---- */
   .veil { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; opacity: 0; }
@@ -96,22 +112,23 @@
     /* 必须显式抬 z-index：三个场景层被写了 z-index 1/2/3，
        z-index:auto 的仪表会被整片盖住（第一版就是这么消失的）。 */
     z-index: 10;
-    position: absolute; left: 72px; top: 580px; width: 1136px; height: 76px;
-    background: rgba(8, 13, 20, .90);
-    border: 1px solid rgba(122, 162, 200, .20);
-    border-radius: 8px; box-sizing: border-box;
-    color: #9fb2c4;
+    position: absolute; left: 72px; top: 580px; width: 1136px; height: 78px;
+    background: rgba(12, 13, 18, .90);
+    border: 1px solid rgba(255, 255, 255, .11);
+    border-radius: 14px; box-sizing: border-box;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 14px 36px rgba(0, 0, 0, .30);
+    color: #b4bcc8;
   }
-  .hud .labels { position: absolute; left: 12px; top: 11px; width: 1110px; height: 18px; }
+  .hud .labels { position: absolute; left: 14px; top: 12px; width: 1106px; height: 18px; }
   .hud .lab {
-    position: absolute; top: 0; width: 185px; text-align: center;
-    font-size: 13px; line-height: 18px; color: #6d8199; white-space: nowrap;
+    position: absolute; top: 0; width: 184px; text-align: center;
+    font-size: 12px; line-height: 18px; font-weight: 500; color: #6c7380; white-space: nowrap;
   }
-  .hud .track { position: absolute; left: 12px; top: 35px; width: 1110px; height: 6px; }
-  .hud .seg { position: absolute; top: 0; width: 181px; height: 6px; background: rgba(122, 162, 200, .18); border-radius: 3px; }
-  .hud .fill { position: absolute; left: 0; top: 0; width: 0; height: 6px; background: #4fd1c5; border-radius: 3px; }
-  .hud .cap { position: absolute; left: 14px; top: 50px; font-size: 12px; line-height: 16px; color: #6d8199; }
-  .hud canvas { position: absolute; right: 14px; top: 50px; width: 260px; height: 16px; }
+  .hud .track { position: absolute; left: 14px; top: 36px; width: 1106px; height: 5px; }
+  .hud .seg { position: absolute; top: 0; width: 179px; height: 5px; background: rgba(255, 255, 255, .11); border-radius: 999px; overflow: hidden; }
+  .hud .fill { position: absolute; left: 0; top: 0; width: 0; height: 5px; background: #34d399; border-radius: 999px; }
+  .hud .cap { position: absolute; left: 16px; top: 51px; font-size: 12px; line-height: 16px; color: #7e8694; letter-spacing: .02em; }
+  .hud canvas { position: absolute; right: 16px; top: 50px; width: 268px; height: 18px; }
 </style>
 </head>
 <body>
@@ -124,7 +141,7 @@
     <div class="labels" id="labels"></div>
     <div class="track" id="track"></div>
     <div class="cap">同一个 mask(p) 驱动六种几何 · 没有第二条时间线</div>
-    <canvas id="ro" width="260" height="16"></canvas>
+    <canvas id="ro" width="536" height="36"></canvas>
   </div>
 </div>
 <script>
@@ -289,7 +306,7 @@
     { base: "scA", top: "scB" }, { base: "scB", top: "scA" },
     { base: "scA", top: "scB" }, { base: "scB", top: "scC" }
   ];
-  var BG = { scA: "#f2eee3", scB: "#0d151e", scC: "#e8a92f" };
+  var BG = { scA: "#f5f5f3", scB: "#0a0a0c", scC: "#0e2420" };
 
   /* ===================================================================================
      两个（三个）场景的内容：同一张信息图，只有配色 / 结束态不同
@@ -306,12 +323,12 @@
   function buildScene(host, isFinal) {
     var h = document.createElement("div");
     h.innerHTML =
-      '<div class="kicker">特效 08 · 遮罩揭示 / 场景转场</div>' +
+      '<div class="kicker mono">MASK TRANSITION · 遮罩揭示</div>' +
       '<div class="title">两个场景，一个 mask(p)</div>' +
       '<div class="sub">' + (isFinal
-        ? "六种几何全部走完，场景 B 完整呈现"
-        : "六种几何依次揭示 B 场景；p 是全片唯一的进度量") + '</div>' +
-      '<div class="meta mono">1280 × 720 · 30 fps · 5.00 s</div>' +
+        ? "六种几何全部走完，翡翠完成态完整呈现"
+        : "六种几何依次揭示目标场景；p 是全片唯一的进度量") + '</div>' +
+      '<div class="meta mono">' + window.REEL.width + ' × ' + window.REEL.height + ' · ' + window.REEL.fps + ' fps · ' + window.REEL.duration.toFixed(2) + ' s</div>' +
       '<div class="titlebar"></div>' +
       (isFinal ? '<div class="badge">揭示完成 · 6 / 6</div>' : '');
     host.appendChild(h);
@@ -348,7 +365,7 @@
     for (var i = 0; i < NSEG; i++) {
       var s = document.createElement("div");
       s.className = "seg";
-      s.style.left = (i * SEGW) + "px";
+      s.style.left = (i * 184) + "px";
       var f = document.createElement("div");
       f.className = "fill";
       s.appendChild(f);
@@ -357,7 +374,7 @@
 
       var l = document.createElement("div");
       l.className = "lab";
-      l.style.left = (i * SEGW) + "px";
+      l.style.left = (i * 184) + "px";
       l.textContent = MASKS[i].cn;
       els.labels.appendChild(l);
       LABELS.push(l);
@@ -365,22 +382,25 @@
   })();
 
   var roCtx = els.ro.getContext("2d");
-  var MONO = '"Noto Sans Mono CJK SC", ui-monospace, monospace';
+  var MONO = '"SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "PingFang SC", "Microsoft YaHei UI", "Noto Sans Mono CJK SC", ui-monospace, monospace';
 
   /* 每帧变化的读数只画进 canvas：DOM 文本每帧改字会在高负载下触发字形栅格化 1/255 抖动
      （PATTERNS §6.1）。这里一个 textContent= 都没有。 */
   function drawReadout(state, idx, pe) {
     var c = roCtx;
-    c.clearRect(0, 0, 260, 16);
-    c.font = "13px " + MONO;
+    c.setTransform(2, 0, 0, 2, 0, 0);
+    c.clearRect(0, 0, 268, 18);
+    c.font = "600 12px " + MONO;
     c.textBaseline = "middle";
-    c.fillStyle = state === "DONE" ? "#4fd1c5" : "#9fb2c4";
+    c.fillStyle = state === "DONE" ? "#34d399" : "#7c8cff";
     c.textAlign = "left";
-    c.fillText(state, 0, 8);
-    c.fillStyle = "#7f93a8";
-    c.fillText("0" + (idx + 1) + "/06", 96, 8);
+    c.fillText(state, 0, 9);
+    c.font = "500 12px " + MONO;
+    c.fillStyle = "#9aa2b0";
+    c.fillText("0" + (idx + 1) + "/06", 104, 9);
     c.textAlign = "right";
-    c.fillText("p " + pe.toFixed(2), 260, 8);
+    c.fillStyle = "#d4dae4";
+    c.fillText("p " + pe.toFixed(2), 268, 9);
   }
 
   /* 遮罩描述写进元素：同一帧每个属性只写一次；mask 字符串做记忆化，避免每帧重解析 226KB dataURL */
@@ -429,9 +449,9 @@
     var state = t >= T_END ? "DONE" : (t < LEAD ? "READY" : "REVEALING");
     for (var k = 0; k < NSEG; k++) {
       var f = k < seg ? 1 : (k === seg ? pe : 0);
-      FILLS[k].style.width = (181 * f).toFixed(2) + "px";
-      FILLS[k].style.background = k === seg ? "#4fd1c5" : "#3f7f8c";
-      LABELS[k].style.color = k === seg ? "#eaf1f8" : (k < seg ? "#7f93a8" : "#55697f");
+      FILLS[k].style.width = (179 * f).toFixed(2) + "px";
+      FILLS[k].style.background = k === seg ? (state === "DONE" ? "#34d399" : "#7c8cff") : "#2fd496";
+      LABELS[k].style.color = k === seg ? "#f5f5f7" : (k < seg ? "#9aa2b0" : "#5e6573");
     }
     drawReadout(state, seg, pe);
   };

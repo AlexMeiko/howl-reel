@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 28 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 15 个颜色（Warm Alabaster 舞台 + Obsidian 正面 + Pure White 背面），是演示这套机制时搭的一套配色。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -8,51 +8,62 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<title>特效 09 · 3D 卡片翻转 · 主方案（真 3D + 角度驱动可见性）</title>
+<title>3D 卡片翻转 · 主方案（真 3D + 角度驱动可见性）</title>
 <script>
-  window.REEL = { duration: 5, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; background: #dedbd3; }
+  html, body { margin: 0; background: #f5f5f3; }
   .stage {
     position: relative;
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: radial-gradient(118% 132% at 50% 34%, #faf8f3 0%, #f1efe8 44%, #e3e0d7 78%, #d9d5cb 100%);
-    color: #1a2b33;
-    font-family: "Noto Sans CJK SC", system-ui, sans-serif;
+    background: #f5f5f3;
+    color: #111214;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
   }
-  .mono { font-family: "Noto Sans Mono CJK SC", monospace; font-variant-numeric: tabular-nums; }
+  .mono {
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
 
   /* ---------- 页眉 / 页脚 ---------- */
-  .head { position: absolute; left: 64px; top: 62px; }
-  .h-title { font-size: 40px; line-height: 1; letter-spacing: .02em; color: #16262e; }
-  .h-sub { margin-top: 12px; font-size: 19px; letter-spacing: .10em; color: #63757d; }
-  .foot { position: absolute; left: 64px; top: 654px; font-size: 17px; letter-spacing: .08em; color: #7d8b92; }
+  .head { position: absolute; left: 64px; top: 56px; }
+  .h-title { font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -.015em; color: #111214; }
+  .h-sub { margin-top: 10px; font-size: 16px; letter-spacing: .04em; color: #6b7078; }
+  .foot { position: absolute; left: 64px; top: 654px; font-size: 14px; letter-spacing: .06em; color: #8c919e; }
 
   /* ---------- 右上角仪表：面指示 + 角度读数（全部由 deg 派生） ---------- */
-  .instr { position: absolute; right: 64px; top: 62px; width: 192px; }
-  .i-cap { text-align: right; font-size: 15px; letter-spacing: .20em; color: #6d7d85; }
-  .gauge { position: relative; height: 36px; margin-top: 10px; }
-  .g-lab { position: absolute; top: 0; width: 64px; text-align: center; font-size: 18px; letter-spacing: .06em; color: #16262e; }
+  .instr { position: absolute; right: 64px; top: 56px; width: 192px; }
+  .i-cap {
+    text-align: right; font-size: 12px; font-weight: 600; letter-spacing: .18em; color: #6b7078;
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+  }
+  .gauge { position: relative; height: 34px; margin-top: 10px; }
+  .g-lab { position: absolute; top: 0; width: 64px; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .04em; color: #111214; }
   .g-lab.l0 { left: 0; } .g-lab.l1 { left: 64px; } .g-lab.l2 { left: 128px; }
-  .g-rail { position: absolute; left: 0; top: 27px; width: 192px; height: 3px; background: rgba(26,43,51,.15); }
-  .g-pin { position: absolute; left: 0; top: 26px; width: 64px; height: 5px; background: #c2410c; }
-  .i-deg { display: flex; justify-content: flex-end; align-items: flex-start; margin-top: 14px; }
+  .g-rail { position: absolute; left: 0; top: 26px; width: 192px; height: 3px; border-radius: 999px; background: rgba(15,17,21,0.10); }
+  .g-pin { position: absolute; left: 0; top: 25.5px; width: 64px; height: 4px; border-radius: 999px; background: #4f46e5; }
+  .i-deg { display: flex; justify-content: flex-end; align-items: flex-start; margin-top: 12px; }
   .wheel { position: relative; overflow: hidden; height: 44px; }
-  .w-sign { width: 18px; } .w-d { width: 30px; }
+  .w-sign { width: 14px; } .w-d { width: 20px; }
   .w-strip { position: absolute; left: 0; top: 0; width: 100%; }
-  .w-cell { display: block; height: 44px; line-height: 44px; text-align: center; font-size: 34px; color: #16262e; }
-  .i-unit { margin-left: 3px; font-size: 22px; line-height: 44px; color: #6d7d85; }
+  .w-cell {
+    display: block; height: 44px; line-height: 44px; text-align: center;
+    font-size: 32px; font-weight: 600; color: #111214;
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono CJK SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+  }
+  .i-unit { margin-left: 2px; font-size: 20px; font-weight: 500; line-height: 44px; color: #6b7078; }
 
   /* ---------- 舞台：透视 + 卡片 ---------- */
   .scene { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; perspective: 1400px; }
   /* 投影是独立元素，不是 .card 上的 filter：filter 是 group 属性，会把 preserve-3d 压平（见 README 踩坑 1） */
   .shadow {
     position: absolute; left: 50%; top: 50%; width: 660px; height: 420px;
-    margin: -210px 0 0 -330px; z-index: 0;
-    background: radial-gradient(closest-side, rgba(22,38,46,.42) 0%, rgba(22,38,46,.24) 40%, rgba(22,38,46,.08) 68%, rgba(22,38,46,0) 100%);
+    margin: -194px 0 0 -330px; z-index: 0;
+    background: radial-gradient(closest-side, rgba(15,17,21,0.28) 0%, rgba(15,17,21,0.14) 42%, rgba(15,17,21,0.04) 70%, rgba(15,17,21,0) 100%);
   }
   .card {
     position: absolute; left: 50%; top: 50%; width: 560px; height: 340px;
@@ -61,56 +72,87 @@
   }
   .face {
     position: absolute; left: 0; top: 0; width: 560px; height: 340px;
-    box-sizing: border-box; border-radius: 8px;
+    box-sizing: border-box; border-radius: 20px;
     backface-visibility: hidden; -webkit-backface-visibility: hidden;
   }
-  .front { transform: translateZ(8px); background: #ffffff; border: 1px solid rgba(26,43,51,.14); }
+  .front {
+    transform: translateZ(8px);
+    background: #111214;
+    border: 1px solid rgba(255,255,255,0.09);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.10);
+    color: #f5f5f7;
+  }
   .back {
     transform: rotateY(180deg) translateZ(8px);
-    background: linear-gradient(158deg, #1e313b 0%, #16262e 62%, #122029 100%);
-    border: 1px solid rgba(255,255,255,.12);
-    color: #f2efe8;
+    background: #ffffff;
+    border: 1px solid rgba(15,17,21,0.09);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.85);
+    color: #111214;
   }
   /* 卡片厚度：两条 16px 侧棱，绕 Y 转 90°，让 90° 附近看到的是「边」而不是空白 */
   .edge {
-    position: absolute; left: 50%; top: 0; width: 16px; height: 340px; margin-left: -8px;
-    background: linear-gradient(90deg, #c6c0b3 0%, #f4f1e9 48%, #b3ada0 100%);
+    position: absolute; left: 50%; top: 16px; width: 16px; height: 308px; margin-left: -8px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #1b1d23 0%, #9ca3af 50%, #e5e7eb 100%);
     backface-visibility: hidden; -webkit-backface-visibility: hidden;
   }
   .edge-l { transform: translateX(-272px) rotateY(-90deg); }
   .edge-r { transform: translateX(272px) rotateY(90deg); }
 
-  /* ---------- 正面内容 ---------- */
-  .f-body { position: absolute; left: 0; top: 0; width: 560px; height: 340px; box-sizing: border-box;
-            padding: 30px 34px 28px; display: flex; flex-direction: column; }
-  .f-kicker { font-size: 18px; letter-spacing: .14em; color: #5f7580; }
-  .f-metric { margin-top: 26px; display: flex; align-items: baseline; }
-  .f-num { font-size: 96px; line-height: 1; letter-spacing: -.01em; color: #16262e; }
-  .f-unit { margin-left: 14px; font-size: 24px; color: #5f7580; }
-  .f-rule { margin-top: auto; height: 1px; background: rgba(26,43,51,.16); }
-  .f-foot { margin-top: 16px; display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; }
-  .f-delta { color: #c2410c; letter-spacing: .04em; }
-  .f-src { color: #7b8b93; }
+  /* ---------- 正面内容（Obsidian Dark + Indigo Accent） ---------- */
+  .f-body {
+    position: absolute; left: 0; top: 0; width: 560px; height: 340px; box-sizing: border-box;
+    padding: 32px 36px 28px; display: flex; flex-direction: column;
+  }
+  .f-kicker {
+    display: flex; align-items: center; gap: 9px;
+    font-size: 15px; font-weight: 500; letter-spacing: .10em; color: #8c919e;
+  }
+  .f-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: #7c8cff;
+    box-shadow: 0 0 10px rgba(124,140,255,0.7);
+  }
+  .f-metric { margin-top: 28px; display: flex; align-items: baseline; }
+  .f-num {
+    font-size: 92px; font-weight: 700; line-height: 1; letter-spacing: -.03em; color: #f5f5f7;
+    font-variant-numeric: tabular-nums;
+  }
+  .f-unit { margin-left: 14px; font-size: 22px; font-weight: 500; color: #8c919e; }
+  .f-rule { margin-top: auto; height: 1px; background: rgba(255,255,255,0.10); }
+  .f-foot { margin-top: 16px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+  .f-delta {
+    color: #7c8cff; font-weight: 600; letter-spacing: .03em;
+    padding: 4px 12px; border-radius: 999px;
+    background: rgba(124,140,255,0.12);
+    border: 1px solid rgba(124,140,255,0.24);
+  }
+  .f-src { color: #6b7078; letter-spacing: .02em; }
 
-  /* ---------- 背面内容 ---------- */
-  .b-body { position: absolute; left: 0; top: 0; width: 560px; height: 340px; box-sizing: border-box;
-            padding: 30px 34px 28px; display: flex; flex-direction: column; }
+  /* ---------- 背面内容（Pure White + Emerald Accent） ---------- */
+  .b-body {
+    position: absolute; left: 0; top: 0; width: 560px; height: 340px; box-sizing: border-box;
+    padding: 30px 34px 28px; display: flex; flex-direction: column;
+  }
   .b-head { display: flex; justify-content: space-between; align-items: baseline; }
-  .b-title { font-size: 24px; letter-spacing: .06em; color: #f4f2ec; }
-  .b-total { font-size: 17px; letter-spacing: .04em; color: #93a7b1; }
+  .b-title { font-size: 22px; font-weight: 700; letter-spacing: .02em; color: #111214; }
+  .b-total { font-size: 15px; letter-spacing: .03em; color: #6b7078; }
   .b-rows { margin-top: 12px; flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-between; }
   .b-row { display: flex; align-items: center; height: 44px; }
-  .b-lab { width: 46px; font-size: 19px; letter-spacing: .04em; color: #a9bac2; }
-  .b-track { flex: 1 1 auto; margin: 0 14px; height: 12px; border-radius: 3px;
-             background: rgba(255,255,255,.10); overflow: hidden; }
-  .b-bar { display: block; height: 12px; width: 0; border-radius: 3px;
-           background: linear-gradient(90deg, #a8481a 0%, #f08a4b 100%); }
-  .b-val { width: 58px; text-align: right; font-size: 20px; color: #e8ecEE; }
-  .b-row.sum { border-top: 1px solid rgba(255,255,255,.10); height: 52px; }
-  .b-row.sum .b-lab { color: #f0b183; }
-  .b-row.sum .b-val { color: #f0b183; }
-  .b-row.sum .b-track { background: rgba(255,255,255,.16); }
-  .b-row.sum .b-bar { background: linear-gradient(90deg, #c2410c 0%, #ffb27a 100%); }
+  .b-lab { width: 46px; font-size: 17px; font-weight: 500; letter-spacing: .02em; color: #4b5059; }
+  .b-track {
+    flex: 1 1 auto; margin: 0 14px; height: 10px; border-radius: 999px;
+    background: rgba(15,17,21,0.06); overflow: hidden;
+  }
+  .b-bar {
+    display: block; height: 10px; width: 0; border-radius: 999px;
+    background: linear-gradient(90deg, #0b8a55 0%, #0fa968 100%);
+  }
+  .b-val { width: 58px; text-align: right; font-size: 17px; font-weight: 600; color: #111214; }
+  .b-row.sum { border-top: 1px solid rgba(15,17,21,0.08); height: 52px; }
+  .b-row.sum .b-lab { color: #0fa968; font-weight: 700; }
+  .b-row.sum .b-val { color: #0fa968; font-weight: 700; }
+  .b-row.sum .b-track { background: rgba(15,17,21,0.08); }
+  .b-row.sum .b-bar { background: linear-gradient(90deg, #0fa968 0%, #2fd496 100%); }
 </style>
 </head>
 <body>
@@ -118,7 +160,7 @@
 
   <div class="head">
     <div class="h-title">设备接入总览</div>
-    <div class="h-sub">翻转看构成 · 可见性由 rotateY 角度几何决定</div>
+    <div class="h-sub">翻转查看区域构成 · 空间角度实时联动</div>
   </div>
 
   <div class="instr">
@@ -146,8 +188,8 @@
       <div class="edge edge-r"></div>
       <div class="face front">
         <div class="f-body">
-          <div class="f-kicker">2024 Q3 · 全国设备接入</div>
-          <div class="f-metric"><span class="f-num mono">1,284</span><span class="f-unit">万台</span></div>
+          <div class="f-kicker"><span class="f-dot"></span>2024 Q3 · 全国设备接入</div>
+          <div class="f-metric"><span class="f-num">1,284</span><span class="f-unit">万台</span></div>
           <div class="f-rule"></div>
           <div class="f-foot"><span class="f-delta">较上季 +11.4%</span><span class="f-src">统计截至 09-30</span></div>
         </div>
@@ -166,7 +208,7 @@
     </div>
   </div>
 
-  <div class="foot">特效 09 · 3D 卡片翻转 · 正面 / 背面 / 背面补偿角全部由同一个 deg 派生</div>
+  <div class="foot">3D 空间翻转 · 正背双面与角度读数同源驱动</div>
 </div>
 
 <script>

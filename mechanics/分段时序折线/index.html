@@ -1,0 +1,425 @@
+<!doctype html>
+<!--
+  配色说明：本文件硬编码了 10 个颜色（暗场底 #0a0a0c + 四阶段克制语义色）。
+  配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
+  分类：A 类 —— 机制与配色无关 —— 改 PHASES 颜色数组与底色常量即可，机制一行不用动。
+  哪些会随明度变、哪些不会：见 ../THEMING.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>分段时序折线 · 现代视频首选机制（多阶段渐变洗色 + 同步时钟 + 单相机全景拉远）</title>
+<script>
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = { duration: 5.8, fps: (q > 0 && q <= 60) ? Math.round(q) : 60, width: 1280, height: 720 };
+  })();
+</script>
+<style>
+  html, body { margin: 0; background: #0a0a0c; }
+  .stage {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0a0a0c;
+    color: #f5f5f7;
+    font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 顶部区域：左标题裁切槽 + 右同步时钟（Canvas 绘制，杜绝逐帧 DOM 字形抖动） */
+  .top-bar {
+    position: absolute;
+    left: 112px;
+    top: 86px;
+    width: 1056px;
+    height: 92px;
+  }
+  .headline-slot {
+    position: relative;
+    width: 780px;
+    height: 68px;
+    overflow: hidden;
+  }
+  .headline {
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 68px;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+  .clock-box {
+    position: absolute;
+    right: 0;
+    top: 4px;
+    width: 180px;
+    height: 80px;
+  }
+  #clockCanvas {
+    display: block;
+    width: 180px;
+    height: 80px;
+  }
+
+  /* 单相机容器：从局部特写平滑拉远到完整四阶段全景 */
+  .cam-wrap {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1280px;
+    height: 720px;
+    transform-origin: 0 0;
+  }
+  #chartCanvas {
+    position: absolute;
+    left: 112px;
+    top: 224px;
+    width: 1080px;
+    height: 332px;
+    display: block;
+  }
+
+  /* 底部四阶段标签栏（与四列严格等宽对齐） */
+  .phase-row {
+    position: absolute;
+    left: 112px;
+    top: 572px;
+    width: 1056px;
+    height: 66px;
+    display: flex;
+  }
+  .phase-item {
+    width: 264px;
+    box-sizing: border-box;
+    padding-left: 2px;
+  }
+  .phase-name {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 28px;
+  }
+  .phase-time {
+    margin-top: 4px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    color: rgba(245, 245, 247, 0.42);
+  }
+
+  /* 0.0-0.4s 冷开场光点 */
+  .intro-dot {
+    position: absolute;
+    left: 640px;
+    top: 360px;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 0 0 14px rgba(255, 255, 255, 0.08);
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="intro-dot" id="introDot"></div>
+
+  <div class="cam-wrap" id="camWrap">
+    <canvas id="chartCanvas" width="2160" height="664"></canvas>
+    <div class="phase-row" id="phaseRow"></div>
+  </div>
+
+  <div class="top-bar" id="topBar">
+    <div class="headline-slot">
+      <div class="headline" id="h1">坐标轴展开，折线面积驱动。</div>
+      <div class="headline" id="h2">X/Y 延伸、曲线与填充逐帧同步。</div>
+    </div>
+    <div class="clock-box">
+      <canvas id="clockCanvas" width="360" height="160"></canvas>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  function clamp(x, a, b) { return x < a ? a : (x > b ? b : x); }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function span(t, a, b) {
+    if (!(b > a)) return t >= b ? 1 : 0;
+    return clamp((t - a) / (b - a), 0, 1);
+  }
+  function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
+  function cubicInOut(u) {
+    u = clamp(u, 0, 1);
+    return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  }
+
+  /* 折线面积图主色一键切换：默认 "green" 翡翠绿，改为 "red" 即切换珊瑚红（亦支持 ?tone=red 预览） */
+  var CHART_TONE = (typeof location !== "undefined" && new URLSearchParams(location.search).get("tone") === "red") ? "red" : "green";
+  var TONE = CHART_TONE === "red"
+    ? { line: "#ee6a5e", rgb: "238,106,94" }
+    : { line: "#2fd496", rgb: "47,212,150" };
+
+  /* 四阶段定义（唯一真值源：颜色、起止刻度、标签） */
+  var PHASES = [
+    { name: "时间原语", range: "单段 · 错峰 · 弹簧", color: TONE.line, rgb: TONE.rgb, min0: 0,   min1: 180 },
+    { name: "交互变形", range: "胶囊 · 光标 · 浮层", color: TONE.line, rgb: TONE.rgb, min0: 180, min1: 360 },
+    { name: "图表切换", range: "柱体 · 曲线 · Tab",  color: TONE.line, rgb: TONE.rgb, min0: 360, min1: 540 },
+    { name: "看板收束", range: "Bento · 极性 · 标版", color: TONE.line, rgb: TONE.rgb, min0: 540, min1: 720 }
+  ];
+
+  /* 确定性 81 点时序曲线（[0..1] 归一化高度，0=底 1=顶），对应四个阶段 */
+  var SERIES = [
+    0.34, 0.35, 0.33, 0.34, 0.37, 0.35, 0.32, 0.31, 0.34, 0.35,
+    0.37, 0.36, 0.39, 0.42, 0.40, 0.37, 0.38, 0.35, 0.33, 0.35,
+    0.34, 0.32, 0.30, 0.27, 0.29, 0.28, 0.25, 0.27, 0.30, 0.29,
+    0.31, 0.32, 0.30, 0.28, 0.31, 0.35, 0.36, 0.39, 0.37, 0.41,
+    0.39, 0.35, 0.32, 0.27, 0.30, 0.34, 0.39, 0.35, 0.33, 0.38,
+    0.45, 0.51, 0.57, 0.62, 0.69, 0.74, 0.78, 0.82, 0.84, 0.86,
+    0.85, 0.88, 0.89, 0.88, 0.85, 0.83, 0.84, 0.81, 0.79, 0.80,
+    0.77, 0.74, 0.72, 0.69, 0.66, 0.67, 0.64, 0.61, 0.59, 0.58, 0.57
+  ];
+
+  /* 构建底部 4 个阶段 DOM 节点 */
+  var phaseRow = document.getElementById("phaseRow");
+  var phaseEls = [];
+  for (var i = 0; i < PHASES.length; i++) {
+    var d = document.createElement("div");
+    d.className = "phase-item";
+    d.innerHTML =
+      '<div class="phase-name">' + PHASES[i].name + '</div>' +
+      '<div class="phase-time">' + PHASES[i].range + '</div>';
+    phaseRow.appendChild(d);
+    phaseEls.push({
+      wrap: d,
+      name: d.querySelector(".phase-name"),
+      time: d.querySelector(".phase-time")
+    });
+  }
+
+  var chartCanvas = document.getElementById("chartCanvas");
+  var ctx = chartCanvas.getContext("2d");
+  var clockCanvas = document.getElementById("clockCanvas");
+  var cctx = clockCanvas.getContext("2d");
+
+  var elCam = document.getElementById("camWrap");
+  var elTop = document.getElementById("topBar");
+  var elDot = document.getElementById("introDot");
+  var elH1  = document.getElementById("h1");
+  var elH2  = document.getElementById("h2");
+
+  var CW = 1080, CH = 332, DPR = 2;
+  var OX = 46, OY = 294, TOP_Y = 22, PLOT_W = 984, PLOT_H = OY - TOP_Y;
+  var UI_FONT = '"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+  var MONO_FONT = '"SF Mono", "Cascadia Mono", "Consolas", "Microsoft YaHei UI", ui-monospace, monospace';
+
+  function fmtHHMM(mins) {
+    var m = ((Math.round(mins) % 1440) + 1440) % 1440;
+    var hh = Math.floor(m / 60);
+    var mm = m % 60;
+    return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+  }
+
+  function ptY(v) {
+    return OY - v * (PLOT_H - 22);
+  }
+
+  function seriesY(u) {
+    var pos = clamp(u, 0, 1) * (SERIES.length - 1);
+    var i0 = Math.floor(pos);
+    var i1 = Math.min(SERIES.length - 1, i0 + 1);
+    return ptY(lerp(SERIES[i0], SERIES[i1], pos - i0));
+  }
+
+  function clockMinutesAt(u) {
+    var segF = clamp(u, 0, 1) * 4;
+    var idx = Math.min(3, Math.floor(segF));
+    var local = segF - idx;
+    if (u >= 1) return PHASES[3].min1;
+    return lerp(PHASES[idx].min0, PHASES[idx].min1, local);
+  }
+
+  function drawClock(mins, alpha) {
+    cctx.save();
+    cctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    cctx.clearRect(0, 0, 180, 80);
+    cctx.globalAlpha = clamp(alpha, 0, 1);
+    cctx.textAlign = "right";
+    cctx.fillStyle = "#f5f5f7";
+    cctx.font = '600 42px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+    cctx.fillText(fmtHHMM(mins), 178, 42);
+    cctx.fillStyle = "rgba(245,245,247,0.46)";
+    cctx.font = '500 13px "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
+    cctx.fillText("虚拟时间轴 · " + window.REEL.fps + "fps", 178, 66);
+    cctx.restore();
+  }
+
+  function drawChart(axisP, headU, chartAlpha) {
+    ctx.save();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, CW, CH);
+    if (chartAlpha <= 0.001) { ctx.restore(); return; }
+    ctx.globalAlpha = chartAlpha;
+
+    var xEnd = OX + (PLOT_W + 20) * axisP;
+    var yEnd = OY - (PLOT_H + 4) * axisP;
+
+    /* 1. 水平参考虚线 + Y 轴刻度（严格等 Y 箭头扫过后显现，0 刻度平齐原点） */
+    var yTicks = [[0, "0"], [0.5, "50"], [1.0, "100"]];
+    for (var yi = 0; yi < yTicks.length; yi++) {
+      var lv = yTicks[yi][0], ty = ptY(lv);
+      var yEn = lv === 0 ? clamp(axisP * 4, 0, 1) : clamp((ty - yEnd - 6) / 16, 0, 1);
+      if (yEn <= 0.005) continue;
+      if (lv > 0) {
+        ctx.strokeStyle = "rgba(255,255,255," + (0.07 * yEn).toFixed(4) + ")";
+        ctx.lineWidth = 1; ctx.setLineDash([4, 5]);
+        ctx.beginPath(); ctx.moveTo(OX + 1, ty); ctx.lineTo(OX + PLOT_W * axisP, ty); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = "rgba(245,245,247," + (0.48 * yEn).toFixed(4) + ")"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(OX - 6, ty); ctx.lineTo(OX, ty); ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(245,245,247," + (0.48 * yEn).toFixed(4) + ")";
+      ctx.textAlign = "right"; ctx.font = "500 12px " + UI_FONT;
+      ctx.fillText(yTicks[yi][1], OX - 10, ty + 4);
+    }
+
+    /* 2. X 轴刻度（严格等 X 箭头扫过后显现） */
+    var xMarks = ["00:00", "03:00", "06:00", "09:00", "12:00"];
+    for (var xi = 0; xi < xMarks.length; xi++) {
+      var xf = xi / (xMarks.length - 1), tx = OX + xf * PLOT_W;
+      var xEn = xi === 0 ? clamp(axisP * 4, 0, 1) : clamp((xEnd - tx - 6) / 12, 0, 1);
+      if (xEn <= 0.005) continue;
+      if (xi > 0) {
+        ctx.strokeStyle = "rgba(245,245,247," + (0.48 * xEn).toFixed(4) + ")"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(tx, OY); ctx.lineTo(tx, OY + 6); ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(245,245,247," + (0.48 * xEn).toFixed(4) + ")";
+      ctx.textAlign = xi === 0 ? "left" : (xi === xMarks.length - 1 ? "right" : "center");
+      ctx.font = "500 12px " + UI_FONT;
+      ctx.fillText(xMarks[xi], tx, OY + 22);
+    }
+
+    /* 3. 折线从 Y 轴出发绘制 + 折线到 X 轴渐变面积填充（严格在 XY 轴延伸完成后出现） */
+    if (headU > 0.001) {
+      var n = SERIES.length - 1;
+      var pos = headU * n, i0 = Math.floor(pos), i1 = Math.min(n, i0 + 1);
+      var headX = OX + headU * PLOT_W;
+      var hy = ptY(lerp(SERIES[i0], SERIES[i1], pos - i0));
+
+      var areaG = ctx.createLinearGradient(0, TOP_Y + 14, 0, OY);
+      areaG.addColorStop(0.0, "rgba(" + TONE.rgb + ",0.38)");
+      areaG.addColorStop(0.58, "rgba(" + TONE.rgb + ",0.14)");
+      areaG.addColorStop(1.0, "rgba(" + TONE.rgb + ",0.015)");
+      ctx.beginPath();
+      ctx.moveTo(OX, OY);
+      for (var k = 0; k <= i0; k++) ctx.lineTo(OX + (k / n) * PLOT_W, ptY(SERIES[k]));
+      ctx.lineTo(headX, hy);
+      ctx.lineTo(headX, OY);
+      ctx.closePath();
+      ctx.fillStyle = areaG;
+      ctx.fill();
+
+      ctx.beginPath();
+      for (var k = 0; k <= i0; k++) {
+        var px = OX + (k / n) * PLOT_W, py = ptY(SERIES[k]);
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.lineTo(headX, hy);
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.strokeStyle = "rgba(" + TONE.rgb + ",0.22)"; ctx.lineWidth = 8; ctx.stroke();
+      ctx.strokeStyle = TONE.line; ctx.lineWidth = 3.2; ctx.stroke();
+
+      /* 垂直投影虚线 + 领跑高亮光点 */
+      ctx.strokeStyle = "rgba(" + TONE.rgb + ",0.42)"; ctx.lineWidth = 1.2; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(headX, hy + 6); ctx.lineTo(headX, OY); ctx.stroke(); ctx.setLineDash([]);
+
+      var glow = ctx.createRadialGradient(headX, hy, 2, headX, hy, 18);
+      glow.addColorStop(0, "rgba(" + TONE.rgb + ",0.52)");
+      glow.addColorStop(1, "rgba(" + TONE.rgb + ",0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(headX, hy, 18, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = "#ffffff"; ctx.strokeStyle = TONE.line; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(headX, hy, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    /* 4. X / Y 坐标轴从原点快速延伸 + 箭头 + 原点 */
+    ctx.strokeStyle = "rgba(245,245,247,0.80)"; ctx.lineWidth = 2; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(OX, OY); ctx.lineTo(xEnd, OY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(OX, OY); ctx.lineTo(OX, yEnd); ctx.stroke();
+    if (axisP > 0.14) {
+      ctx.beginPath(); ctx.moveTo(xEnd - 8, OY - 4.5); ctx.lineTo(xEnd, OY); ctx.lineTo(xEnd - 8, OY + 4.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(OX - 4.5, yEnd + 8); ctx.lineTo(OX, yEnd); ctx.lineTo(OX + 4.5, yEnd + 8); ctx.stroke();
+    }
+    var lblA = span(axisP, 0.72, 1.0);
+    if (lblA > 0.01) {
+      ctx.fillStyle = "rgba(245,245,247," + (0.64 * lblA).toFixed(3) + ")";
+      ctx.font = "700 12px " + MONO_FONT; ctx.textAlign = "left";
+      ctx.fillText("Y", OX + 10, yEnd + 9);
+      ctx.fillText("X", xEnd + 7, OY + 4);
+    }
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(OX, OY, 3.6 * clamp(axisP * 4, 0, 1), 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+  }
+
+  window.reelDraw = function (t) {
+    /* 0.00-0.42: 冷开场呼吸点，平滑过渡到坐标轴展开 */
+    var introOut = span(t, 0.24, 0.48);
+    var dotPulse = 1 + 0.14 * Math.sin(t * 7.5);
+    elDot.style.opacity = (1 - introOut).toFixed(4);
+    elDot.style.transform = "scale(" + (dotPulse * (1 - 0.3 * introOut)).toFixed(4) + ")";
+
+    /* 阶段一：0.36-1.02s 原点快速延伸 X/Y 轴；阶段二：1.06-4.98s 折线从 Y 轴出发绘制并填充到 X 轴 */
+    var axisP = quintOut(span(t, 0.36, 1.02));
+    var headU = span(t, 1.06, 4.98);
+    var chartAlpha = quintOut(span(t, 0.32, 0.56));
+    var topAlpha = quintOut(span(t, 0.42, 0.85));
+
+    /* 单相机：轻度推近聚焦坐标系，随折线推进平滑拉远至 1.0 全景 */
+    var camPull = cubicInOut(span(t, 1.00, 3.30));
+    var scale = lerp(1.06, 1.0, camPull);
+    var tx = lerp(-12, 0, camPull);
+    var ty = lerp(-18, 0, camPull);
+    elCam.style.transform =
+      "translate3d(" + tx.toFixed(2) + "px," + ty.toFixed(2) + "px,0) scale(" + scale.toFixed(4) + ")";
+    elCam.style.opacity = chartAlpha.toFixed(4);
+
+    drawChart(axisP, headU, chartAlpha);
+    drawClock(clockMinutesAt(headU), topAlpha);
+
+    /* 顶部标题裁切入场 + 2.85s 换句 */
+    elTop.style.opacity = "1";
+    var h1In  = quintOut(span(t, 0.46, 1.05));
+    var swOut = cubicInOut(span(t, 2.75, 3.22));
+    var h2In  = quintOut(span(t, 2.92, 3.55));
+
+    elH1.style.transform = "translate3d(0," + (lerp(112, 0, h1In) - lerp(0, 115, swOut)).toFixed(2) + "%,0)";
+    elH1.style.opacity = (clamp(span(t, 0.46, 0.74), 0, 1) * (1 - span(t, 2.85, 3.16))).toFixed(4);
+
+    elH2.style.transform = "translate3d(0," + lerp(112, 0, h2In).toFixed(2) + "%,0)";
+    elH2.style.opacity = clamp(span(t, 2.92, 3.24), 0, 1).toFixed(4);
+
+    /* 底部 4 个阶段标签：随 headU 进入点亮对应语义色，未到时隐身 */
+    for (var p = 0; p < 4; p++) {
+      var pStart = p === 0 ? 0.001 : p * 0.25 - 0.01;
+      var appear = quintOut(span(headU, pStart, pStart + 0.07));
+      var active = headU >= p * 0.25 && (p === 3 || headU < (p + 1) * 0.25 + 0.02);
+      phaseEls[p].wrap.style.opacity = (appear * (active ? 1.0 : 0.72)).toFixed(4);
+      phaseEls[p].wrap.style.transform = "translate3d(0," + lerp(10, 0, appear).toFixed(2) + "px,0)";
+      phaseEls[p].name.style.color = PHASES[p].color;
+    }
+  };
+
+  window.reelDraw(0);
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  配色说明：本文件硬编码了 19 个颜色，是演示这套机制时搭的一套配色。
+  配色说明：本文件硬编码了 18 个颜色，采用 2026 美术馆暖象牙纸面与朱砂印泥配色（#f7f5f0 → #efece4 纸面、#c8332b 朱砂印章、#16171a 炭黑排版）。
   配色由使用者按题材决定 —— 沿用或整套换掉都行，机制不受影响。
   分类：A 类 —— 机制与配色无关 —— 改颜色常量即可，机制一行不用动。
   哪些会随明度变、哪些不会：见 ../THEMING.md
@@ -10,43 +10,49 @@
 <meta charset="utf-8" />
 <title>印章盖下 · STAMP IMPACT</title>
 <script>
-  window.REEL = { duration: 5.0, fps: 30, width: 1280, height: 720 };
+  window.REEL = { duration: 5.0, fps: 60, width: 1280, height: 720 };
 </script>
 <style>
-  html, body { margin: 0; padding: 0; background: #cdc0a5; }
+  html, body { margin: 0; padding: 0; background: #efece4; }
   .stage {
     position: relative;
     width: 1280px;
     height: 720px;
     overflow: hidden;
-    background: radial-gradient(1240px 800px at 50% 30%, #efe8d7 0%, #e3d9c3 48%, #cbbda1 100%);
-    color: #33291d;
-    font-family: system-ui, "Noto Sans CJK SC", "Noto Sans Mono CJK SC", sans-serif;
+    background: radial-gradient(1240px 800px at 50% 30%, #f7f5f0 0%, #efece4 100%);
+    color: #16171a;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
   }
   .stage::after {
     content: ""; position: absolute; left: 0; top: 0; width: 1280px; height: 720px;
-    background-image: var(--grain); opacity: .42; pointer-events: none;
+    background-image: var(--grain); opacity: .24; pointer-events: none;
   }
   .world { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
 
   /* 纸张：整张公文纸 */
   .sheet {
     position: absolute; left: 92px; top: 60px; width: 1096px; height: 600px;
-    background-color: #fcf8ee;
+    background-color: #fdfcfa;
     background-image: var(--paper);
-    box-shadow: 0 22px 52px rgba(74,58,32,.26), 0 1px 0 rgba(255,255,255,.9) inset,
-                0 0 0 1px rgba(146,126,90,.30);
+    border-radius: 6px;
+    box-shadow: 0 20px 50px rgba(22, 23, 26, .08), 0 4px 12px rgba(22, 23, 26, .04),
+                0 1px 0 rgba(255, 255, 255, .92) inset,
+                0 0 0 1px rgba(22, 23, 26, .07);
     transform-origin: 780px 370px;
   }
-  .doc { position: absolute; left: 64px; top: 54px; width: 660px; }
-  .doc .t1 { font-size: 34px; font-weight: 800; letter-spacing: .10em; color: #33291d; line-height: 1; }
-  .doc .t2 { margin-top: 14px; font-family: "Noto Sans Mono CJK SC", monospace;
-             font-size: 12px; letter-spacing: .18em; color: #a08f6d; }
-  .rows { margin-top: 46px; }
+  .doc { position: absolute; left: 68px; top: 58px; width: 650px; }
+  .doc .t1 { font-size: 36px; font-weight: 800; letter-spacing: .06em; color: #16171a; line-height: 1; }
+  .doc .t2 { margin-top: 14px;
+             font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "PingFang SC", "Microsoft YaHei UI", "Noto Sans Mono CJK SC", ui-monospace, monospace;
+             font-variant-numeric: tabular-nums;
+             font-size: 12px; letter-spacing: .16em; color: #7c7e85; }
+  .rows { margin-top: 48px; }
   .row { display: flex; align-items: baseline; gap: 16px; height: 54px; }
-  .row .k { flex: 0 0 84px; font-size: 15px; letter-spacing: .22em; color: #9a8867; }
-  .row .v { flex: 0 0 auto; font-size: 18px; font-weight: 600; letter-spacing: .06em; color: #3d3223; }
-  .row .d { flex: 1 1 auto; height: 1px; border-bottom: 1px dashed #cdbb95; }
+  .row .k { flex: 0 0 76px; font-size: 14px; font-weight: 500; letter-spacing: .18em; color: #7c7e85; }
+  .row .v { flex: 0 0 auto; font-size: 18px; font-weight: 600; letter-spacing: .04em; color: #16171a; font-variant-numeric: tabular-nums; }
+  .row .d { flex: 1 1 auto; height: 1px; border-bottom: 1px dashed #d6d3cb; }
 
   /* 纸张受压高光（形变的光学代理） */
   .ripple { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; opacity: 0; }
@@ -55,8 +61,8 @@
   .shade {
     position: absolute; left: 720px; top: 280px; width: 300px; height: 300px;
     border-radius: 50%; opacity: 0;
-    background: radial-gradient(circle at 50% 50%, rgba(58,42,20,.88) 0 50%,
-                rgba(58,42,20,.42) 66%, rgba(58,42,20,0) 82%);
+    background: radial-gradient(circle at 50% 50%, rgba(22, 23, 26, .68) 0 50%,
+                rgba(22, 23, 26, .28) 66%, rgba(22, 23, 26, 0) 82%);
   }
   .fx { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
 
@@ -66,7 +72,7 @@
               filter: blur(7px); opacity: 0; }
   .bleed {
     position: absolute; left: 0; top: 0; width: 300px; height: 300px;
-    background: #b0282a;
+    background: #c8332b;
     -webkit-mask-image: var(--sealmask); mask-image: var(--sealmask);
     -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
     -webkit-mask-position: 50% 50%; mask-position: 50% 50%;
@@ -74,15 +80,15 @@
   .sealBox { position: absolute; left: 720px; top: 280px; width: 300px; height: 300px; }
   .ghost {
     position: absolute; left: 720px; top: 280px; width: 300px; height: 300px; opacity: 0;
-    background: #b0282a;
+    background: #c8332b;
     -webkit-mask-image: var(--sealmask); mask-image: var(--sealmask);
     -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
     -webkit-mask-position: 50% 50%; mask-position: 50% 50%;
   }
   .seal {
     position: absolute; left: 0; top: 0; width: 300px; height: 300px;
-    background: radial-gradient(circle at 43% 34%, #cb4432 0%, #b62c26 40%,
-                #a02120 68%, #8a1a1c 100%);
+    background: radial-gradient(circle at 43% 34%, #dc4338 0%, #c8332b 42%,
+                #b22822 72%, #9a201c 100%);
     -webkit-mask-image: var(--sealmask); mask-image: var(--sealmask);
     -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
     -webkit-mask-position: 50% 50%; mask-position: 50% 50%;
@@ -95,11 +101,11 @@
     <div class="sheet" id="sheet">
       <div class="doc">
         <div class="t1">印章盖下</div>
-        <div class="t2">FX-12 / STAMP IMPACT / T_IMPACT = 1.350s</div>
+        <div class="t2">STAMP IMPACT · VERMILION ARCHIVAL EDITION</div>
         <div class="rows">
-          <div class="row"><span class="k">编号</span><span class="v">REEL-FX-12</span><span class="d"></span></div>
+          <div class="row"><span class="k">编号</span><span class="v">NO. 2026-0411</span><span class="d"></span></div>
           <div class="row"><span class="k">日期</span><span class="v">2026.04.11</span><span class="d"></span></div>
-          <div class="row"><span class="k">经办</span><span class="v">特效组</span><span class="d"></span></div>
+          <div class="row"><span class="k">经办</span><span class="v">视觉特效组</span><span class="d"></span></div>
         </div>
       </div>
     </div>
@@ -155,8 +161,8 @@
       var y = hash(i * 7.71 + 2.53) * size;
       var a = hash(i * 3.19 + 5.07) * amax;
       var dark = hash(i * 5.51 + 8.23) < 0.62;
-      g.fillStyle = dark ? 'rgba(88,70,40,' + a.toFixed(4) + ')'
-                         : 'rgba(255,252,240,' + a.toFixed(4) + ')';
+      g.fillStyle = dark ? 'rgba(60,56,48,' + a.toFixed(4) + ')'
+                         : 'rgba(255,255,252,' + a.toFixed(4) + ')';
       var s = 1 + (hash(i * 9.13 + 4.41) < 0.18 ? 1 : 0);
       g.fillRect(Math.floor(x), Math.floor(y), s, s);
     }
@@ -192,7 +198,7 @@
     c.width = SSIZE; c.height = SSIZE;
     var g = c.getContext('2d');
     var cx = SSIZE / 2, cy = SSIZE / 2;
-    var CJK = '"Noto Sans CJK SC", "Noto Sans CJK JP", sans-serif';
+    var CJK = '"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif';
     g.fillStyle = '#fff'; g.strokeStyle = '#fff';
 
     g.lineWidth = SR * 0.072;
@@ -265,7 +271,7 @@
       if (uk <= 0 || uk >= 1) continue;
       var rr = IR + lerp(0, 190 + k * 130, easeOut(uk));
       ctx.globalAlpha = Math.pow(1 - uk, 1.7) * (k === 0 ? 0.85 : 0.44);
-      ctx.strokeStyle = '#b0282a';
+      ctx.strokeStyle = '#c8332b';
       ctx.lineWidth = lerp(11, 1.1, easeOut(uk));
       ctx.beginPath(); ctx.arc(IX, IY, rr, 0, TAU); ctx.stroke();
     }
@@ -285,7 +291,7 @@
       var x1 = IX + Math.cos(ang + bend) * (R_RING + L), y1 = IY + Math.sin(ang + bend) * (R_RING + L);
       var mrr = R_RING + L * 0.5;
       var mx = IX + Math.cos(ang + bend * 0.4) * mrr, my = IY + Math.sin(ang + bend * 0.4) * mrr;
-      ctx.strokeStyle = '#a32226';
+      ctx.strokeStyle = '#b82b24';
       ctx.globalAlpha = (0.50 - 0.22 * us) * Math.min(1, uf * 6);
       ctx.lineWidth = 1.5 - 0.4 * us;
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
@@ -298,7 +304,7 @@
       var rb = R_RING + 1 + hash(b * 5.3 + 2.9) * (3 + 9 * soak);
       var half = (0.045 + hash(b * 9.1 + 4.3) * 0.135) * (0.5 + 0.5 * soak);
       ctx.globalAlpha = (0.22 + 0.30 * hash(b * 7.9 + 1.3)) * Math.min(1, ub * 6) * (1 - 0.35 * us);
-      ctx.strokeStyle = '#a32226';
+      ctx.strokeStyle = '#b82b24';
       ctx.lineWidth = 2.2 + hash(b * 2.7 + 8.1) * 4.4;
       ctx.beginPath(); ctx.arc(IX, IY, rb, ab - half, ab + half); ctx.stroke();
     }
@@ -315,8 +321,8 @@
       var px = IX + Math.cos(a2) * (r0 + d);
       var py = IY + Math.sin(a2) * (r0 + d) * 0.82 + 52 * ui * ui;
       var sz = (1.5 + hash(i * 9.3 + 5.5) * 3.4) * (1 - ui * 0.5);
-      ctx.globalAlpha = Math.pow(1 - ui, 2) * 0.78;
-      ctx.fillStyle = (i % 3 === 0) ? '#8a6b45' : '#bfa87f';
+      ctx.globalAlpha = Math.pow(1 - ui, 2) * 0.72;
+      ctx.fillStyle = (i % 3 === 0) ? '#8e897f' : '#c7c2b6';
       ctx.beginPath(); ctx.arc(px, py, sz, 0, TAU); ctx.fill();
     }
 
@@ -342,13 +348,13 @@
       }
       ctx.closePath();
       ctx.globalAlpha = 0.075 * fade;
-      ctx.strokeStyle = '#b0282a';
+      ctx.strokeStyle = '#c8332b';
       ctx.lineWidth = 6;
       ctx.stroke();
       var wgd = ctx.createRadialGradient(IX, IY, wbase - 10, IX, IY, wbase + 92);
-      wgd.addColorStop(0, 'rgba(176,40,42,0)');
-      wgd.addColorStop(0.34, 'rgba(176,40,42,' + n3(0.085 * fade) + ')');
-      wgd.addColorStop(1, 'rgba(176,40,42,0)');
+      wgd.addColorStop(0, 'rgba(200,51,43,0)');
+      wgd.addColorStop(0.34, 'rgba(200,51,43,' + n3(0.085 * fade) + ')');
+      wgd.addColorStop(1, 'rgba(200,51,43,0)');
       ctx.globalAlpha = 1;
       ctx.fillStyle = wgd;
       ctx.fillRect(IX - wbase - 100, IY - wbase - 100, 2 * (wbase + 100), 2 * (wbase + 100));
@@ -358,9 +364,9 @@
     var fl = Math.exp(-u * 26) * (1 - span(t, T_IMPACT + 0.12, T_IMPACT + 0.2));
     if (fl > 0.004) {
       var gd = ctx.createRadialGradient(IX, IY, IR * 0.2, IX, IY, IR * 2.0);
-      gd.addColorStop(0, 'rgba(150,26,28,' + (0.30 * fl).toFixed(4) + ')');
-      gd.addColorStop(0.55, 'rgba(150,26,28,' + (0.10 * fl).toFixed(4) + ')');
-      gd.addColorStop(1, 'rgba(150,26,28,0)');
+      gd.addColorStop(0, 'rgba(184,43,36,' + (0.28 * fl).toFixed(4) + ')');
+      gd.addColorStop(0.55, 'rgba(184,43,36,' + (0.09 * fl).toFixed(4) + ')');
+      gd.addColorStop(1, 'rgba(184,43,36,0)');
       ctx.globalAlpha = 1; ctx.fillStyle = gd;
       ctx.fillRect(IX - IR * 2, IY - IR * 2, IR * 4, IR * 4);
     }
@@ -416,8 +422,8 @@
     if (ripP > 0 && ripP < 1) {
       var rrad = IR + lerp(0, 190, easeOut(ripP));
       ripple.style.background = 'radial-gradient(circle at ' + IX + 'px ' + IY + 'px, rgba(255,255,255,0) '
-        + n3(rrad - 26) + 'px, rgba(255,253,244,' + n3(0.55 * Math.pow(1 - ripP, 1.6)) + ') '
-        + n3(rrad) + 'px, rgba(120,98,62,' + n3(0.20 * Math.pow(1 - ripP, 2.2)) + ') '
+        + n3(rrad - 26) + 'px, rgba(255,254,250,' + n3(0.55 * Math.pow(1 - ripP, 1.6)) + ') '
+        + n3(rrad) + 'px, rgba(92,86,76,' + n3(0.16 * Math.pow(1 - ripP, 2.2)) + ') '
         + n3(rrad + 16) + 'px, rgba(255,255,255,0) ' + n3(rrad + 40) + 'px)';
       ripple.style.opacity = '1';
     } else {
