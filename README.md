@@ -10,6 +10,57 @@
 - **输出**：MP4，可带配音、字幕、全片进度条。
 - **谁在干活**：调用本技能的主模型自己写页面、自己截帧、自己看抽帧、自己改。控制面板只预览磁盘上的场景和导出进度，不调用模型。
 
+## 样片与预置展示（Examples & Presets）
+
+克隆仓库后执行一条命令，即可在浏览器控制面板中交互预览下方**全部实战样片与预置模板**（支持拖动时间轴、60fps 实时播放）：
+
+```bash
+node tools/panel.mjs --dir presets --port 8766
+```
+
+### 实战样片（`examples/`）
+
+<table>
+  <tr>
+    <td width="50%">
+      <a href="examples/howl-all-mechanics.html"><img src="docs/previews/howl-all-mechanics.jpg" alt="啸月 Howl 27 套动效全览" /></a><br/>
+      <strong><a href="examples/howl-all-mechanics.html">howl-all-mechanics.html</a></strong><br/>
+      全部 27 套精炼可 Seek 动效 60fps 混合快剪总览（4×2×2 + 4×1×2 + 1×3 三联）· <code>1280×720</code>（<code>--scale 1.5</code> 直出 1080P）· <code>22.3s</code>
+    </td>
+    <td width="50%">
+      <a href="examples/hesper-concept-l3.html"><img src="docs/previews/hesper-concept-l3.jpg" alt="Hesper L3 纯黑星海概念片" /></a><br/>
+      <strong><a href="examples/hesper-concept-l3.html">hesper-concept-l3.html</a></strong><br/>
+      Hesper L3 概念创意片 · 纯黑 <code>#000000</code> OLED 星海、3D 水晶晶格与三层金环 · 原生 <code>1920×1080 · 60fps · 20s</code>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="examples/howl-concept-l3.html"><img src="docs/previews/howl-concept-l3.jpg" alt="啸月 Howl L3 纯白转纯黑月蚀概念片" /></a><br/>
+      <strong><a href="examples/howl-concept-l3.html">howl-concept-l3.html</a></strong><br/>
+      啸月 · Howl L3 概念片 · 纯白 <code>#FFFFFF</code> 测时工坊 → 实时圆形月蚀反转纯黑 <code>#000000</code> 声浪 · 原生 <code>1920×1080 · 60fps · 19.6s</code>
+    </td>
+    <td width="50%">
+      <a href="presets/modern-launch/template-adaptive.html"><img src="docs/previews/template-adaptive.jpg" alt="任意画幅自适应发布模板" /></a><br/>
+      <strong><a href="presets/modern-launch/template-adaptive.html">template-adaptive.html</a></strong><br/>
+      通用发布 / 任意偶数画幅自适应模板（16:9 / 21:9 / 1:1 / 3:4 / 9:16 改宽高自动重排）· 原生 <code>1920×1080 · 60fps · 12s</code>
+    </td>
+  </tr>
+</table>
+
+| 分类 | 文件 | 说明 | 规格 |
+|---|---|---|---|
+| 实战样片 | [examples/howl-all-mechanics.html](examples/howl-all-mechanics.html) | 全部 27 套可 Seek 动效 60fps 混合快剪全览（含「生活就像海洋」终场） | 1280×720（`--scale 1.5` 1080P）· 60fps · 22.3s |
+| 实战样片 | [examples/hesper-concept-l3.html](examples/hesper-concept-l3.html) | Hesper L3 概念片（纯黑 `#000000` 星海 · 一镜到底形变与去色带） | 原生 1920×1080 · 60fps · 20s |
+| 实战样片 | [examples/howl-concept-l3.html](examples/howl-concept-l3.html) | 啸月 · Howl L3 概念片（纯白 `#FFFFFF` → 纯黑 `#000000` 实时月蚀反转） | 原生 1920×1080 · 60fps · 19.6s |
+| 契约骨架 | [examples/contract.html](examples/contract.html) | 最小 `window.REEL` 契约参考（只抄结构不抄皮肤） | 极简骨架 |
+| 预置模板 | [presets/modern-launch/template-adaptive.html](presets/modern-launch/template-adaptive.html) | 通用发布 / 任意画幅自适应模板（原点延伸折线 + Bento + 三句终场） | 原生 1920×1080 · 任意偶数宽高 · 60fps · 12s |
+| 预置模板 | [presets/modern-launch/template-explainer.html](presets/modern-launch/template-explainer.html) | 现代科普 / 数据讲解模板（内置 `reel.cue()` 配音接入范例） | 1280×720（`--scale 1.5` 1080P）· 60fps · 12s |
+| 预置模板 | [presets/modern-launch/template-concept.html](presets/modern-launch/template-concept.html) | L3 概念创意工艺模板（参考形变、光束与去色带，题材与底色按需重造） | 原生 1920×1080 · 60fps · 20s |
+| 预置模板 | [presets/modern-launch/template-showcase.html](presets/modern-launch/template-showcase.html) | 27 套特效 60fps 混合快剪总览模板 | 1280×720（`--scale 1.5` 1080P）· 60fps · 22.3s |
+| 静帧封面 | [presets/modern-launch/cover-16x9.html](presets/modern-launch/cover-16x9.html) / [cover-3x4.html](presets/modern-launch/cover-3x4.html) | 16:9（B 站 / YouTube）与 3:4（抖音 / 小红书）配套静帧封面 | 1920×1080 / 1080×1440 · 静帧 |
+
+> 完整 27 套原子动效机制索引（含 `鼠标点击变焦`、`前后对比滑块`、`代码演进聚光`、`文本荧光标注`、`3D透视分层` 等 11 套现代首选机制）见 [mechanics/INDEX.md](mechanics/INDEX.md)，设计令牌与缓动原语见 [presets/README.md](presets/README.md)。
+
 ## 流程（核心）
 
 ```
@@ -82,8 +133,8 @@ node tools/mux.mjs --video reel-out/scene.mp4 --audio reel-out/voice.wav --out r
 # voice.wav = 整轨配音：逐句音频按 timeline 拼成，或外部给的录音
 # 混流会收成单声道、48 kHz，并归一到 -18.7 LUFS。要对齐别的成片用 --lufs
 
-# 成片终检：含各段衔接点
-node tools/capture.mjs --from-mp4 reel-out/scene.mp4 --qa-dir reel-out/scene-qa --qa-at 0,19.5,40
+# 成片终检：自动复用 HTML 中的 probeAt 或手动指定衔接点
+node tools/capture.mjs --from-mp4 reel-out/scene.mp4 --probe-from reel-out/scene.html --qa-dir reel-out/scene-qa
 ```
 
 容器 / root 下浏览器起不来时，`capture.mjs` 会自动加 `--no-sandbox --disable-dev-shm-usage`；也可手动 `--no-sandbox` 或 `REEL_CHROME_FLAGS`。
@@ -114,12 +165,9 @@ reel-out/cover-3x4.png         3:4 封面（如抖音，1080×1440）
 - `prompt/voiceover.md` — 公共可选口播模块（台词定稿 → TTS → 量时 → srt → `reel.cue` → 混音）
 - `prompt/profiles/` — 片型导演手册（`explainer.md` 科普讲解 / `promo-launch.md` 宣传发布 / `concept-creative.md` 概念创意，开工按需加载）
 - `runtime/` — seek 与 kit（字幕、进度条注入）
-- `tools/` — preflight（环境与字体预检） / capture（含 `--probe` / `--check-determinism` / `--scale` 原生 HiDPI 缩放） / layout-audit / concat / mux / subs / panel
-- `examples/` — 契约样例（`contract.html`，只抄结构不抄皮肤）与 3 部实战样片：
-  - `howl-all-mechanics.html`（全部 27 套可 Seek 动效 60fps 混合快剪总览样片，含「生活就像海洋」终场 · 22.3s）
-  - `hesper-concept-l3.html`（Hesper L3 概念片 · 纯黑 `#000000` 星海 · 1080P 60fps）
-  - `howl-concept-l3.html`（啸月 · Howl L3 概念片 · 纯白 `#FFFFFF` → 纯黑 `#000000` 月蚀 · 1080P 60fps）
-- `presets/` — 现代视频预置套系（`modern-launch` 令牌、缓动原语、发布/科普/自适应/L3 概念/26 特效全览与封面模板）
+- `tools/` — preflight（环境与字体预检） / capture（含 `--probe` / `--check-determinism` / `--probe-from` / `--scale` 原生 HiDPI 缩放） / layout-audit（含 `--no-gbar`） / concat / mux / subs / panel
+- `examples/` — 3 部实战样片与最小契约骨架（见上方「样片与预置展示」）
+- `presets/` — 现代视频预置套系（`modern-launch` 纯黑/双极性令牌、缓动原语、自适应发布/科普/L3 概念/27 特效全览与 16:9 & 3:4 封面模板）
 - `mechanics/` — 可 seek 的运动参考（11 个现代首选机制 + 16 个传统/特定题材机制，共 27 套）
 
 ## 不是什么
