@@ -1,6 +1,8 @@
 # 啸月 · Howl（howl-reel）
 
 > **by guwolf** — 把可 `seek(t)` 的 HTML/CSS/JS/SVG 逐帧截成 1080P 60fps MP4 的 Agent Skill 与纯函数动效引擎。
+>
+> **▶ [在线 60fps 实时播放器（免安装浏览全部样片与 27 套动效）](https://alexmeiko.github.io/howl-reel/)**
 
 **啸月 · Howl**（底层技能标识保持 `reel` 兼容）给 Agent 提供一套端到端出片流程：支持科普讲解、产品宣传发布、L3 概念创意三大片型与三档视觉写实度分级，从规格确认到 1080P 60fps 成片，每一步都有硬规范，主模型照着走。
 
@@ -12,54 +14,54 @@
 
 ## 样片与预置展示（Examples & Presets）
 
-克隆仓库后执行一条命令，即可在浏览器控制面板中交互预览下方**全部实战样片与预置模板**（支持拖动时间轴、60fps 实时播放）：
+点击下方任意缩略图即可在 **GitHub Pages 在线 60fps 实时播放器**直接观看（支持拖动时间轴、切倍速与全屏，无需本地安装）；也支持克隆后运行一条命令在本地预览：
 
 ```bash
 node tools/panel.mjs --dir presets --port 8766
 ```
 
-### 实战样片（`examples/`）
+### 实战样片与核心模板（点击封面直接在线播放）
 
 <table>
   <tr>
     <td width="50%">
-      <a href="examples/howl-all-mechanics.html"><img src="docs/previews/howl-all-mechanics.jpg" alt="啸月 Howl 27 套动效全览" /></a><br/>
-      <strong><a href="examples/howl-all-mechanics.html">howl-all-mechanics.html</a></strong><br/>
+      <a href="https://alexmeiko.github.io/howl-reel/?scene=examples/howl-all-mechanics.html"><img src="docs/previews/howl-all-mechanics.jpg" alt="啸月 Howl 27 套动效全览" /></a><br/>
+      <strong><a href="https://alexmeiko.github.io/howl-reel/?scene=examples/howl-all-mechanics.html">▶ 在线播放：howl-all-mechanics.html</a></strong>（<a href="examples/howl-all-mechanics.html">源码</a>）<br/>
       全部 27 套精炼可 Seek 动效 60fps 混合快剪总览（4×2×2 + 4×1×2 + 1×3 三联）· <code>1280×720</code>（<code>--scale 1.5</code> 直出 1080P）· <code>22.3s</code>
     </td>
     <td width="50%">
-      <a href="examples/hesper-concept-l3.html"><img src="docs/previews/hesper-concept-l3.jpg" alt="Hesper L3 纯黑星海概念片" /></a><br/>
-      <strong><a href="examples/hesper-concept-l3.html">hesper-concept-l3.html</a></strong><br/>
+      <a href="https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-concept-l3.html"><img src="docs/previews/hesper-concept-l3.jpg" alt="Hesper L3 纯黑星海概念片" /></a><br/>
+      <strong><a href="https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-concept-l3.html">▶ 在线播放：hesper-concept-l3.html</a></strong>（<a href="examples/hesper-concept-l3.html">源码</a>）<br/>
       Hesper L3 概念创意片 · 纯黑 <code>#000000</code> OLED 星海、3D 水晶晶格与三层金环 · 原生 <code>1920×1080 · 60fps · 20s</code>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <a href="examples/howl-concept-l3.html"><img src="docs/previews/howl-concept-l3.jpg" alt="啸月 Howl L3 纯白转纯黑月蚀概念片" /></a><br/>
-      <strong><a href="examples/howl-concept-l3.html">howl-concept-l3.html</a></strong><br/>
+      <a href="https://alexmeiko.github.io/howl-reel/?scene=examples/howl-concept-l3.html"><img src="docs/previews/howl-concept-l3.jpg" alt="啸月 Howl L3 纯白转纯黑月蚀概念片" /></a><br/>
+      <strong><a href="https://alexmeiko.github.io/howl-reel/?scene=examples/howl-concept-l3.html">▶ 在线播放：howl-concept-l3.html</a></strong>（<a href="examples/howl-concept-l3.html">源码</a>）<br/>
       啸月 · Howl L3 概念片 · 纯白 <code>#FFFFFF</code> 测时工坊 → 实时圆形月蚀反转纯黑 <code>#000000</code> 声浪 · 原生 <code>1920×1080 · 60fps · 19.6s</code>
     </td>
     <td width="50%">
-      <a href="presets/modern-launch/template-adaptive.html"><img src="docs/previews/template-adaptive.jpg" alt="任意画幅自适应发布模板" /></a><br/>
-      <strong><a href="presets/modern-launch/template-adaptive.html">template-adaptive.html</a></strong><br/>
+      <a href="https://alexmeiko.github.io/howl-reel/?scene=presets/modern-launch/template-adaptive.html"><img src="docs/previews/template-adaptive.jpg" alt="任意画幅自适应发布模板" /></a><br/>
+      <strong><a href="https://alexmeiko.github.io/howl-reel/?scene=presets/modern-launch/template-adaptive.html">▶ 在线播放：template-adaptive.html</a></strong>（<a href="presets/modern-launch/template-adaptive.html">源码</a>）<br/>
       通用发布 / 任意偶数画幅自适应模板（16:9 / 21:9 / 1:1 / 3:4 / 9:16 改宽高自动重排）· 原生 <code>1920×1080 · 60fps · 12s</code>
     </td>
   </tr>
 </table>
 
-| 分类 | 文件 | 说明 | 规格 |
+| 分类 | 在线播放 / 源码 | 说明 | 规格 |
 |---|---|---|---|
-| 实战样片 | [examples/howl-all-mechanics.html](examples/howl-all-mechanics.html) | 全部 27 套可 Seek 动效 60fps 混合快剪全览（含「生活就像海洋」终场） | 1280×720（`--scale 1.5` 1080P）· 60fps · 22.3s |
-| 实战样片 | [examples/hesper-concept-l3.html](examples/hesper-concept-l3.html) | Hesper L3 概念片（纯黑 `#000000` 星海 · 一镜到底形变与去色带） | 原生 1920×1080 · 60fps · 20s |
-| 实战样片 | [examples/howl-concept-l3.html](examples/howl-concept-l3.html) | 啸月 · Howl L3 概念片（纯白 `#FFFFFF` → 纯黑 `#000000` 实时月蚀反转） | 原生 1920×1080 · 60fps · 19.6s |
-| 契约骨架 | [examples/contract.html](examples/contract.html) | 最小 `window.REEL` 契约参考（只抄结构不抄皮肤） | 极简骨架 |
-| 预置模板 | [presets/modern-launch/template-adaptive.html](presets/modern-launch/template-adaptive.html) | 通用发布 / 任意画幅自适应模板（原点延伸折线 + Bento + 三句终场） | 原生 1920×1080 · 任意偶数宽高 · 60fps · 12s |
-| 预置模板 | [presets/modern-launch/template-explainer.html](presets/modern-launch/template-explainer.html) | 现代科普 / 数据讲解模板（内置 `reel.cue()` 配音接入范例） | 1280×720（`--scale 1.5` 1080P）· 60fps · 12s |
-| 预置模板 | [presets/modern-launch/template-concept.html](presets/modern-launch/template-concept.html) | L3 概念创意工艺模板（参考形变、光束与去色带，题材与底色按需重造） | 原生 1920×1080 · 60fps · 20s |
-| 预置模板 | [presets/modern-launch/template-showcase.html](presets/modern-launch/template-showcase.html) | 27 套特效 60fps 混合快剪总览模板 | 1280×720（`--scale 1.5` 1080P）· 60fps · 22.3s |
-| 静帧封面 | [presets/modern-launch/cover-16x9.html](presets/modern-launch/cover-16x9.html) / [cover-3x4.html](presets/modern-launch/cover-3x4.html) | 16:9（B 站 / YouTube）与 3:4（抖音 / 小红书）配套静帧封面 | 1920×1080 / 1080×1440 · 静帧 |
+| 实战样片 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=examples/howl-all-mechanics.html) · [源码](examples/howl-all-mechanics.html) | 全部 27 套可 Seek 动效 60fps 混合快剪全览（含「生活就像海洋」终场） | 1280×720（`--scale 1.5` 1080P）· 60fps · 22.3s |
+| 实战样片 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-concept-l3.html) · [源码](examples/hesper-concept-l3.html) | Hesper L3 概念片（纯黑 `#000000` 星海 · 一镜到底形变与去色带） | 原生 1920×1080 · 60fps · 20s |
+| 实战样片 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=examples/howl-concept-l3.html) · [源码](examples/howl-concept-l3.html) | 啸月 · Howl L3 概念片（纯白 `#FFFFFF` → 纯黑 `#000000` 实时月蚀反转） | 原生 1920×1080 · 60fps · 19.6s |
+| 契约骨架 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=examples/contract.html) · [源码](examples/contract.html) | 最小 `window.REEL` 契约参考（只抄结构不抄皮肤） | 极简骨架 |
+| 预置模板 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=presets/modern-launch/template-adaptive.html) · [源码](presets/modern-launch/template-adaptive.html) | 通用发布 / 任意画幅自适应模板（原点延伸折线 + Bento + 三句终场） | 原生 1920×1080 · 任意偶数宽高 · 60fps · 12s |
+| 预置模板 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=presets/modern-launch/template-explainer.html) · [源码](presets/modern-launch/template-explainer.html) | 现代科普 / 数据讲解模板（内置 `reel.cue()` 配音接入范例） | 1280×720（`--scale 1.5` 1080P）· 60fps · 12s |
+| 预置模板 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=presets/modern-launch/template-concept.html) · [源码](presets/modern-launch/template-concept.html) | L3 概念创意工艺模板（参考形变、光束与去色带，题材与底色按需重造） | 原生 1920×1080 · 60fps · 20s |
+| 预置模板 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=presets/modern-launch/template-showcase.html) · [源码](presets/modern-launch/template-showcase.html) | 27 套特效 60fps 混合快剪总览模板 | 1280×720（`--scale 1.5` 1080P）· 60fps · 22.3s |
+| 静帧封面 | [16:9](https://alexmeiko.github.io/howl-reel/?scene=presets/modern-launch/cover-16x9.html) / [3:4](https://alexmeiko.github.io/howl-reel/?scene=presets/modern-launch/cover-3x4.html)（[源码 16:9](presets/modern-launch/cover-16x9.html) · [3:4](presets/modern-launch/cover-3x4.html)） | 16:9（B 站 / YouTube）与 3:4（抖音 / 小红书）配套静帧封面 | 1920×1080 / 1080×1440 · 静帧 |
 
-> 完整 27 套原子动效机制索引（含 `鼠标点击变焦`、`前后对比滑块`、`代码演进聚光`、`文本荧光标注`、`3D透视分层` 等 11 套现代首选机制）见 [mechanics/INDEX.md](mechanics/INDEX.md)，设计令牌与缓动原语见 [presets/README.md](presets/README.md)。
+> 在线播放器下拉框也同时收录了全部 **27 套原子动效机制**（含 `鼠标点击变焦`、`前后对比滑块`、`代码演进聚光`、`文本荧光标注`、`3D透视分层` 等 11 套现代首选机制），文字索引见 [mechanics/INDEX.md](mechanics/INDEX.md)，设计令牌与缓动原语见 [presets/README.md](presets/README.md)。
 
 ## 流程（核心）
 
