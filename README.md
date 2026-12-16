@@ -1,4 +1,4 @@
-# 啸月 · Howl（reel-skill）
+# 啸月 · Howl（howl-reel）
 
 > **by guwolf** — 把可 `seek(t)` 的 HTML/CSS/JS/SVG 逐帧截成 1080P 60fps MP4 的 Agent Skill 与纯函数动效引擎。
 
@@ -44,7 +44,7 @@ Agent Skills 标准格式（`SKILL.md` + frontmatter），放进任一技能目�
 | 通用 | `~/.agents/skills/` |
 
 ```bash
-git clone git@github.com:AlexMeiko/reel-skill.git ~/.pi/agent/skills/reel-skill
+git clone git@github.com:AlexMeiko/howl-reel.git ~/.pi/agent/skills/howl-reel
 ```
 
 ## 依赖
@@ -124,6 +124,6 @@ reel-out/cover-3x4.png         3:4 封面（如抖音，1080×1440）
 
 ## 不是什么
 
-- 不是 AI 生成像素的视频（写实 / 人物 / 电影感不做）。
+- 不是 AI 生成实拍像素视频（写实摄影 / 真人人物表演不做；动态图形电影感与 L3 概念视觉完全支持）。
 - 不是静态流程图工具：只要一张与成片无关的静图，别用这个。成片封面是两张静帧（16:9 与 3:4），算在交付里。
 - 运动全部来自 `seek(t)`，同一 `t` 截两次必须一样；禁止墙钟 `Date.now()` / 无时钟 rAF。
