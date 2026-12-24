@@ -1,7 +1,7 @@
 # 片型手册：功能演示 / 产品实操片（Product Demo Profile）
 
 > **适用题材**：软件/Web/桌面/移动端真实操作流程演示、核心工作流深度讲解、更新日志（Changelog）实操秀、开发工具交互演示、官网文档嵌入演示视频。
-> 本手册叠加在公共规范 [../generation.md](../generation.md) 之上；**有旁白讲解时叠加 [../voiceover.md](../voiceover.md)**，纯视觉 + UI 拟音演示直接跳过。
+> 本手册叠加在公共规范 [../generation.md](../generation.md) 之上；**有旁白讲解时叠加 [../voiceover.md](../voiceover.md)**，无口播（纯视觉 / 轻音乐 BGM 演示）直接跳过。
 
 ---
 

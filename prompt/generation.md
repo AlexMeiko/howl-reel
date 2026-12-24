@@ -141,7 +141,7 @@ window.REEL = { duration: 22, fps: 60, width: 1920, height: 1080, offset: 52.1 }
 ### 3. 时间轴写法契约
 把片子想成一条 `0 → duration` 的连续时间轴，每一镜头只做一件视觉事：
 - **有配音时**：画面时刻必须写 `reel.cue(n, d)` / `reel.line(n)`（见 [voiceover.md](voiceover.md)），禁止写死秒数。
-- **有 BGM 配乐时**：先用 `node <技能目录>/tools/beats.mjs <bgm> --out reel-out/beats.json` 生成节拍/鼓点/Drop 数据（`panel.mjs`、`pack-preview.mjs`、`capture.mjs` 均会自动注入 `window.REEL.beats`），画面优先调用 `reel.bar(n, beatInBar, d)`、`reel.beat(n, d)`、`reel.drop(n, d)` 对齐大幕与切换点（硬切/高潮点建议提前 `d = -0.025` 即提前 1–2 帧符合视听感知），并用 `reel.kick(t)`、`reel.snare(t)`、`reel.energy(t)`、`reel.hitDecay(t, "kick", 0.14)`、`reel.beatProgress(t)` 驱动脉冲缩放与能量呼吸——全部为 100% Pure `f(t)` 确定性纯函数；面板与离线 `preview.html` 会自动同步播放同目录音频支持**带声 60fps 审卡点**。
+- **有 BGM 配乐时**：先用 `node <技能目录>/tools/beats.mjs <bgm> --out reel-out/beats.json` 生成节拍/鼓点/Drop 数据（`panel.mjs`、`pack-preview.mjs`、`capture.mjs` 均会自动注入 `window.REEL.beats`），画面优先调用 `reel.bar(n, beatInBar, d)`、`reel.beat(n, d)`、`reel.drop(n, d)` 对齐大幕与切换点（硬切/高潮点建议提前 `d = -0.025` 即提前 1–2 帧符合视听感知），并用 `reel.kick(t)`、`reel.snare(t)`、`reel.energy(t)`、`reel.hitDecay(t, "kick", 0.14)`、`reel.beatProgress(t)` 驱动脉冲缩放与能量呼吸——全部为 100% Pure `f(t)` 确定性纯函数；面板与离线 `preview.html` 会自动同步播放同目录音频支持**带声 60fps 审卡点**。若后期换歌/改 BPM，可在 `reelDraw(tReal)` 入口加一层纯函数分段线性时间映射 `mapAudioTimeToScene(tReal)`，把每镜起止直接吸附到新歌的 `firstDownbeat + n * (60/bpm) - 0.02`，无需逐行重写镜内动画。
 - **纯视觉无音轨片时**：在脚本顶部集中定义拍点对象（如 `var BEAT = { ... }`），所有动画区间从拍点派生，方便整体加减速。
 - 段首第 0 拍不要写成 `Math.max(0, t - LEAD)`；要 `t = 0` 时这一拍已经到位，起点用负数。
 
