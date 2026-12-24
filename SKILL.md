@@ -1,6 +1,6 @@
 ---
 name: reel
-description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己写页面、截帧、看抽帧、改。开工前先做环境/字体预检，并与用户确认画幅比例、分辨率（默认 1920×1080）、帧率（默认推荐 60fps）、片型（科普讲解 / 宣传发布 / 概念创意）与视觉写实度；有配音时严格先定稿文案 → TTS → 量时长排时间轴 → 再画，无配音/BGM 卡点片按拍点直画。产物写当前工作区 reel-out/，不要写进技能目录。不要用于真人实拍或写实摄影视频，也不要只出一张静图（动态图形与 L3 概念电影感完全支持）。出片本身不要外包给外部代理；查资料可用子代理。"
+description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己写页面、自检、交付 60fps 预览页给用户审片确认后再导出 MP4。开工前先做环境/字体预检，并与用户确认画幅比例、分辨率（默认 1920×1080）、帧率（默认推荐 60fps）、片型（科普讲解 / 宣传发布 / 概念创意）与视觉写实度；有配音时严格先定稿文案 → TTS → 量时长排时间轴 → 再画，无配音/BGM 卡点片按拍点直画。页面过完三项自检后，默认先提供本地热重载预览面板（panel.mjs）或单文件离线预览页（pack-preview.mjs）请用户确认，确认后再全量导 MP4（仅当用户明确要求直出或批处理时跳过确认）。产物写当前工作区 reel-out/，不要写进技能目录。不要用于真人实拍或写实摄影视频，也不要只出一张静图（动态图形与 L3 概念电影感完全支持）。出片本身不要外包给外部代理；查资料可用子代理。"
 ---
 
 # 啸月 · Howl（Reel — 视觉模型出片）
@@ -35,6 +35,7 @@ description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己
 ```text
 reel-out/knowledge.md 或 brief.md  短索引：主题/卖点、视觉基调、分段与承接（通用）
 reel-out/part-01.html / .mp4       单段或分段页面与视频（单段可用 scene.html）
+reel-out/preview.html              单文件离线 60fps 预览审片页（pack-preview.mjs 生成，双击可播）
 reel-out/part-01-qa/               探针与成片抽帧（通用）
 reel-out/scene.mp4                 多段画面 concat（多段时）
 --- 以下按片型与是否配音按需生成 ---
@@ -71,21 +72,42 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
      - **L2 风格化抽象（Stylized / Abstracted）**：真实架构、功能、数据与文案 + 抽象动效卡片 / 图表 / 概念化微件表达，不伪装成真实软件截图；
      - **L3 概念创意（Concept / Creative）**：不受现有产品 UI 约束，允许无限视觉隐喻与创意发挥（加载 [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md)）。
 
-3. **开面板（可选；无头/批处理子代理加 `--no-open` 或跳过）**：
-   - **macOS / Linux (bash)**：
-     ```bash
-     OUT="$PWD/reel-out"; mkdir -p "$OUT"
-     if ! curl -sf -o /dev/null http://127.0.0.1:8766/api/progress; then
-       setsid node <技能目录>/tools/panel.mjs --dir "$OUT" --port 8766 --open >"$OUT/panel.log" 2>&1 < /dev/null &
-       sleep 0.6
-     fi
-     ```
-   - **Windows (PowerShell)**：
-     ```powershell
-     New-Item -ItemType Directory -Force "$PWD\reel-out" | Out-Null
-     Start-Process -NoNewWindow node -ArgumentList "<技能目录>\tools\panel.mjs","--dir","$PWD\reel-out","--port","8766","--no-open"
-     ```
-   - 出片用 `capture.mjs` / `concat.mjs` / `subs.mjs` / `mux.mjs`。不要假设一定有搜索或 TTS 脚本。
+3. **加载规范与参考**：
+   - 必读公共技术规范 [prompt/generation.md](prompt/generation.md) + 上表对应的 **1 份片型手册**。
+   - 若本片有配音/口播，同时读 [prompt/voiceover.md](prompt/voiceover.md)（**有口播就还不能画**）。
+   - 需要现代极简产品/发布/科普视觉基线时，优先参考 [presets/README.md](presets/README.md)（`presets/modern-launch/` 令牌、缓动与全片/封面模板）与 [mechanics/INDEX.md](mechanics/INDEX.md) 顶部 11 个现代首选机制；配色由你定，合用就沿用。
+4. **前期筹备与时间轴锁定**：
+   - 科普/讲解片：按 [prompt/profiles/explainer.md](prompt/profiles/explainer.md) 完成调研、大纲、分点资料与口径核查。
+   - 宣传/发布片：按 [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) 对齐卖点、写实度等级、品牌标识、画幅帧率与分幕拍点写进 `brief.md`。
+   - 概念/创意片：按 [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md) 对齐核心意象、情绪弧线、关键金句与拍点表写进 `brief.md`。
+   - 有配音时：严格按 [prompt/voiceover.md](prompt/voiceover.md) 定稿台词 → TTS → 量时 `timeline.json` → 生成 `part-NN.srt` 后再画；无配音/BGM 卡点片直接定拍点表。
+5. **写自包含 HTML**：写 `reel-out/part-01.html`（单段可叫 `scene.html`）。有配音时画面时刻优先用 `reel.cue(n, d)`；无配音时用集中式拍点常量，并在 `window.REEL.probeAt` 列出各幕与转场关键秒数供 `--probe` / `--check-determinism` 自动覆盖。数字用字面量数组；后段抄索引里的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
+6. **导出前自检（先修干净再给用户看）**：
+   - 多段时写 `reel-out/parts.json`（`{"parts":[{"id":"part-01","chapter":"开场"}]}`），跑 `python3 tools/check-parts.py --root reel-out` 一次对齐各段 `REEL.duration` / `offset` 与 timeline、srt 条数。
+   - 依次跑 `--probe`（或 `--at`）看图、`--check-determinism` 验正/倒序 SHA-256、以及 `layout-audit.mjs --strict` 审盒模型，确保页面零越界、零重叠、100% 确定性后再交付预览。
+7. **交互预览与用户审片确认（默认必经门禁，先看 60fps 实播再导 MP4）**：
+   - **为什么先预览**：HTML 调节奏/改文案只需几秒，而 1080P 60fps 全量截帧导 MP4 往往耗时数十秒到数分钟，且动画快慢、缓动阻尼与停顿呼吸感只有 60fps 实时播放才能直观判断。
+   - **按环境提供预览页（二选一或同时提供）**：
+     - **方式 A（推荐 · 本地有浏览器可访问端口）**：启动内置 60fps 热重载审片面板 `tools/panel.mjs`，把直达链接（如 `http://127.0.0.1:8766/?scene=scene.html`）发给用户（支持浏览器预览时直接打开）；修改 HTML 后页面自动热刷新，用户也可以直接在面板里点「导出 MP4」：
+       - **macOS / Linux (bash)**：
+         ```bash
+         OUT="$PWD/reel-out"; mkdir -p "$OUT"
+         if ! curl -sf -o /dev/null http://127.0.0.1:8766/api/progress; then
+           setsid node <技能目录>/tools/panel.mjs --dir "$OUT" --port 8766 --open >"$OUT/panel.log" 2>&1 < /dev/null &
+           sleep 0.6
+         fi
+         ```
+       - **Windows (PowerShell)**：
+         ```powershell
+         New-Item -ItemType Directory -Force "$PWD\reel-out" | Out-Null
+         Start-Process -NoNewWindow node -ArgumentList "<技能目录>\tools\panel.mjs","--dir","$PWD\reel-out","--port","8766","--no-open"
+         ```
+     - **方式 B（离线 / 远程无端口 / 需发给他人审片）**：用 `tools/pack-preview.mjs` 把 `reel-out/` 场景连同 `seek.js`、`kit.js`、同目录 `.srt` 字幕与 `gbar.json` 打包成**零依赖单文件 `reel-out/preview.html`**，用户双击即可 60fps 播放、拖拽时间轴与逐帧微调：
+       ```bash
+       node <技能目录>/tools/pack-preview.mjs --dir "$PWD/reel-out" --out "$PWD/reel-out/preview.html"
+       ```
+   - **等用户确认后再导出**：请用户预览并确认节奏、文案、配色与落版满意后，再执行下一步全量 MP4 导出；若用户提出修改意见，直接改 HTML 并刷新预览（或重打 `preview.html`），直至确认。
+   - **豁免条件**：仅当用户明确指示「**直接导出 MP4 / 不用先预览**」，或当前处于**无人值守批处理 / 自动回归测试子代理**中时，才跳过等待门禁直出 MP4。
 
 ### 常用工具 CLI 速查（直接抄，无需通读源码）
 
@@ -107,28 +129,19 @@ node <技能目录>/tools/capture.mjs reel-out/scene.html --check-determinism [-
 # 5) 真实 DOM 盒模型版面审计（科普默认 y[140,944]；无口播/无进度条宣传片或 L1 真机演示加 --no-gbar 放宽至 y[48,1032]；data-reel-overlay 同时豁免重叠与 bbox 检测；垂直居中极简留白不再误报）
 node <技能目录>/tools/layout-audit.mjs --step 0.5 [--no-gbar] --strict reel-out/scene.html
 
-# 6) 全量导出 MP4（需要 ffmpeg/ffprobe；缺 ffmpeg 会立即失败报错，不白截帧）
+# 6) 交付 60fps 审片预览（二选一：本地热重载面板 OR 单文件双击可播的离线 preview.html）
+node <技能目录>/tools/panel.mjs --dir reel-out --port 8766 [--no-open] [reel-out/scene.html]
+node <技能目录>/tools/pack-preview.mjs --dir reel-out --out reel-out/preview.html
+
+# 7) 用户确认后全量导出 MP4（需要 ffmpeg/ffprobe；缺 ffmpeg 会立即失败报错，不白截帧）
 #    注：若页面采用 1280×720 逻辑画布 + 2× Retina Canvas，可加 --scale 1.5 原生矢量光栅化导出 1920×1080
 node <技能目录>/tools/capture.mjs reel-out/scene.html --out reel-out/scene.mp4 --qa-dir reel-out/qa --jobs 4 [--scale 1.5]
 
-# 7) 成片 MP4 终检抽帧（加 --probe-from 可自动复用 HTML 中的 window.REEL.probeAt，末帧自动压到 dur - 0.02s 避免 EOF）
+# 8) 成片 MP4 终检抽帧（加 --probe-from 可自动复用 HTML 中的 window.REEL.probeAt，末帧自动压到 dur - 0.02s 避免 EOF）
 node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --probe-from reel-out/scene.html --qa-dir reel-out/scene-mp4-qa
 ```
 
-4. **加载规范与参考**：
-   - 必读公共技术规范 [prompt/generation.md](prompt/generation.md) + 上表对应的 **1 份片型手册**。
-   - 若本片有配音/口播，同时读 [prompt/voiceover.md](prompt/voiceover.md)（**有口播就还不能画**）。
-   - 需要现代极简产品/发布/科普视觉基线时，优先参考 [presets/README.md](presets/README.md)（`presets/modern-launch/` 令牌、缓动与全片/封面模板）与 [mechanics/INDEX.md](mechanics/INDEX.md) 顶部 11 个现代首选机制；配色由你定，合用就沿用。
-5. **前期筹备与时间轴锁定**：
-   - 科普/讲解片：按 [prompt/profiles/explainer.md](prompt/profiles/explainer.md) 完成调研、大纲、分点资料与口径核查。
-   - 宣传/发布片：按 [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) 对齐卖点、写实度等级、品牌标识、画幅帧率与分幕拍点写进 `brief.md`。
-   - 概念/创意片：按 [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md) 对齐核心意象、情绪弧线、关键金句与拍点表写进 `brief.md`。
-   - 有配音时：严格按 [prompt/voiceover.md](prompt/voiceover.md) 定稿台词 → TTS → 量时 `timeline.json` → 生成 `part-NN.srt` 后再画；无配音/BGM 卡点片直接定拍点表。
-6. **写自包含 HTML**：写 `reel-out/part-01.html`（单段可叫 `scene.html`）。有配音时画面时刻优先用 `reel.cue(n, d)`；无配音时用集中式拍点常量，并在 `window.REEL.probeAt` 列出各幕与转场关键秒数供 `--probe` / `--check-determinism` 自动覆盖。数字用字面量数组；后段抄索引里的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
-7. **导出前自检**：
-   - 多段时写 `reel-out/parts.json`（`{"parts":[{"id":"part-01","chapter":"开场"}]}`），跑 `python3 tools/check-parts.py --root reel-out` 一次对齐各段 `REEL.duration` / `offset` 与 timeline、srt 条数。
-   - 依次跑 `--probe`（或 `--at`）看图、`--check-determinism` 验正/倒序 SHA-256、以及 `layout-audit.mjs --strict` 审盒模型。
-8. **全量导出**：`--jobs` 就是并行窗口数，不要超过核数；`--browsers` 默认 `ceil(jobs / WINDOWS_PER_BROWSER)`，而 `WINDOWS_PER_BROWSER = 2`（见 `tools/capture.mjs`，那里有实测：4 窗/浏览器 305s、2 窗 218.7s、1 窗 219.9s 但内存翻倍，故取 2）。所以 **8 核 = 8 窗口 = 4 个浏览器进程 / 约 48 个 chromium 子进程**。多浏览器是刻意的：每个浏览器一个 CDP endpoint、一个 GPU 进程、一套 renderer 配额，`slices` 按 `started[i % started.length]` 分派，一个浏览器挂了只丢它那几片。
+8. **全量导出（用户确认预览后再执行）**：`--jobs` 就是并行窗口数，不要超过核数；`--browsers` 默认 `ceil(jobs / WINDOWS_PER_BROWSER)`，而 `WINDOWS_PER_BROWSER = 2`（见 `tools/capture.mjs`，那里有实测：4 窗/浏览器 305s、2 窗 218.7s、1 窗 219.9s 但内存翻倍，故取 2）。所以 **8 核 = 8 窗口 = 4 个浏览器进程 / 约 48 个 chromium 子进程**。多浏览器是刻意的：每个浏览器一个 CDP endpoint、一个 GPU 进程、一套 renderer 配额，`slices` 按 `started[i % started.length]` 分派，一个浏览器挂了只丢它那几片。
    **调并行度请只动 `--jobs`，让 `--browsers` 保持默认比例；不要为了省内存把 8 个窗口塞进 1 个浏览器。**
    但 `--jobs` 要按内存定，不能无脑满核（实测 1080×1920 / 30fps）：chromium 8 窗口 ≈ 1.6 GB，ffmpeg（`libx264 -crf 14`，默认 medium + 8 线程）≈ 0.53 GB，`capture.mjs` ≈ 44 MB。内存 ≥ 8 GB 用 `--jobs $(nproc)`（Linux 上建议用 `LC_ALL=C free -m` 探测内存，避免中文 locale 下 `awk '/Mem:/'` 漏匹配）；~4 GB 用 `--jobs 4`（2 浏览器 / 4 窗口）；≤ 2 GB 用 `--jobs 2`。`SwapFree` 在掉就说明已经过头了——换页打到磁盘比少开几个窗口慢得多。
    `--preset` 是 x264 preset（默认 `medium`）；更快 preset 不一定更快或更凉。同 CRF 下画面差异通常很小（v30 上 ultrafast vs medium SSIM 0.999996 / PSNR 74 dB），但文件约 3×，成片仍用 medium。

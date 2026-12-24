@@ -67,6 +67,15 @@ function publicUrl(abs) {
   return null;
 }
 
+function isPreviewBundle(abs, name) {
+  if (name === "preview.html") return true;
+  try {
+    return readFileSync(abs, "utf8").slice(0, 160).includes("howl-reel-preview-bundle");
+  } catch {
+    return false;
+  }
+}
+
 function listScenes() {
   const out = [];
   if (existsSync(OUT_DIR)) {
@@ -74,7 +83,7 @@ function listScenes() {
       if (name.startsWith(".")) continue;
       const full = join(OUT_DIR, name);
       if (name.endsWith(".html")) {
-        out.push(name);
+        if (!isPreviewBundle(full, name)) out.push(name);
         continue;
       }
       let isDir = false;
@@ -86,7 +95,9 @@ function listScenes() {
       if (!isDir) continue;
       // 按段聚合：reel-out/part-01/part-01.html。只扫一层，避免把 build/ 里的中间件也列出来。
       for (const sub of readdirSync(full).sort()) {
-        if (sub.endsWith(".html") && !sub.startsWith(".")) out.push(name + "/" + sub);
+        if (sub.endsWith(".html") && !sub.startsWith(".") && !isPreviewBundle(join(full, sub), sub)) {
+          out.push(name + "/" + sub);
+        }
       }
     }
   }
@@ -114,7 +125,7 @@ function injectRuntime(html, htmlPath) {
   const seek = readFileSync(join(ROOT, "runtime", "seek.js"), "utf8");
   const kit = readFileSync(join(ROOT, "runtime", "kit.js"), "utf8");
   const tag = "<script>\n" + cap + seek + "\n" + kit + "\n</script>\n";
-  if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, tag + "</body>");
+  if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, () => tag + "</body>");
   return html + tag;
 }
 
@@ -248,6 +259,7 @@ function watchAbs(abs, toRel) {
       }
       if (filename.startsWith(".")) return;
       if (filename.endsWith(".html")) {
+        if (isPreviewBundle(join(abs, filename), filename)) return;
         emit({ type: "scene", path: rel, mtime: fileMtime(rel) });
         emit(statusPayload());
         emit({ type: "log", text: "已更新 " + rel });

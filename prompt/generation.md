@@ -212,6 +212,7 @@ window.REEL = { duration: 22, fps: 60, width: 1920, height: 1080, offset: 52.1 }
 - 无外链字体、无 `<video>`、跨平台字体栈完备（Windows 无 `NSimSun`、Linux 无衬线等宽回退）
 - 内容不顶死上沿，不压进字幕与进度条；多段时视觉皮肤与索引文件一致
 - 跑过 `capture.mjs --check-determinism`（正/倒序 SHA-256 100% 一致）与 `layout-audit.mjs --strict`
+- **先预览确认再导出**：三项自检通过后，默认先提供 60fps 实时预览（`tools/panel.mjs` 本地热重载地址，或 `tools/pack-preview.mjs` 打包的双击可播单文件 `reel-out/preview.html`）请用户审片确认，确认后再全量导 MP4（仅用户明确要求直出 MP4 或批处理时跳过）
 
 **按需检查**：
 - **有口播时**：`duration` 等于 `timeline.json`；字幕在 sidecar 不写进 HTML；时刻走 `reel.cue`；相邻句间隙不闪回第 0 拍；已确认口吻与数字规范

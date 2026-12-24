@@ -66,22 +66,20 @@ node tools/panel.mjs --dir presets --port 8766
 ## 流程（核心）
 
 ```
-调研 → 分点 → 收集资料 → 文案定稿 → TTS → 量时长排时间轴 → 写 HTML → 探针 → 截帧 → concat / 混流 → 终检
+调研/筹备 → 写 HTML → 探针/自检 → 60fps 预览审片确认 → 截帧导出 → concat / 混流 → 终检
 ```
 
 | 步骤 | 做什么 | 为什么 |
 |---|---|---|
-| 1 调研 | 先摸清主题有哪些维度、有没有可用数据 | 不知道有什么可讲，分点就是拍脑袋 |
-| 2 分点 | 按调研结果列大纲 | 避免边写边想 |
-| 3 收集资料 | 一个分点一个任务，落 `knowledge/` 分点文件 | 不把搜索结果堆进上下文 |
-| 4 文案定稿 | 写成能念的口播 | TTS 和字幕都念这一份 |
-| 5 TTS | 逐句合成 | |
-| 6 量时长排时间轴 | `ffprobe` 实测，写 timeline / srt | 同一句 17 字可能是 3.2s 也可能是 4.7s，估时必翻车 |
-| 7 写 HTML | 可 seek 的页面，时间抄 timeline | |
-| 8 探针 | 关键节点静帧 | 全量几百帧前先看叠字、裁切、残影 |
-| 9 截帧 | 浏览器 CDP + ffmpeg，单段也打满核 | |
-| 10 concat / 混流 | 合并画面 + 混音 | 字幕已经在画面里 |
-| 11 终检 | 成片抽帧，含各段衔接点 | 接缝、进度条连续、末帧 |
+| 1 调研 / 筹备 | 科普先摸清维度与数据；宣传/概念片确认卖点、写实度、画幅与帧率 | 不拍脑袋，先对齐规格与素材 |
+| 2 分点 / 拍点 | 列大纲或集中式拍点表，收集资料落盘 | 避免边写边想，不把搜索堆进上下文 |
+| 3 配音对齐（按需） | 有口播时：定稿台词 → TTS → `ffprobe` 实测写 timeline / srt | 同一句 17 字可能是 3.2s 也可能是 4.7s，估时必翻车 |
+| 4 写 HTML | 自包含可 `seek(t)` 页面（有口播走 `reel.cue`，无口播走拍点表） | 100% 纯函数确定性驱动 |
+| 5 探针与自检 | `--probe`、`--check-determinism`、`layout-audit --strict` | 先拦截叠字、越界、残影与像素抖动 |
+| 6 60fps 预览确认 | 启动 `panel.mjs` 本地热重载面板，或用 `pack-preview.mjs` 生成双击可播 `preview.html` | 几秒内让用户实播审片调节奏，确认满意再花时间全量渲染 MP4 |
+| 7 截帧导出 | 浏览器 CDP + ffmpeg 全量并行导出 1080P 60fps MP4 | 审片定稿后再出成片，避免反复重导 |
+| 8 concat / 混流 | 多段拼接 + 音频/BGM 混流 | 字幕已在画面内同步渲染 |
+| 9 终检 | `--from-mp4 --probe-from` 成片抽帧，含各段衔接点 | 验接缝、进度条连续、去色带与末帧 |
 
 **有配音时顺序不可颠倒**：先定稿文案 → TTS → 量时长 → 再画。先按字数估时画出、再拿 TTS 去套，会导致句间空白不均，被迫整片重排、重导几千帧。
 
@@ -108,10 +106,16 @@ git clone git@github.com:AlexMeiko/howl-reel.git ~/.pi/agent/skills/howl-reel
 
 ## 用法
 
-控制面板（预览舞台、拖时间轴、看导出进度）：
+本地热重载审片面板（60fps 实时预览、逐帧拖拽、修改自动刷新、一键导出 MP4）：
 
 ```bash
 node tools/panel.mjs --dir "$PWD/reel-out" --port 8766
+```
+
+单文件离线 60fps 预览页（零依赖打包，双击 `file://` 或发给同事直接审片，自动打包字幕与章节条）：
+
+```bash
+node tools/pack-preview.mjs --dir "$PWD/reel-out" --out "$PWD/reel-out/preview.html"
 ```
 
 出片：
@@ -154,6 +158,7 @@ reel-out/part-01.timeline.json 该段实测时间轴
 reel-out/part-01.srt           该段字幕
 reel-out/tts/                  逐句音频
 reel-out/part-01.html / .mp4 / part-01-qa/
+reel-out/preview.html          单文件离线 60fps 预览页（pack-preview.mjs 生成，双击可播）
 reel-out/scene.mp4             画面 concat
 reel-out/scene-vo.mp4          混流成片
 reel-out/cover-16x9.png        16:9 封面（如 B 站，1920×1080）
@@ -167,7 +172,7 @@ reel-out/cover-3x4.png         3:4 封面（如抖音，1080×1440）
 - `prompt/voiceover.md` — 公共可选口播模块（台词定稿 → TTS → 量时 → srt → `reel.cue` → 混音）
 - `prompt/profiles/` — 片型导演手册（`explainer.md` 科普讲解 / `promo-launch.md` 宣传发布 / `concept-creative.md` 概念创意，开工按需加载）
 - `runtime/` — seek 与 kit（字幕、进度条注入）
-- `tools/` — preflight（环境与字体预检） / capture（含 `--probe` / `--check-determinism` / `--probe-from` / `--scale` 原生 HiDPI 缩放） / layout-audit（含 `--no-gbar`） / concat / mux / subs / panel
+- `tools/` — preflight（环境与字体预检） / panel（本地 60fps 热重载审片面板） / pack-preview（单文件离线 60fps 预览打包器） / capture（含 `--probe` / `--check-determinism` / `--probe-from` / `--scale` 原生 HiDPI 缩放） / layout-audit（含 `--no-gbar`） / concat / mux / subs
 - `examples/` — 3 部实战样片与最小契约骨架（见上方「样片与预置展示」）
 - `presets/` — 现代视频预置套系（`modern-launch` 纯黑/双极性令牌、缓动原语、自适应发布/科普/L3 概念/27 特效全览与 16:9 & 3:4 封面模板）
 - `mechanics/` — 可 seek 的运动参考（11 个现代首选机制 + 16 个传统/特定题材机制，共 27 套）
