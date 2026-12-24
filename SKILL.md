@@ -43,7 +43,8 @@ reel-out/knowledge/01-*.md         分点调研资料；script-part-NN.md 台词
 reel-out/tts/                      逐句音频（有口播时）
 reel-out/part-01.timeline.json     该段实测时间轴（有口播时，t 从 0 起）
 reel-out/part-01.srt               该段字幕（有口播时，kit 注入，不要写进 HTML）
-reel-out/beats.json                BGM 鼓点/BPM/小节/Drop 节拍数据（有 BGM 时由 beats.mjs 生成，kit 自动注入）
+reel-out/beats.json                BGM 鼓点/BPM/小节/Drop 节拍数据（有外置 BGM 时由 beats.mjs 生成，kit 自动注入）
+reel-out/sfx.json / sfx.wav        画面驱动拟音/转场音效清单与 48kHz 立体声拟音轨（sfx.mjs 零依赖生成，面板自动带声同步预览）
 reel-out/gbar.json                 全片底部章节进度条（可选，不建即关）
 reel-out/scene-vo.mp4              混流成片（有音频/BGM 时）
 reel-out/cover-16x9.html/.png      16:9 封面（按需，如 B 站）
@@ -119,7 +120,10 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
 # 1) 环境与字体预检（支持 --json）
 node <技能目录>/tools/preflight.mjs
 
-# 1b) BGM 鼓点与段落分析（零依赖 STFT；WAV 原生解码，MP3/M4A/MP4 自动调用 ffmpeg，输出 beats.json 供 kit.js 注入与面板带声预览）
+# 1b) 画面驱动拟音/氛围合成（推荐 · 零依赖纯 JS 输出 48kHz 立体声 sfx.wav，panel.mjs 与 preview.html 自动带声同步预览）
+node <技能目录>/tools/sfx.mjs reel-out/scene.html [--out reel-out/sfx.wav] [--no-groove]
+
+# 1c) 外置 BGM 鼓点与段落分析（可选 · 仅当用户提供干净纯 BGM 时使用；WAV 原生解码，MP3/M4A 自动调 ffmpeg）
 node <技能目录>/tools/beats.mjs reel-out/bgm.mp3 --out reel-out/beats.json [--start 0] [--duration 45] [--bpm 124]
 
 # 2) 探针抽帧（无需 ffmpeg；无口播宣传片在 window.REEL.probeAt 声明关键拍点数组即可精准抽全幕）
@@ -142,8 +146,8 @@ node <技能目录>/tools/pack-preview.mjs --dir reel-out --out reel-out/preview
 #    注：若页面采用 1280×720 逻辑画布 + 2× Retina Canvas，可加 --scale 1.5 原生矢量光栅化导出 1920×1080
 node <技能目录>/tools/capture.mjs reel-out/scene.html --out reel-out/scene.mp4 --qa-dir reel-out/qa --jobs 4 [--scale 1.5]
 
-# 8) 混音（纯 BGM 自动立体声裁切 + 尾声淡出；也可 --audio voice.wav --bgm bgm.mp3 双轨混音）与成片终检抽帧
-node <技能目录>/tools/mux.mjs --video reel-out/scene.mp4 --bgm reel-out/bgm.mp3 --bgm-fade 1.5 --out reel-out/scene-bgm.mp4
+# 8) 混音（支持 --sfx 拟音轨、--bgm 立体声裁切淡出、以及 --audio + --sfx + --bgm 三轨混音）与成片终检抽帧
+node <技能目录>/tools/mux.mjs --video reel-out/scene.mp4 --sfx reel-out/sfx.wav [--bgm reel-out/bgm.mp3 --bgm-fade 1.5] --out reel-out/scene-audio.mp4
 node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --probe-from reel-out/scene.html --qa-dir reel-out/scene-mp4-qa
 ```
 

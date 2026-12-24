@@ -65,10 +65,10 @@
 
 ## 3. 声音、进度条与视觉克制原则
 
-- **BGM 鼓点卡点与 `probeAt`**：
-  - **有配乐 BGM 时（推荐）**：先运行 `node <技能目录>/tools/beats.mjs reel-out/bgm.mp3 --out reel-out/beats.json`（WAV 原生零依赖解码，MP3/M4A/MP4 自动调用 `ffmpeg`），提取精确 BPM、4/4 小节重拍（`downbeats`）、能量爆发点（`drops`）、分频段底鼓/军鼓起振点与 30Hz 能量包络；随后在 HTML 内直接调用 `reel.bar(n, 1, -0.025)`（小节重拍切小镜头，提前 1–2 帧符合视听同步）、`reel.drop(1, -0.025)`（Drop 爆发瞬间极性翻面/进高潮）、`reel.hitDecay(t, "kick", 0.14)`（底鼓脉冲微震/光环扩散）与 `reel.energy(t)` 驱动画面，并通过 `panel.mjs` 或 `pack-preview.mjs` **开声 60fps 实播审卡点**；最终导出 MP4 后用 `mux.mjs --video scene.mp4 --bgm bgm.mp3 --bgm-fade 1.5 --out scene-bgm.mp4` 自动保留立体声并按视频时长裁切淡出。
-  - **纯视觉无音轨时**：跳过 `voiceover.md`，在脚本顶部声明集中式拍点常量表 `var BEAT = { intro: ..., act1: ..., ... }`。
-  - 无论有无 BGM，均须把每幕定格点与转场中点写进 **`window.REEL.probeAt = [...]`**，供 `capture.mjs --probe` 与 `--check-determinism` 自动覆盖。
+- **声音设计（推荐「画面驱动拟音 SFX」优先，可选叠干净 BGM）**：
+  - **画面驱动拟音与极简科技底衬（推荐首选，零依赖）**：宣传片动画本身已掌握精确到毫秒的拍点表 `B`，写完 `scene.html` 后可直接同目录生成 `reel-out/sfx.json`（或在 `window.REEL.sfx` 声明），在点击（`click`/`doubleclick`）、气泡弹出（`pop`）、打字（`type`）、弹窗（`modal`/`alert`）、提交成功（`success`）、垂幕翻面（`whoosh`/`swoosh`）、高潮落点（`riser`/`impact`/`boom`）、终场定格（`chime`/`shimmer`）等精确毫秒处挂上音效，并按需配克制的 `groove` 极简脉冲底衬；运行 `node <技能目录>/tools/sfx.mjs reel-out/scene.html` 无需 `ffmpeg` 即可合成 48kHz 立体声 `reel-out/sfx.wav`，`panel.mjs` 与 `pack-preview.mjs` 会**自动同步播放声音供 60fps 审片**，导出 MP4 后经 `mux.mjs --video scene.mp4 --sfx sfx.wav [--bgm bgm.mp3]` 混流（支持保留真实动态、不经 `loudnorm` 抬噪，也支持外部自定义 `.wav` 片段叠加）。
+  - **外置干净纯 BGM 鼓点卡点（按需）**：若用户提供干净纯乐器 BGM（不含成品拟音/杂声），也可先用 `node <技能目录>/tools/beats.mjs bgm.mp3 --out reel-out/beats.json` 提取 BPM、小节重拍与 Drop，配合 `reel.bar/drop/hitDecay` 编排画面，再与 `sfx.wav` 一起混流。
+  - 无论是否配音，均须把每幕定格点与转场中点写进 **`window.REEL.probeAt = [...]`**，供 `capture.mjs --probe` 与 `--check-determinism` 自动覆盖。
 - **默认关闭 `gbar.json` 与所有底边进度线**：商业宣传片与产品发布片**默认不放底部章节进度条，也不要自行在画布底边加细进度线**（底边爬行的进度条会在极性翻面和纯白终场破坏电影质感）；仅在用户明确要求展示播放进度时才启用。
 - **过 `layout-audit.mjs --strict` 的构图约定**：无口播/无 `gbar` 宣传片统一使用 **`--no-gbar`（安全区 `y[48, 1032]`）**；悬浮气泡、全屏弹窗遮罩、模拟光标与装饰光斑放进 2× Canvas 或标注 `data-reel-overlay`（同时豁免重叠与安全区检测）；跨幕转场铺屏层放在 `.scene` 之外。
 - **Logo + 字标入场防抖**：终场 Logo 与品牌字标居中并排时，禁用变宽逐字打字（会导致左侧 Logo 跟着逐字左跳），统一用固定宽度 `clip-path` / 基线裁切或字符独立透明度揭示。

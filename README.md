@@ -112,7 +112,13 @@ git clone git@github.com:AlexMeiko/howl-reel.git ~/.pi/agent/skills/howl-reel
 node tools/panel.mjs --dir "$PWD/reel-out" --port 8766
 ```
 
-BGM 鼓点与段落分析（零依赖 STFT + 三频段 Spectral Flux；WAV 原生解码，MP3/M4A/MP4 自动调用 ffmpeg，输出 `beats.json` 供 `reel.bar/drop/hitDecay` 调用）：
+画面驱动拟音与极简氛围合成（推荐 · 零依赖纯 JS 输出 48kHz 立体声 `sfx.wav`，按 `sfx.json` 或 `window.REEL.sfx` 毫秒精准对齐点击/弹窗/打字/扫风转场/和弦，面板与离线包自动同步出声）：
+
+```bash
+node tools/sfx.mjs "$PWD/reel-out/scene.html" --out "$PWD/reel-out/sfx.wav"
+```
+
+BGM 鼓点与段落分析（可选 · 仅外置干净纯 BGM 需鼓点对齐时使用）：
 
 ```bash
 node tools/beats.mjs "$PWD/reel-out/bgm.mp3" --out "$PWD/reel-out/beats.json"
@@ -138,13 +144,13 @@ node tools/capture.mjs "$PWD/reel-out/part-01.html" \
 # 只看某一秒
 node tools/capture.mjs "$PWD/reel-out/part-01.html" --at 20.5 --qa-dir "$PWD/reel-out/part-01-shots"
 
-# 字幕、合并、混音（支持口播、纯 BGM 立体声自动裁切淡出、以及口播+BGM 双轨混音）
+# 字幕、合并、混音（支持口播、拟音 SFX、纯 BGM 立体声裁切淡出、以及三轨混音）
 node tools/subs.mjs reel-out/part-01.timeline.json --out reel-out/part-01.srt
 node tools/concat.mjs reel-out/part-01.mp4 reel-out/part-02.mp4 --out reel-out/scene.mp4
-node tools/mux.mjs --video reel-out/scene.mp4 --audio reel-out/voice.wav --out reel-out/scene-vo.mp4
-node tools/mux.mjs --video reel-out/scene.mp4 --bgm reel-out/bgm.mp3 --bgm-fade 1.5 --out reel-out/scene-bgm.mp4
-node tools/mux.mjs --video reel-out/scene.mp4 --audio reel-out/voice.wav --bgm reel-out/bgm.mp3 --bgm-gain -18 --out reel-out/scene-mix.mp4
-# 纯口播默认单声道 48 kHz、-18.7 LUFS（严禁截断口播）；--bgm 自动保持立体声 48 kHz 并按视频时长裁切加尾声淡出
+node tools/mux.mjs --video reel-out/scene.mp4 --sfx reel-out/sfx.wav --out reel-out/scene-sfx.mp4
+node tools/mux.mjs --video reel-out/scene.mp4 --sfx reel-out/sfx.wav --bgm reel-out/bgm.mp3 --bgm-fade 1.5 --out reel-out/scene-bgm.mp4
+node tools/mux.mjs --video reel-out/scene.mp4 --audio reel-out/voice.wav --sfx reel-out/sfx.wav --bgm reel-out/bgm.mp3 --out reel-out/scene-mix.mp4
+# --sfx 保留真实动态不做 loudnorm 抬噪；--bgm 自动保持立体声 48 kHz 并按视频时长裁切淡出
 
 # 成片终检：自动复用 HTML 中的 probeAt 或手动指定衔接点
 node tools/capture.mjs --from-mp4 reel-out/scene.mp4 --probe-from reel-out/scene.html --qa-dir reel-out/scene-qa
@@ -164,6 +170,7 @@ reel-out/knowledge/01-*.md     分点资料；script-part-NN.md 台词稿
 reel-out/part-01.timeline.json 该段实测时间轴
 reel-out/part-01.srt           该段字幕
 reel-out/beats.json            BGM 鼓点/BPM/小节/Drop 节拍数据（beats.mjs 生成，kit 自动注入）
+reel-out/sfx.json / sfx.wav    画面驱动拟音清单与 48kHz 立体声拟音轨（sfx.mjs 零依赖生成，面板自动同步播放）
 reel-out/tts/                  逐句音频
 reel-out/part-01.html / .mp4 / part-01-qa/
 reel-out/preview.html          单文件离线 60fps 预览页（pack-preview.mjs 生成，双击可播）
@@ -180,7 +187,7 @@ reel-out/cover-3x4.png         3:4 封面（如抖音，1080×1440）
 - `prompt/voiceover.md` — 公共可选口播模块（台词定稿 → TTS → 量时 → srt → `reel.cue` → 混音）
 - `prompt/profiles/` — 片型导演手册（`explainer.md` 科普讲解 / `promo-launch.md` 宣传发布 / `concept-creative.md` 概念创意，开工按需加载）
 - `runtime/` — seek 与 kit（字幕、进度条注入）
-- `tools/` — preflight（环境与字体预检） / beats（零依赖 STFT 鼓点/BPM/Drop 分析器） / panel（本地 60fps 带声热重载审片面板） / pack-preview（单文件离线 60fps 带声预览打包器） / capture（含 `--probe` / `--check-determinism` / `--probe-from` / `--scale` 原生 HiDPI 缩放） / layout-audit（含 `--no-gbar`） / concat / mux（含 `--bgm` 立体声裁切淡出与双轨混音） / subs
+- `tools/` — preflight（环境与字体预检） / sfx（零依赖 48kHz 立体声拟音与极简律动合成器） / beats（外置纯 BGM 鼓点分析器） / panel（本地 60fps 带声热重载审片面板） / pack-preview（单文件离线 60fps 带声预览打包器） / capture / layout-audit / concat / mux（支持 `--audio` / `--sfx` / `--bgm` 三轨混音） / subs
 - `examples/` — 3 部实战样片与最小契约骨架（见上方「样片与预置展示」）
 - `presets/` — 现代视频预置套系（`modern-launch` 纯黑/双极性令牌、缓动原语、自适应发布/科普/L3 概念/27 特效全览与 16:9 & 3:4 封面模板）
 - `mechanics/` — 可 seek 的运动参考（11 个现代首选机制 + 16 个传统/特定题材机制，共 27 套）

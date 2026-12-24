@@ -153,8 +153,8 @@ export function loadAudioForHtml(htmlPath, beats) {
     candidates.push(join(baseDir, beats.data.audio));
     candidates.push(join(dir, beats.data.audio));
   }
-  for (const base of [stem, "bgm", "music", "audio", "voice"]) {
-    for (const ext of [".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"]) {
+  for (const base of ["mix", stem + ".mix", stem + ".sfx", "sfx", stem, "bgm", "music", "audio", "voice"]) {
+    for (const ext of [".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac"]) {
       candidates.push(join(dir, base + ext));
     }
   }

@@ -305,7 +305,10 @@ function watchAbs(abs, toRel) {
       } else if (filename.endsWith(".srt") || filename.endsWith(".json")) {
         if (filename.startsWith(".")) return;
         emit({ type: "captions", path: rel });
-        emit({ type: "log", text: "字幕/时间轴已更新 " + rel });
+        emit({ type: "log", text: "字幕/时间轴/节拍已更新 " + rel });
+      } else if (/\.(?:wav|mp3|m4a|aac|ogg|flac)$/i.test(filename)) {
+        emit({ type: "captions", path: rel });
+        emit({ type: "log", text: "音轨已更新 " + rel });
       }
     }, 120);
   });
