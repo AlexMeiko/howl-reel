@@ -35,9 +35,10 @@
    - 品牌流光渐变底、纯黑 `#000000` 或纯白 `#FFFFFF` 高反差底板上，**巨字标语（`76–120px`，单镜 ≤ 8–10 字）与微距 UI 切片同屏并置**（上标下机 / 左文右机 / UI 悬浮在巨字前景），同时穿插 `0.8–1.2s` 炸裂全屏标语重击（如「一句话开始」「还不够」「不止于快」）做情绪助推。
    - 优先使用**形态匹配转场（Match-Cut）**：从点击的按钮/卡片/进度条直接扩张翻面成下一幕，或用干脆的垂幕上下极性反转（纯黑 ↔ 纯白 ↔ 品牌渐变）制造爽感。
 
-4. **律动声音设计（`tools/sfx.mjs` 强律动 `stomp` 模式优先）**：
-   - 默认配 `reel-out/sfx.json`：开启强律动 **`groove: { style: "stomp", bpm: 124, ... }`**（120–128 BPM 扎实底鼓 + 群拍手 + 脆沙锤 + 4 小节过门，在重击切镜前用 `mute` 留半拍急停呼吸！），并在每个视觉重击精确毫秒处叠 `impact`、`whoosh`、`swoosh`、`click`、`pop`、`type`、`riser`、`chime`，跑 `node tools/sfx.mjs reel-out/scene.html` 无需 `ffmpeg` 即可合成 48kHz 立体声 `sfx.wav` 并在 `panel.mjs` / `preview.html` 开声 60fps 审律动。
-   - 若用户另提供干净纯器乐强鼓点 BGM，也可先跑 `tools/beats.mjs` 取真实 BPM/小节重拍/Drop，再与 `sfx.wav` 一起 `mux.mjs` 混流。
+4. **声音路线铁律（真音乐扛律动，绝不乱堆代码合成音）**：
+   - **唯一推荐配乐方案**：使用一首真正好听的**干净纯器乐 BGM**（无口播、无他人成品拟音），先跑 `node <技能目录>/tools/beats.mjs bgm.mp3 --out reel-out/beats.json` 提取 **BPM 小节网格（`reel.bar()`）与 1–2 个大 Drop 点（`reel.drop()`）**——让画面踩着真实音乐的小节线利落切镜，**直接纯音乐成片（零合成杂音）** 往往最干净高级！
+   - **无外置 BGM 时**：默认先按 `120–128 BPM` 拍表做**纯视觉静音交付**，方便用户后期随时用 `mux.mjs --bgm` 配入自己喜欢的真音乐。
+   - **反杂乱禁令**：**严禁默认开启 `sfx.mjs` 的代码合成鼓组（`groove`）充当商业配乐，严禁给每个卡片/胶囊/切换都硬塞 `pop`/`shimmer`/`impact` 叮咚**（每秒连响会直接毁掉听感）；仅当用户明确要求补少量真实录制 WAV 采样或极克制点击/扫风点缀（全片 ≤ `6–10` 处、禁用花哨多音高叮咚）时才启用 `sfx.mjs --no-groove`。
 
 5. **极简高反差收尾与零进度条**：
    - **彻底关闭 `gbar.json` 与一切底边细进度线**（商业发布片绝不在画布底边画爬行进度条）。
@@ -48,8 +49,8 @@
 
 ## 3. 开工对齐与工程自检
 
-- **开工对齐 4 项即可写 `brief.md`**：画幅与帧率（默认 `1920×1080 · 60fps`）、产品真实视觉资产/核心高光卖点（3–5 个爽点）、目标 BPM 与片长范围（如 `124 BPM · 20–28s`）、是否已有外置纯 BGM（无则直接走 `sfx.mjs` `stomp` 强律动 + 拟音）。
-- **过检与先审后导**：`window.REEL.probeAt` 覆盖每个快切高光帧；通过 `layout-audit.mjs --no-gbar --strict` 与 `--check-determinism` 后，先交付带声 `panel.mjs` 或 `preview.html` 请用户开声确认律动感，满意后再导 MP4 并 `mux.mjs --sfx` 混流。
+- **开工对齐 4 项即可写 `brief.md`**：画幅与帧率（默认 `1920×1080 · 60fps`）、产品真实视觉资产/核心高光卖点（3–5 个爽点）、目标 BPM 与片长范围（如 `124 BPM · 20–28s`）、是否提供干净纯器乐 BGM（有则先 `beats.mjs` 锁小节网格，无则先静音交付待配乐）。
+- **过检与先审后导**：`window.REEL.probeAt` 覆盖每个快切高光帧；通过 `layout-audit.mjs --no-gbar --strict` 与 `--check-determinism` 后，先交付 `panel.mjs`（有 BGM 自动带声同步）或 `preview.html` 请用户确认律动感，满意后再导 MP4 并按需 `mux.mjs --bgm` 混流。
 
 ---
 

@@ -13,7 +13,7 @@
   1. **画幅比例、分辨率与帧率**：横屏默认 **`16:9 · 1920×1080`（1080P）**，默认推荐 **`60 fps`**（产品界面内**严禁**印制 `1920×1080 · 60fps` 等渲染元数据）。
   2. **真实界面来源**：基于用户提供的**真实截图、录屏、设计稿或前端源码** 1:1 复刻产品配色、字号、组件与文案，**严禁靠脑补画出一套长得像软件但实际完全不同的假 UI**。
   3. **核心演示链路（2–4 条关键操作流）**：明确每一步从哪来、触发什么状态变化、最终交付什么结果。
-  4. **声音与封面**：推荐走 `tools/sfx.mjs` 画面驱动 UI 拟音（精准点击/打字/气泡弹出/提交成功提示音 + 可选克制 `minimal` 底衬），或挂配音旁白（`voiceover.md`）；默认关闭 `gbar.json` 与所有底边细进度线。
+  4. **声音与封面**：推荐配干净外置轻音乐 BGM（`mux.mjs --bgm`）、配音旁白（`voiceover.md`）或纯视觉静音交付；仅当用户明确需要极少量点击/打字提示音时才克制使用 `sfx.mjs --no-groove`（全片 ≤ 10 处，不加代码合成鼓组与花哨叮咚）；默认关闭 `gbar.json` 与所有底边细进度线。
   5. **环境与字体预检**：先跑 `node <技能目录>/tools/preflight.mjs`；若缺 `ffmpeg` 或需引入开源字体，按 `SKILL.md` 先征询用户安装方式。
 
 ---
@@ -41,11 +41,11 @@
    - 表格/列表区须填充足够行数（全高 `10–14` 行、分栏 `6–8` 行，覆盖 ≥ `75%` 高度），杜绝大块空白死黑洞；
    - 多幕共享同一份顶栏/侧栏外壳，防止后幕丢图标；窗口内抽屉/对比浮层应收纳在窗口内容区内或明显留白脱离，不要压半截顶栏或溢出窗口底边；
    - 局部推拉变焦（`1.12×–1.35×`）时要么四边留足呼吸边距、要么两到三边满幅特写，禁止只把窗口顶边切死在 `y=0`。
-6. **工具链配合**：复杂圆角 DOM 页在 `window.REEL` 设 `flushRepaint: true` 防 Skia 脏矩形抖动；盒模型审计加 `--no-gbar --strict`；配套 `reel-out/sfx.json` 用 `node tools/sfx.mjs reel-out/scene.html` 合成 UI 拟音，在 `panel.mjs` / `preview.html` 开声 60fps 确认后再导 MP4 并用 `--from-mp4 --probe-from` 终检。
+6. **工具链配合**：复杂圆角 DOM 页在 `window.REEL` 设 `flushRepaint: true` 防 Skia 脏矩形抖动；盒模型审计加 `--no-gbar --strict`；在 `panel.mjs` / `preview.html` 60fps 确认后再导 MP4 并按需用 `mux.mjs --bgm` / `--audio` 混流，最后 `--from-mp4 --probe-from` 终检。
 
 ---
 
 ## 4. 推荐机制与模板
 
 - **首选机制**：`鼠标点击变焦`、`代码演进聚光`、`前后对比滑块`、`文本荧光标注`、`标题裁切揭示`、`极性匹配转场`。
-- **声音方案**：`tools/sfx.mjs`（`click` / `doubleclick` / `type` / `pop` / `modal` / `success` / `whoosh` + 可选克制 `groove: { style: "minimal", ... }`）→ `mux.mjs --sfx`。
+- **声音方案**：干净纯器乐 BGM（`mux.mjs --bgm`）或口播旁白（`voiceover.md`）；仅按需叠加少量外部真实 WAV 拟音采样（`sfx.mjs --no-groove`）。

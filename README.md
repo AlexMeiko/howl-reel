@@ -113,16 +113,16 @@ git clone git@github.com:AlexMeiko/howl-reel.git ~/.pi/agent/skills/howl-reel
 node tools/panel.mjs --dir "$PWD/reel-out" --port 8766
 ```
 
-画面驱动拟音与极简氛围合成（推荐 · 零依赖纯 JS 输出 48kHz 立体声 `sfx.wav`，按 `sfx.json` 或 `window.REEL.sfx` 毫秒精准对齐点击/弹窗/打字/扫风转场/和弦，面板与离线包自动同步出声）：
-
-```bash
-node tools/sfx.mjs "$PWD/reel-out/scene.html" --out "$PWD/reel-out/sfx.wav"
-```
-
-BGM 鼓点与段落分析（可选 · 仅外置干净纯 BGM 需鼓点对齐时使用）：
+干净纯器乐 BGM 鼓点与小节分析（推荐 · 提取 BPM 小节网格与大 Drop 供画面踩拍切镜；WAV 原生解码，MP3/M4A 自动调用 ffmpeg）：
 
 ```bash
 node tools/beats.mjs "$PWD/reel-out/bgm.mp3" --out "$PWD/reel-out/beats.json"
+```
+
+外部 WAV 拟音采样叠加 / 极克制点缀（可选 · 默认不加合成鼓组，推荐仅叠加少量真实录音采样）：
+
+```bash
+node tools/sfx.mjs "$PWD/reel-out/scene.html" --out "$PWD/reel-out/sfx.wav" --no-groove
 ```
 
 单文件离线 60fps 预览页（零依赖打包，双击 `file://` 直接审片，自动打包字幕、章节条、节拍与同目录 BGM 音频）：

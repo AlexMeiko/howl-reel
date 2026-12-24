@@ -1,6 +1,6 @@
 ---
 name: reel
-description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己写页面、自检、交付 60fps 预览页给用户审片确认后再导出 MP4。开工前先做环境/字体预检，并与用户确认画幅比例、分辨率（默认 1920×1080）、帧率（默认推荐 60fps）与四大片型（科普讲解 / 功能演示 / 商业快剪 / 概念创意）；有配音时严格先定稿文案 → TTS → 量时长排时间轴 → 再画，无配音片按拍点表或画面驱动拟音（sfx.mjs）直画。页面过完三项自检后，默认先提供本地热重载预览面板（panel.mjs）或单文件离线预览页（pack-preview.mjs）请用户确认，确认后再全量导 MP4（仅当用户明确要求直出或批处理时跳过确认）。产物写当前工作区 reel-out/，不要写进技能目录。不要用于真人实拍或写实摄影视频，也不要只出一张静图（动态图形与概念电影感完全支持）。出片本身不要外包给外部代理；查资料可用子代理。"
+description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己写页面、自检、交付 60fps 预览页给用户审片确认后再导出 MP4。开工前先做环境/字体预检，并与用户确认画幅比例、分辨率（默认 1920×1080）、帧率（默认推荐 60fps）与四大片型（科普讲解 / 功能演示 / 商业快剪 / 概念创意）；有配音时严格先定稿文案 → TTS → 量时长排时间轴 → 再画，有干净纯器乐 BGM 时先用 beats.mjs 取小节网格再按拍切镜，无音频时默认静音直出（绝不滥用代码合成杂音）。页面过完三项自检后，默认先提供本地热重载预览面板（panel.mjs）或单文件离线预览页（pack-preview.mjs）请用户确认，确认后再全量导 MP4（仅当用户明确要求直出或批处理时跳过确认）。产物写当前工作区 reel-out/，不要写进技能目录。不要用于真人实拍或写实摄影视频，也不要只出一张静图（动态图形与概念电影感完全支持）。出片本身不要外包给外部代理；查资料可用子代理。"
 ---
 
 # 啸月 · Howl（Reel — 视觉模型出片）
@@ -69,7 +69,7 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
 2. **开工规格确认（写 HTML 前必确认，若用户未在首句给全则一次问齐）**：
    - **画幅比例与分辨率**：默认推荐 **`16:9 · 1920×1080`（1080P）**（竖屏默认 `9:16 · 1080×1920`、信息流 `3:4 · 1080×1440`、方屏 `1:1 · 1080×1080`、超宽 `21:9 · 2560×1080`，支持任意偶数宽高；除非用户明确要求轻量草稿，否则不要默认落到 720P）。
    - **帧率（FPS）**：**默认推荐 `60 fps`**（丝滑物理缓动与快节奏切屏表现最佳；仅在用户受限于算力、导出耗时或平台约束时选用 `30 fps`）。
-   - **片型、声音、时长与封面**：直接确认 4 选 1 片型（**科普讲解 / 功能演示 / 商业快剪 / 概念创意**）、声音模式（画面驱动拟音 SFX / 配音口播 / 外置纯 BGM / 纯视觉）与是否需要平台静帧封面。**视频时长完全视片型与内容密度而定，严禁默认锚定在 20 秒**（商业快剪常 `15–35s`，功能演示常 `25–65s+`，中长科普可数分钟；超长时按幕次拆成多段用 `concat.mjs` 拼接）。
+   - **片型、声音、时长与封面**：直接确认 4 选 1 片型（**科普讲解 / 功能演示 / 商业快剪 / 概念创意**）、声音模式（**干净外置纯器乐 BGM** / 配音口播 / 纯视觉静音交付）与是否需要平台静帧封面。**视频时长完全视片型与内容密度而定，严禁默认锚定在 20 秒**（商业快剪常 `15–35s`，功能演示常 `25–65s+`，中长科普可数分钟；超长时按幕次拆成多段用 `concat.mjs` 拼接）。**声音铁律：宁可零拟音（纯 BGM 或静音交付），绝不擅自用代码合成鼓组或堆砌几十个合成叮咚/气泡音效**。
    - **真实界面诚信底线**：无论在「功能演示」展示完整工作台，还是在「商业快剪」展示 `2×–3×` 局部微距 UI 切片，**凡露出产品真实界面均须基于用户提供的截图/录屏/源码还原，严禁凭空捏造假软件**。
 
 3. **加载规范与参考**：
@@ -118,11 +118,11 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
 # 1) 环境与字体预检（支持 --json）
 node <技能目录>/tools/preflight.mjs
 
-# 1b) 画面驱动拟音/氛围合成（推荐 · 零依赖纯 JS 输出 48kHz 立体声 sfx.wav，panel.mjs 与 preview.html 自动带声同步预览）
-node <技能目录>/tools/sfx.mjs reel-out/scene.html [--out reel-out/sfx.wav] [--no-groove]
-
-# 1c) 外置 BGM 鼓点与段落分析（可选 · 仅当用户提供干净纯 BGM 时使用；WAV 原生解码，MP3/M4A 自动调 ffmpeg）
+# 1b) 外置干净纯器乐 BGM 鼓点与小节分析（推荐 · 仅用于干净纯音乐，不含成品拟音/口播；WAV 原生解码，MP3/M4A 自动调 ffmpeg）
 node <技能目录>/tools/beats.mjs reel-out/bgm.mp3 --out reel-out/beats.json [--start 0] [--duration 45] [--bpm 124]
+
+# 1c) 极克制拟音叠加（可选 · 仅用户明确要求或叠加外部真实 WAV 采样时使用；严禁默认堆砌或拿代码合成鼓组当主配乐）
+node <技能目录>/tools/sfx.mjs reel-out/scene.html [--out reel-out/sfx.wav] --no-groove
 
 # 2) 探针抽帧（无需 ffmpeg；无口播宣传片在 window.REEL.probeAt 声明关键拍点数组即可精准抽全幕）
 node <技能目录>/tools/capture.mjs reel-out/scene.html --probe --qa-dir reel-out/scene-probe
@@ -144,8 +144,8 @@ node <技能目录>/tools/pack-preview.mjs --dir reel-out --out reel-out/preview
 #    注：若页面采用 1280×720 逻辑画布 + 2× Retina Canvas，可加 --scale 1.5 原生矢量光栅化导出 1920×1080
 node <技能目录>/tools/capture.mjs reel-out/scene.html --out reel-out/scene.mp4 --qa-dir reel-out/qa --jobs 4 [--scale 1.5]
 
-# 8) 混音（支持 --sfx 拟音轨、--bgm 立体声裁切淡出、以及 --audio + --sfx + --bgm 三轨混音）与成片终检抽帧
-node <技能目录>/tools/mux.mjs --video reel-out/scene.mp4 --sfx reel-out/sfx.wav [--bgm reel-out/bgm.mp3 --bgm-fade 1.5] --out reel-out/scene-audio.mp4
+# 8) 混音（干净纯 BGM 自动立体声裁切淡出；或口播 / 外部采样多轨混音）与成片终检抽帧
+node <技能目录>/tools/mux.mjs --video reel-out/scene.mp4 --bgm reel-out/bgm.mp3 --bgm-fade 1.5 --out reel-out/scene-bgm.mp4
 node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --probe-from reel-out/scene.html --qa-dir reel-out/scene-mp4-qa
 ```
 
