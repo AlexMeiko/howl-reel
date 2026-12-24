@@ -356,42 +356,56 @@ function estimateBpm(novelty, frameSec, minBpm, maxBpm, forcedBpm) {
   const maxLag = Math.min(Math.floor(n / 2), Math.ceil(60 / minBpm / frameSec));
   if (maxLag <= minLag) return 120;
 
-  let bestLag = minLag;
-  let bestScore = -1;
-  const scores = new Float64Array(maxLag + 2);
-
-  for (let lag = minLag; lag <= maxLag; lag++) {
-    let ac = 0;
-    const len = n - lag;
-    for (let i = 0; i < len; i++) ac += novelty[i] * novelty[i + lag];
-    ac /= Math.max(1, len);
-    // 叠加 2x 与 4x 谐波强化真实主拍，防止半拍/倍拍误判
-    let h2 = 0;
-    if (lag * 2 < n) {
-      const l2 = n - lag * 2;
-      for (let i = 0; i < l2; i++) h2 += novelty[i] * novelty[i + lag * 2];
-      h2 /= Math.max(1, l2);
+  // 预计算自相关表（覆盖 1x / 2x / 4x / 8x 小节与双小节乐句谐波，彻底避免 3-3-2 切分底鼓误判为 2/3 速）
+  const acMax = Math.min(n - 2, maxLag * 8 + 4);
+  const acAt = (lagFloat) => {
+    const L = Math.round(lagFloat);
+    if (L <= 0 || L >= n - 1) return 0;
+    let sum = 0;
+    const len = n - L;
+    for (let i = 0; i < len; i++) sum += novelty[i] * novelty[i + L];
+    return sum / Math.max(1, len);
+  };
+  const acCache = new Map();
+  const getAc = (L) => {
+    if (L <= 0 || L >= n - 1 || L > acMax) return 0;
+    let v = acCache.get(L);
+    if (v === undefined) {
+      v = acAt(L);
+      acCache.set(L, v);
     }
-    const bpmCand = 60 / (lag * frameSec);
-    // 温和的 120 BPM 心理声学先验（避免把 124 BPM 错判成 62 或 248）
-    const prior = Math.exp(-0.5 * Math.pow(Math.log2(bpmCand / 120) / 0.65, 2));
-    const score = (ac + 0.55 * h2) * (0.65 + 0.35 * prior);
-    scores[lag] = score;
+    return v;
+  };
+  const getAcSmooth = (lagFloat) => {
+    const L = Math.round(lagFloat);
+    return Math.max(getAc(L - 1), getAc(L), getAc(L + 1));
+  };
+
+  let bestBpm = 120;
+  let bestScore = -1;
+  for (let bpmCand = minBpm; bpmCand <= maxBpm; bpmCand += 0.5) {
+    const lag = 60 / bpmCand / frameSec;
+    const h1 = getAcSmooth(lag);
+    const h2 = getAcSmooth(lag * 2);
+    const h4 = getAcSmooth(lag * 4);
+    const h8 = getAcSmooth(lag * 8);
+    // 温和的 120 BPM 心理声学先验 + 4拍小节与8拍乐句周期重权
+    const prior = Math.exp(-0.5 * Math.pow(Math.log2(bpmCand / 120) / 0.55, 2));
+    const score = (0.90 * h1 + 0.80 * h2 + 1.35 * h4 + 0.85 * h8) * (0.70 + 0.30 * prior);
     if (score > bestScore) {
       bestScore = score;
-      bestLag = lag;
+      bestBpm = bpmCand;
     }
   }
 
-  // 精细扫描最佳拍周期（亚毫秒精度）
-  const approxPeriod = bestLag * frameSec;
+  // 在最佳 BPM ±2.5% 窗口内做亚毫秒级网格精调
+  const approxPeriod = 60 / bestBpm;
   const lo = Math.max(60 / maxBpm, approxPeriod * 0.975);
   const hi = Math.min(60 / minBpm, approxPeriod * 1.025);
   let finePeriod = approxPeriod;
   let fineBest = -1;
 
   for (let p = lo; p <= hi; p += 0.0005) {
-    // 用少量稀疏偏移粗算，再收窄
     const steps = 16;
     for (let phIdx = 0; phIdx < steps; phIdx++) {
       const ph = (phIdx / steps) * p;
@@ -413,7 +427,6 @@ function estimateBpm(novelty, frameSec, minBpm, maxBpm, forcedBpm) {
   }
 
   const rawBpm = 60 / finePeriod;
-  // 若非常接近整 BPM（宣传片电子/商业曲目 95% 为整数 BPM），轻轻吸附至 0.5 步长
   const snapped = Math.abs(rawBpm - Math.round(rawBpm)) <= 0.35 ? Math.round(rawBpm) : Math.round(rawBpm * 2) / 2;
   return Number(snapped.toFixed(2));
 }
@@ -512,9 +525,13 @@ function alignBeatGrid(novelty, kickNorm, rmsSmooth, duration, frameSec, bpm, be
   return { beats, downbeats, period, firstDownbeat: downbeats[0] ?? 0 };
 }
 
-function detectDropsAndSections(rmsSmooth, duration, frameSec, downbeats, beats) {
+function detectDropsAndSections(rmsSmooth, duration, frameSec, downbeats, beats, attackShiftSec = 0) {
   const n = rmsSmooth.length;
-  const win = Math.max(4, Math.round(1.6 / frameSec));
+  // 自适应结构窗口（短曲 1.6s，长宣传片自动放宽至 3.2s，过滤口播停顿与单小节过花）
+  const winSec = Math.min(3.2, Math.max(1.6, duration * 0.04));
+  const win = Math.max(4, Math.round(winSec / frameSec));
+  const minDropGap = duration > 45 ? 10.0 : 4.5;
+  const peakE = Math.max(0.3, percentile(rmsSmooth, 0.96));
   const drops = [];
   const candidates = [];
 
@@ -526,18 +543,19 @@ function detectDropsAndSections(rmsSmooth, duration, frameSec, downbeats, beats)
     before /= win;
     after /= win;
     const jump = after - before;
-    if (jump >= 0.18 && after >= 0.52) {
-      candidates.push({ t: i * frameSec, jump, after });
+    if (jump >= 0.16 && after >= peakE * 0.62) {
+      candidates.push({ t: i * frameSec + attackShiftSec, jump, after });
     }
   }
 
-  // 非极大抑制（最小间隔 4.0s），并吸附到最近的 downbeat / beat（±0.35s）
+  // 非极大抑制（按曲长最小间隔去重），并吸附到最近的 downbeat / beat
   candidates.sort((a, b) => b.jump - a.jump);
   const chosen = [];
   for (const c of candidates) {
-    if (chosen.some((x) => Math.abs(x.t - c.t) < 4.0)) continue;
+    if (c.t < 2.0 || c.t > duration - 3.0) continue;
+    if (chosen.some((x) => Math.abs(x.t - c.t) < minDropGap)) continue;
     let snapped = c.t;
-    let bestDist = 0.35;
+    let bestDist = 0.45;
     for (const db of downbeats) {
       const d = Math.abs(db - c.t);
       if (d < bestDist) {
@@ -545,10 +563,10 @@ function detectDropsAndSections(rmsSmooth, duration, frameSec, downbeats, beats)
         snapped = db;
       }
     }
-    if (bestDist === 0.35) {
+    if (bestDist === 0.45) {
       for (const b of beats) {
         const d = Math.abs(b.t - c.t);
-        if (d < 0.22) {
+        if (d < 0.25) {
           bestDist = d;
           snapped = b.t;
         }
@@ -559,22 +577,42 @@ function detectDropsAndSections(rmsSmooth, duration, frameSec, downbeats, beats)
   chosen.sort((a, b) => a.t - b.t);
   for (const c of chosen) drops.push(c.t);
 
-  // 按 Drop 与能量台阶划分易读段落
-  const cuts = [0, ...drops.filter((t) => t > 1.0 && t < duration - 1.5), Number(duration.toFixed(3))];
+  // 划分易读音乐段落（基于 Drop + 明显安静尾声，避免每段乱标 drop）
+  const cuts = [0, ...drops, Number(duration.toFixed(3))];
+  // 检查末尾是否存在持续低能量淡出尾声
+  if (duration > 18) {
+    let tailStart = duration;
+    for (let i = n - 1; i >= Math.floor(n * 0.75); i--) {
+      if (rmsSmooth[i] >= peakE * 0.38) {
+        tailStart = Math.min(duration, (i + 1) * frameSec + attackShiftSec);
+        break;
+      }
+    }
+    if (duration - tailStart >= 3.0 && cuts[cuts.length - 2] < tailStart - 4.0) {
+      let snapTail = tailStart;
+      let bd = 0.6;
+      for (const db of downbeats) {
+        if (Math.abs(db - tailStart) < bd) { bd = Math.abs(db - tailStart); snapTail = db; }
+      }
+      cuts.splice(cuts.length - 1, 0, Number(snapTail.toFixed(3)));
+    }
+  }
+
   const sections = [];
   for (let i = 0; i < cuts.length - 1; i++) {
     const t0 = cuts[i];
     const t1 = cuts[i + 1];
+    if (t1 - t0 < 0.5) continue;
     const f0 = Math.max(0, Math.floor(t0 / frameSec));
     const f1 = Math.min(n, Math.ceil(t1 / frameSec));
     let sum = 0;
     for (let k = f0; k < f1; k++) sum += rmsSmooth[k];
     const avgE = sum / Math.max(1, f1 - f0);
     let label = "groove";
-    if (i === 0 && avgE < 0.52 && drops.length) label = "intro";
-    else if (drops.includes(t0)) label = "drop";
-    else if (i === cuts.length - 2 && avgE < 0.45) label = "outro";
-    else if (avgE < 0.45) label = "breakdown";
+    if (i === 0 && avgE < peakE * 0.62 && drops.length) label = "intro";
+    else if (i === cuts.length - 2 && avgE < peakE * 0.45) label = "outro";
+    else if (drops.includes(t0) && avgE >= peakE * 0.52) label = "drop";
+    else if (avgE < peakE * 0.42) label = "breakdown";
     sections.push({
       label,
       t: [Number(t0.toFixed(3)), Number(t1.toFixed(3))],
@@ -701,7 +739,7 @@ const hihats = pickPeaks(hihatNorm, frameSec, { winFrames: 8, delta: 0.22, floor
 
 const bpm = estimateBpm(novelty, frameSec, args.minBpm, args.maxBpm, args.bpm);
 const grid = alignBeatGrid(novelty, kickClean, rmsSmooth, duration, frameSec, bpm, args.beatsPerBar, kicks, attackShiftSec);
-const { drops, sections } = detectDropsAndSections(rmsSmooth, duration, frameSec, grid.downbeats, grid.beats);
+const { drops, sections } = detectDropsAndSections(rmsSmooth, duration, frameSec, grid.downbeats, grid.beats, attackShiftSec);
 
 // 构建适合视觉呼吸的 30Hz 确定性脉冲包络（对瞬态加 90ms 指数衰减尾迹，60fps 渲染丝滑不闪烁）
 function smoothImpulseCurve(normArr, decaySec) {
