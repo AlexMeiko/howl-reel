@@ -212,6 +212,58 @@
     }
   }
 
+  function beatsObj() {
+    var r = root.REEL || {};
+    return r.beats && typeof r.beats === "object" ? r.beats : null;
+  }
+
+  function sampleBeatEnv(t, key) {
+    var b = beatsObj();
+    if (!b) return 0;
+    var arr = b[key];
+    if (!Array.isArray(arr) || !arr.length) return 0;
+    var fps = Number(b.envFps) || 30;
+    var g = (Number((root.REEL || {}).offset) || 0) + (Number(t) || 0);
+    if (g < 0) return 0;
+    var f = g * fps;
+    var i0 = Math.floor(f);
+    if (i0 >= arr.length) return 0;
+    var i1 = Math.min(arr.length - 1, i0 + 1);
+    var frac = f - i0;
+    var v = (Number(arr[i0]) || 0) * (1 - frac) + (Number(arr[i1]) || 0) * frac;
+    return clamp(v / 100, 0, 1);
+  }
+
+  function hitDecayAt(t, kind, halfLife, lead) {
+    var b = beatsObj();
+    if (!b) return 0;
+    var k = kind || "kick";
+    var listKey =
+      k === "snare" ? "snares" :
+      k === "hihat" ? "hihats" :
+      k === "beat" ? "beats" :
+      k === "downbeat" ? "downbeats" :
+      k === "drop" ? "drops" : "kicks";
+    var arr = b[listKey];
+    if (!Array.isArray(arr) || !arr.length) return 0;
+    var hl = Number(halfLife) > 0 ? Number(halfLife) : 0.14;
+    var ld = lead == null ? (Number(b.visualLead) || 0.02) : Number(lead);
+    var g = (Number((root.REEL || {}).offset) || 0) + (Number(t) || 0) + ld;
+    var bestVal = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var item = arr[i];
+      var ht = typeof item === "number" ? item : Number(item && item.t);
+      if (isNaN(ht)) continue;
+      if (ht > g) break;
+      var dt = g - ht;
+      if (dt > hl * 8) continue;
+      var strength = typeof item === "number" ? 1 : (Number(item && item.s) || 1);
+      var val = strength * Math.pow(0.5, dt / hl);
+      if (val > bestVal) bestVal = val;
+    }
+    return clamp(bestVal, 0, 1);
+  }
+
   root.reel = {
     clamp: clamp,
     lerp: lerp,
@@ -232,6 +284,69 @@
     cue: function (n, d) {
       var l = this.line(n);
       return (l ? l[0] : 0) + (Number(d) || 0);
+    },
+    // BGM 节拍与鼓点 Pure f(t) API（由 beats.json 注入；无 beats.json 时按 120 BPM 安全降级）
+    bpm: function () {
+      var b = beatsObj();
+      return (b && Number(b.bpm) > 0) ? Number(b.bpm) : 120;
+    },
+    beat: function (n, d) {
+      var b = beatsObj();
+      var idx = Math.max(0, Math.round(Number(n) || 1) - 1);
+      var off = Number(d) || 0;
+      if (b && Array.isArray(b.beats) && b.beats[idx]) {
+        return (Number(b.beats[idx].t) || 0) + off;
+      }
+      var period = (b && Number(b.beatPeriod) > 0) ? Number(b.beatPeriod) : 0.5;
+      var base = (b && Number(b.firstDownbeat) >= 0) ? Number(b.firstDownbeat) : 0;
+      return base + idx * period + off;
+    },
+    bar: function (n, beatInBar, d) {
+      var b = beatsObj();
+      var barIdx = Math.max(0, Math.round(Number(n) || 1) - 1);
+      var sub = Math.max(0, Math.round(Number(beatInBar) || 1) - 1);
+      var off = Number(d) || 0;
+      var period = (b && Number(b.beatPeriod) > 0) ? Number(b.beatPeriod) : 0.5;
+      var bpb = (b && Number(b.beatsPerBar) > 0) ? Number(b.beatsPerBar) : 4;
+      if (b && Array.isArray(b.downbeats) && b.downbeats[barIdx] != null) {
+        return Number(b.downbeats[barIdx]) + sub * period + off;
+      }
+      var base = (b && Number(b.firstDownbeat) >= 0) ? Number(b.firstDownbeat) : 0;
+      return base + (barIdx * bpb + sub) * period + off;
+    },
+    drop: function (n, d) {
+      var b = beatsObj();
+      var idx = Math.max(0, Math.round(Number(n) || 1) - 1);
+      var off = Number(d) || 0;
+      if (b && Array.isArray(b.drops) && b.drops[idx] != null) {
+        return Number(b.drops[idx]) + off;
+      }
+      return this.bar(5 + idx * 4, 1, off);
+    },
+    kick: function (t) {
+      return sampleBeatEnv(t, "kickEnv");
+    },
+    snare: function (t) {
+      return sampleBeatEnv(t, "snareEnv");
+    },
+    energy: function (t) {
+      return sampleBeatEnv(t, "energyEnv");
+    },
+    hitDecay: function (t, kind, halfLife, lead) {
+      return hitDecayAt(t, kind, halfLife, lead);
+    },
+    beatProgress: function (t) {
+      var b = beatsObj();
+      var period = (b && Number(b.beatPeriod) > 0) ? Number(b.beatPeriod) : 0.5;
+      var bpb = (b && Number(b.beatsPerBar) > 0) ? Number(b.beatsPerBar) : 4;
+      var base = (b && Number(b.firstDownbeat) >= 0) ? Number(b.firstDownbeat) : 0;
+      var g = (Number((root.REEL || {}).offset) || 0) + (Number(t) || 0) - base;
+      var raw = g / period;
+      var beatIdx = Math.floor(raw);
+      var phase = raw - beatIdx;
+      var bar = Math.floor(beatIdx / bpb) + 1;
+      var inBar = (((beatIdx % bpb) + bpb) % bpb) + 1;
+      return { bar: bar, inBar: inBar, beat: beatIdx + 1, phase: clamp(phase, 0, 1) };
     },
     apply: apply,
   };

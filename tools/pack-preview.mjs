@@ -13,25 +13,36 @@
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { injectSidecarJs, loadCuesForHtml, loadGbarForHtml } from "./captions.mjs";
+import { injectSidecarJs, loadAudioForHtml, loadBeatsForHtml, loadCuesForHtml, loadGbarForHtml } from "./captions.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const MAX_AUTO_AUDIO_BYTES = 12 * 1024 * 1024;
 
 function parseArgs(argv) {
-  const args = { inputs: [], dir: null, out: null, title: "啸月 · Howl — 60fps 离线预览审片" };
+  const args = {
+    inputs: [],
+    dir: null,
+    out: null,
+    audio: null,
+    noAudio: false,
+    title: "啸月 · Howl — 60fps 离线预览审片",
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--dir" && argv[i + 1]) args.dir = argv[++i];
     else if (a.startsWith("--dir=")) args.dir = a.slice("--dir=".length);
     else if ((a === "--out" || a === "-o") && argv[i + 1]) args.out = argv[++i];
     else if (a.startsWith("--out=")) args.out = a.slice("--out=".length);
+    else if (a === "--audio" && argv[i + 1]) args.audio = argv[++i];
+    else if (a.startsWith("--audio=")) args.audio = a.slice("--audio=".length);
+    else if (a === "--no-audio") args.noAudio = true;
     else if (a === "--title" && argv[i + 1]) args.title = argv[++i];
     else if (a.startsWith("--title=")) args.title = a.slice("--title=".length);
     else if (a === "-h" || a === "--help") {
       console.log(
-        "Usage: node tools/pack-preview.mjs [scene1.html scene2.html ...] [--dir reel-out] [--out reel-out/preview.html] [--title TITLE]"
+        "Usage: node tools/pack-preview.mjs [scene1.html ...] [--dir reel-out] [--out reel-out/preview.html] [--audio bgm.mp3 | --no-audio] [--title TITLE]"
       );
       process.exit(0);
     } else if (!a.startsWith("-")) {
@@ -39,6 +50,19 @@ function parseArgs(argv) {
     }
   }
   return args;
+}
+
+function audioMime(p) {
+  return (
+    {
+      ".mp3": "audio/mpeg",
+      ".wav": "audio/wav",
+      ".m4a": "audio/mp4",
+      ".aac": "audio/aac",
+      ".ogg": "audio/ogg",
+      ".flac": "audio/flac",
+    }[extname(p).toLowerCase()] || "application/octet-stream"
+  );
 }
 
 function isPreviewBundle(abs) {
@@ -104,10 +128,11 @@ function buildRuntimeInjectedHtml(absPath, seekJs, kitJs) {
   const loaded = loadCuesForHtml(absPath, htmlOffset(raw));
   if (loaded.error) console.error("[reel] " + loaded.error);
   const gbar = loadGbarForHtml(absPath);
-  const cap = injectSidecarJs(loaded.cues, gbar);
+  const beats = loadBeatsForHtml(absPath);
+  const cap = injectSidecarJs(loaded.cues, gbar, beats);
   const tag = "<script>\n" + cap + seekJs + "\n" + kitJs + "\n</script>\n";
-  if (/<\/body>/i.test(raw)) return raw.replace(/<\/body>/i, () => tag + "</body>");
-  return raw + tag;
+  const html = /<\/body>/i.test(raw) ? raw.replace(/<\/body>/i, () => tag + "</body>") : raw + tag;
+  return { html, beats };
 }
 
 function buildPlayerHtml(title, bundleItems) {
@@ -285,8 +310,10 @@ function buildPlayerHtml(title, bundleItems) {
     <div class="time-readout" id="timeReadout">00:00.00 <span>/ 00:00.00</span></div>
     <input class="scrubber" id="scrubber" type="range" min="0" max="1" step="0.001" value="0" aria-label="时间轴进度" />
     <button class="btn" id="btnSpeed" title="切换倍速">1.0×</button>
+    <button class="btn btn-active" id="btnAudio" hidden title="切换配乐声音 (M)">🔊 BGM</button>
     <button class="btn btn-active hide-sm" id="btnLoop" title="循环播放">循环</button>
   </footer>
+  <audio id="bgmAudio" preload="auto"></audio>
 </div>
 
 <script type="application/json" id="reelBundle">${safeJson}</script>
@@ -307,8 +334,10 @@ function buildPlayerHtml(title, bundleItems) {
   var btnPrevFrame = document.getElementById("btnPrevFrame");
   var btnNextFrame = document.getElementById("btnNextFrame");
   var btnSpeed = document.getElementById("btnSpeed");
+  var btnAudio = document.getElementById("btnAudio");
   var btnLoop = document.getElementById("btnLoop");
   var btnFs = document.getElementById("btnFs");
+  var bgmAudio = document.getElementById("bgmAudio");
   var timeReadout = document.getElementById("timeReadout");
   var scrubber = document.getElementById("scrubber");
   var metaPill = document.getElementById("metaPill");
@@ -323,8 +352,50 @@ function buildPlayerHtml(title, bundleItems) {
     speedIdx: 0,
     ready: false,
     dragging: false,
-    lastRaf: 0
+    lastRaf: 0,
+    hasAudio: false,
+    muted: false,
+    audioBlocked: false,
+    audioOffset: 0
   };
+
+  function updateAudioBtn() {
+    btnAudio.hidden = !state.hasAudio;
+    if (!state.hasAudio) return;
+    if (state.muted) { btnAudio.textContent = "🔇 静音"; btnAudio.classList.remove("btn-active"); }
+    else if (state.audioBlocked) { btnAudio.textContent = "🔇 点此开声"; btnAudio.classList.remove("btn-active"); }
+    else { btnAudio.textContent = "🔊 BGM"; btnAudio.classList.add("btn-active"); }
+  }
+
+  function syncAudio(forceSeek) {
+    if (!state.hasAudio || !bgmAudio) return;
+    var target = Math.max(0, state.audioOffset + state.t);
+    bgmAudio.muted = state.muted;
+    bgmAudio.playbackRate = SPEEDS[state.speedIdx];
+    if (state.playing && !state.dragging && !state.muted) {
+      if (forceSeek || Math.abs((bgmAudio.currentTime || 0) - target) > 0.085) {
+        try {
+          var maxD = isFinite(bgmAudio.duration) ? bgmAudio.duration : target;
+          if (target < maxD) bgmAudio.currentTime = target;
+        } catch (_) {}
+      }
+      if (bgmAudio.paused) {
+        var p = bgmAudio.play();
+        if (p && typeof p.then === "function") {
+          p.then(function () { if (state.audioBlocked) { state.audioBlocked = false; updateAudioBtn(); } })
+           .catch(function () { if (!state.audioBlocked) { state.audioBlocked = true; updateAudioBtn(); } });
+        }
+      }
+    } else {
+      if (!bgmAudio.paused) bgmAudio.pause();
+      if (forceSeek) {
+        try {
+          var maxD2 = isFinite(bgmAudio.duration) ? bgmAudio.duration : target;
+          if (target <= maxD2) bgmAudio.currentTime = target;
+        } catch (_) {}
+      }
+    }
+  }
 
   if (SCENES.length <= 1) {
     sel.hidden = true;
@@ -401,8 +472,16 @@ function buildPlayerHtml(title, bundleItems) {
     state.ready = false;
     state.t = 0;
     if (!sel.hidden) sel.value = String(state.idx);
-    setStatus("正在加载 " + SCENES[state.idx].name + " …");
-    stageFrame.srcdoc = SCENES[state.idx].html;
+    var cur = SCENES[state.idx];
+    state.hasAudio = Boolean(cur.audioDataUrl);
+    state.audioBlocked = false;
+    state.audioOffset = Number(cur.audioOffset) || 0;
+    try { bgmAudio.pause(); } catch (_) {}
+    if (cur.audioDataUrl) { bgmAudio.src = cur.audioDataUrl; }
+    else { bgmAudio.removeAttribute("src"); try { bgmAudio.load(); } catch (_) {} }
+    updateAudioBtn();
+    setStatus("正在加载 " + cur.name + " …");
+    stageFrame.srcdoc = cur.html;
   }
 
   window.addEventListener("message", function (ev) {
@@ -423,6 +502,7 @@ function buildPlayerHtml(title, bundleItems) {
     layoutStage();
     setStatus("");
     seekTo(0);
+    syncAudio(true);
   });
 
   function tick(now) {
@@ -430,11 +510,14 @@ function buildPlayerHtml(title, bundleItems) {
       var dt = Math.min(0.1, Math.max(0, (now - state.lastRaf) / 1000)) * SPEEDS[state.speedIdx];
       var dur = state.reel.duration || 1;
       var nextT = state.t + dt;
+      var looped = false;
       if (nextT >= dur) {
-        if (state.loop) nextT = nextT % dur;
+        if (state.loop) { nextT = nextT % dur; looped = true; }
         else { nextT = dur; state.playing = false; }
       }
       seekTo(nextT);
+      if (looped || !state.playing) syncAudio(true);
+      else syncAudio(false);
     }
     state.lastRaf = now;
     requestAnimationFrame(tick);
@@ -450,6 +533,7 @@ function buildPlayerHtml(title, bundleItems) {
     state.playing = !state.playing;
     state.lastRaf = performance.now();
     updateHud();
+    syncAudio(true);
   });
   btnRestart.addEventListener("click", function () {
     if (!state.ready) return;
@@ -457,18 +541,28 @@ function buildPlayerHtml(title, bundleItems) {
     state.playing = state.reel.duration > 1.05;
     state.lastRaf = performance.now();
     seekTo(0);
+    syncAudio(true);
   });
   btnPrevFrame.addEventListener("click", function () {
     state.playing = false;
     seekTo(state.t - 1 / (state.reel.fps || 60));
+    syncAudio(true);
   });
   btnNextFrame.addEventListener("click", function () {
     state.playing = false;
     seekTo(state.t + 1 / (state.reel.fps || 60));
+    syncAudio(true);
   });
   btnSpeed.addEventListener("click", function () {
     state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
     btnSpeed.textContent = SPEEDS[state.speedIdx].toFixed(1) + "×";
+    syncAudio(false);
+  });
+  btnAudio.addEventListener("click", function () {
+    if (state.audioBlocked) { state.muted = false; state.audioBlocked = false; }
+    else { state.muted = !state.muted; }
+    updateAudioBtn();
+    syncAudio(true);
   });
   btnLoop.addEventListener("click", function () {
     state.loop = !state.loop;
@@ -482,12 +576,12 @@ function buildPlayerHtml(title, bundleItems) {
       document.exitFullscreen();
     }
   });
-  scrubber.addEventListener("pointerdown", function () { state.dragging = true; });
+  scrubber.addEventListener("pointerdown", function () { state.dragging = true; syncAudio(false); });
   scrubber.addEventListener("input", function () {
     seekTo(Number(scrubber.value) * (state.reel.duration || 1));
   });
   window.addEventListener("pointerup", function () {
-    if (state.dragging) { state.dragging = false; state.lastRaf = performance.now(); }
+    if (state.dragging) { state.dragging = false; state.lastRaf = performance.now(); syncAudio(true); }
   });
   window.addEventListener("resize", layoutStage);
   if (window.ResizeObserver) new ResizeObserver(layoutStage).observe(viewport);
@@ -495,12 +589,15 @@ function buildPlayerHtml(title, bundleItems) {
     if (e.target && (e.target.tagName === "SELECT" || e.target.tagName === "INPUT")) return;
     if (e.code === "Space") { e.preventDefault(); btnPlay.click(); }
     else if (e.key === "r" || e.key === "R") { btnRestart.click(); }
+    else if (e.key === "m" || e.key === "M") { if (state.hasAudio) btnAudio.click(); }
     else if (e.code === "ArrowLeft") {
       e.preventDefault(); state.playing = false;
       seekTo(state.t - (e.shiftKey ? 0.5 : 1 / (state.reel.fps || 60)));
+      syncAudio(true);
     } else if (e.code === "ArrowRight") {
       e.preventDefault(); state.playing = false;
       seekTo(state.t + (e.shiftKey ? 0.5 : 1 / (state.reel.fps || 60)));
+      syncAudio(true);
     } else if (e.key === "[") { loadIndex(state.idx - 1); }
     else if (e.key === "]") { loadIndex(state.idx + 1); }
     else if (e.key === "f" || e.key === "F") { btnFs.click(); }
@@ -561,14 +658,41 @@ mkdirSync(dirname(outPath), { recursive: true });
 const seekJs = readFileSync(join(ROOT, "runtime", "seek.js"), "utf8");
 const kitJs = readFileSync(join(ROOT, "runtime", "kit.js"), "utf8");
 
+const explicitAudio = args.audio ? resolve(args.audio) : null;
+if (explicitAudio && !existsSync(explicitAudio)) {
+  console.error("[reel] audio not found: " + explicitAudio);
+  process.exit(1);
+}
+const audioCache = new Map();
+function encodeAudioFile(absAudio) {
+  if (!absAudio || !existsSync(absAudio)) return null;
+  if (audioCache.has(absAudio)) return audioCache.get(absAudio);
+  const sz = statSync(absAudio).size;
+  if (!explicitAudio && sz > MAX_AUTO_AUDIO_BYTES) {
+    console.error(
+      `[reel] skip auto-embedding large audio (${(sz / 1024 / 1024).toFixed(1)} MB > 12 MB): ${basename(absAudio)} (pass --audio explicitly or use panel.mjs)`
+    );
+    audioCache.set(absAudio, null);
+    return null;
+  }
+  const url = `data:${audioMime(absAudio)};base64,${readFileSync(absAudio).toString("base64")}`;
+  audioCache.set(absAudio, url);
+  return url;
+}
+
 const bundleItems = uniqueInputs.map((abs) => {
   const rel = relative(baseDir, abs).replace(/\\/g, "/");
   const name = rel && !rel.startsWith("..") ? rel : basename(abs);
   const raw = readFileSync(abs, "utf8");
+  const built = buildRuntimeInjectedHtml(abs, seekJs, kitJs);
+  const audioFile = args.noAudio ? null : (explicitAudio || loadAudioForHtml(abs, built.beats));
+  const audioDataUrl = encodeAudioFile(audioFile);
   return {
     name,
     label: htmlTitle(raw, name),
-    html: buildRuntimeInjectedHtml(abs, seekJs, kitJs),
+    html: built.html,
+    audioDataUrl: audioDataUrl || "",
+    audioOffset: (built.beats && built.beats.data && Number(built.beats.data.startOffset)) || 0,
   };
 });
 
@@ -581,6 +705,7 @@ console.log(
     out: outPath,
     count: bundleItems.length,
     scenes: bundleItems.map((x) => x.name),
+    withAudio: bundleItems.filter((x) => Boolean(x.audioDataUrl)).length,
     bytes: Buffer.byteLength(outHtml, "utf8"),
   })
 );

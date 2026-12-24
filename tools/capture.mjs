@@ -32,7 +32,7 @@ import {
 import { cpus, homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { injectSidecarJs, loadCuesForHtml, loadGbarForHtml } from "./captions.mjs";
+import { injectSidecarJs, loadBeatsForHtml, loadCuesForHtml, loadGbarForHtml } from "./captions.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SEEK_HELPER = readFileSync(join(ROOT, "runtime", "seek.js"), "utf8");
@@ -942,8 +942,10 @@ async function preparePage(cdp, reel, htmlPath, args) {
     if (loaded.error) die(loaded.error);
     const cues = loaded.cues;
     const gbar = loadGbarForHtml(htmlPath);
+    const beats = loadBeatsForHtml(htmlPath);
     if (loaded.file) console.error("[reel] captions " + loaded.file);
     if (gbar && gbar.file) console.error("[reel] gbar " + gbar.file);
+    if (beats && beats.file) console.error("[reel] beats " + beats.file);
     if (gbar && gbar.total > 0) {
       const end = (Number(reel.offset) || 0) + (Number(reel.duration) || 0);
       if (end > gbar.total + 0.05) {
@@ -953,10 +955,11 @@ async function preparePage(cdp, reel, htmlPath, args) {
         );
       }
     }
-    if (cues.length || (gbar && gbar.chapters && gbar.chapters.length)) {
-      await evaluate(cdp, injectSidecarJs(cues, gbar));
+    if (cues.length || (gbar && gbar.chapters && gbar.chapters.length) || (beats && beats.data)) {
+      await evaluate(cdp, injectSidecarJs(cues, gbar, beats));
       if (cues.length) reel.captions = cues;
       if (gbar && gbar.chapters && gbar.chapters.length) reel.gbarChapters = gbar.chapters;
+      if (beats && beats.data) reel.beats = beats.data;
     }
   }
   await settleSeek(cdp);

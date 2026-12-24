@@ -393,12 +393,13 @@
       <span class="time" id="time">00:00.00 <span>/ 00:00.00</span></span>
       <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="时间轴进度" />
       <button id="spd" title="切换倍速">1.0×</button>
+      <button id="btnAudio" class="btn-active" hidden title="切换配乐声音 (M)">🔊 BGM</button>
       <button id="btnLoop" class="btn-active hide-sm" title="循环播放">循环</button>
       <button id="btnCapture" class="btn-export" title="预览满意后导出 MP4">导出 MP4</button>
     </div>
 
     <div class="subrow">
-      <span class="log" id="log">空格播放 · ←/→ 逐帧 · Shift+←/→ ±0.5s · R 重播 · F 全屏</span>
+      <span class="log" id="log">空格播放 · ←/→ 逐帧 · Shift+←/→ ±0.5s · R 重播 · M 静音 · F 全屏</span>
       <div class="export" id="export">
         <div class="export-bar"><i id="exportFill"></i></div>
         <span class="log" id="exportText">导出待命</span>
@@ -408,6 +409,7 @@
 
     <div class="film" id="film"></div>
   </footer>
+  <audio id="bgmAudio" preload="auto"></audio>
 </div>
 
 <script>
@@ -419,6 +421,7 @@
     fps: 60,
     width: 1920,
     height: 1080,
+    bpm: 0,
     playing: false,
     loop: true,
     speedIdx: 0,
@@ -428,7 +431,86 @@
     ready: false,
     dragging: false,
     keepT: null,
+    hasAudio: false,
+    muted: false,
+    audioBlocked: false,
+    audioOffset: 0,
+    audioName: "",
   };
+  const bgmAudio = $("bgmAudio");
+
+  function updateAudioBtn() {
+    const btn = $("btnAudio");
+    if (!btn) return;
+    btn.hidden = !state.hasAudio;
+    if (!state.hasAudio) return;
+    if (state.muted) {
+      btn.textContent = "🔇 静音";
+      btn.classList.remove("btn-active");
+    } else if (state.audioBlocked) {
+      btn.textContent = "🔇 点此开声";
+      btn.classList.remove("btn-active");
+    } else {
+      btn.textContent = "🔊 BGM";
+      btn.classList.add("btn-active");
+    }
+  }
+
+  function syncAudio(forceSeek) {
+    if (!state.hasAudio || !bgmAudio) return;
+    const target = Math.max(0, state.audioOffset + state.t);
+    bgmAudio.muted = state.muted;
+    bgmAudio.playbackRate = SPEEDS[state.speedIdx];
+    if (state.playing && !state.dragging && !state.muted) {
+      if (forceSeek || Math.abs((bgmAudio.currentTime || 0) - target) > 0.085) {
+        try {
+          const maxDur = Number.isFinite(bgmAudio.duration) ? bgmAudio.duration : target;
+          if (target < maxDur) bgmAudio.currentTime = target;
+        } catch {}
+      }
+      if (bgmAudio.paused) {
+        const p = bgmAudio.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            if (state.audioBlocked) { state.audioBlocked = false; updateAudioBtn(); }
+          }).catch(() => {
+            if (!state.audioBlocked) { state.audioBlocked = true; updateAudioBtn(); }
+          });
+        }
+      }
+    } else {
+      if (!bgmAudio.paused) bgmAudio.pause();
+      if (forceSeek) {
+        try {
+          const maxDur = Number.isFinite(bgmAudio.duration) ? bgmAudio.duration : target;
+          if (target <= maxDur) bgmAudio.currentTime = target;
+        } catch {}
+      }
+    }
+  }
+
+  async function loadSceneAudio(path) {
+    state.hasAudio = false;
+    state.audioBlocked = false;
+    state.audioOffset = 0;
+    state.audioName = "";
+    try { bgmAudio.pause(); bgmAudio.removeAttribute("src"); bgmAudio.load(); } catch {}
+    updateAudioBtn();
+    try {
+      const res = await fetch("/api/audio-info?scene=" + encodeURIComponent(path));
+      const info = await res.json();
+      if (state.scene !== path) return;
+      if (info && info.bpm) { state.bpm = Number(info.bpm) || 0; metaText(); }
+      if (info && info.audioUrl) {
+        state.hasAudio = true;
+        state.audioOffset = Number(info.startOffset) || 0;
+        state.audioName = info.name || "BGM";
+        bgmAudio.src = info.audioUrl;
+        updateAudioBtn();
+        syncAudio(true);
+      }
+    } catch {}
+  }
 
   function fmt(t) {
     t = Math.max(0, Number(t) || 0);
@@ -487,20 +569,23 @@
   }
 
   function metaText() {
+    const bpmTag = state.bpm > 0 ? " · " + state.bpm + " BPM" : "";
     $("meta").textContent =
-      state.width + "×" + state.height + " · " + state.fps + "fps · " + state.duration.toFixed(2) + "s";
+      state.width + "×" + state.height + " · " + state.fps + "fps · " + state.duration.toFixed(2) + "s" + bpmTag;
   }
 
   function loadScene(path) {
     if (!path) return;
     state.ready = false;
     state.playing = false;
+    state.bpm = 0;
     $("btnPlay").textContent = "播放";
     state.scene = path;
     $("scenes").value = path;
     setStatus("正在加载 " + path + " …");
     const bust = Date.now();
     $("stage").src = "/scene?path=" + encodeURIComponent(path) + "&t=" + bust;
+    loadSceneAudio(path);
     $("log").textContent = "加载 " + path;
     try {
       const u = new URL(location.href);
@@ -563,6 +648,7 @@
     state.playing = !state.playing;
     state.last = performance.now();
     updateHud();
+    syncAudio(true);
   }
 
   $("scenes").addEventListener("change", () => loadScene($("scenes").value));
@@ -574,18 +660,32 @@
     state.playing = state.duration > 1.05;
     state.last = performance.now();
     seek(0);
+    syncAudio(true);
   });
   $("btnPrev").addEventListener("click", () => {
     state.playing = false;
     seek(state.t - 1 / state.fps);
+    syncAudio(true);
   });
   $("btnNext").addEventListener("click", () => {
     state.playing = false;
     seek(state.t + 1 / state.fps);
+    syncAudio(true);
   });
   $("spd").addEventListener("click", () => {
     state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
     $("spd").textContent = SPEEDS[state.speedIdx].toFixed(1) + "×";
+    syncAudio(false);
+  });
+  $("btnAudio").addEventListener("click", () => {
+    if (state.audioBlocked) {
+      state.muted = false;
+      state.audioBlocked = false;
+    } else {
+      state.muted = !state.muted;
+    }
+    updateAudioBtn();
+    syncAudio(true);
   });
   $("btnLoop").addEventListener("click", () => {
     state.loop = !state.loop;
@@ -599,7 +699,7 @@
       document.exitFullscreen();
     }
   });
-  $("scrub").addEventListener("pointerdown", () => { state.dragging = true; });
+  $("scrub").addEventListener("pointerdown", () => { state.dragging = true; syncAudio(false); });
   $("scrub").addEventListener("input", (e) => {
     seek((Number(e.target.value) / 1000) * state.duration, true);
   });
@@ -607,6 +707,7 @@
     if (state.dragging) {
       state.dragging = false;
       state.last = performance.now();
+      syncAudio(true);
     }
   });
   $("btnCapture").addEventListener("click", capture);
@@ -615,16 +716,19 @@
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
     if (e.code === "Space") { e.preventDefault(); toggle(); }
     else if (e.key === "r" || e.key === "R") { $("btnStop").click(); }
+    else if (e.key === "m" || e.key === "M") { if (state.hasAudio) $("btnAudio").click(); }
     else if (e.code === "ArrowLeft") {
       e.preventDefault();
       state.playing = false;
       seek(state.t - (e.shiftKey ? 0.5 : 1 / state.fps));
+      syncAudio(true);
     } else if (e.code === "ArrowRight") {
       e.preventDefault();
       state.playing = false;
       seek(state.t + (e.shiftKey ? 0.5 : 1 / state.fps));
-    } else if (e.code === "Home") { state.playing = false; seek(0); }
-    else if (e.code === "End") { state.playing = false; seek(state.duration); }
+      syncAudio(true);
+    } else if (e.code === "Home") { state.playing = false; seek(0); syncAudio(true); }
+    else if (e.code === "End") { state.playing = false; seek(state.duration); syncAudio(true); }
     else if (e.key === "[") { stepScene(-1); }
     else if (e.key === "]") { stepScene(1); }
     else if (e.key === "f" || e.key === "F") { $("btnFs").click(); }
@@ -639,6 +743,7 @@
     state.fps = Number(r.fps) > 0 ? Number(r.fps) : 60;
     state.width = Number(r.width) > 0 ? Number(r.width) : 1280;
     state.height = Number(r.height) > 0 ? Number(r.height) : 720;
+    if (r.beats && Number(r.beats.bpm) > 0) state.bpm = Number(r.beats.bpm);
     state.ready = true;
     metaText();
     layout();
@@ -649,6 +754,7 @@
     state.playing = resume == null && state.duration > 1.05;
     state.last = performance.now();
     seek(resume == null ? 0 : resume);
+    syncAudio(true);
     $("log").textContent = state.duration > 1.05
       ? "实时 60fps 预览中 · 审片满意后可点右侧「导出 MP4」或告知 AI 导出"
       : "静帧封面就绪 · 审片满意后可导出 PNG";
@@ -658,11 +764,14 @@
     if (state.ready && state.playing && !state.dragging) {
       const dt = Math.min(0.1, Math.max(0, (now - state.last) / 1000)) * SPEEDS[state.speedIdx];
       let next = state.t + dt;
+      let looped = false;
       if (next >= state.duration) {
-        if (state.loop) next = next % state.duration;
+        if (state.loop) { next = next % state.duration; looped = true; }
         else { next = state.duration; state.playing = false; }
       }
       seek(next);
+      if (looped || !state.playing) syncAudio(true);
+      else syncAudio(false);
     }
     state.last = now;
     requestAnimationFrame(loop);

@@ -1,14 +1,21 @@
 #!/usr/bin/env node
 /**
- * Mix picture + optional voice. Captions are already in the picture
+ * Mix picture + optional voice and/or BGM. Captions are already in the picture
  * (panel/capture kit). Do not burn libass unless --burn.
  *
+ *   # 口播混流（默认单声道 48 kHz，-18.7 LUFS，严禁截断口播）
  *   node mux.mjs --video scene.mp4 --audio voice.wav --out scene-vo.mp4
- *   voice.wav is the full mix (joined line audio, or an external recording)
+ *
+ *   # 宣传片纯 BGM 混流（自动立体声 48 kHz，按画面时长自动裁切 + 尾声淡出）
+ *   node mux.mjs --video scene.mp4 --bgm bgm.mp3 --out scene-bgm.mp4 [--bgm-start 0] [--bgm-fade 1.5] [--lufs -16]
+ *
+ *   # 口播 + BGM 双轨混流（口播清晰居前，BGM 自动裁切淡出并压低 --bgm-gain dB）
+ *   node mux.mjs --video scene.mp4 --audio voice.wav --bgm bgm.mp3 --bgm-gain -18 --out scene-mix.mp4
+ *
  *   node mux.mjs --video scene.mp4 --subs captions.srt --burn --out scene-vo.mp4
  */
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
@@ -17,15 +24,41 @@ function die(msg, code = 1) {
   process.exit(code);
 }
 
+function findBin(name, envOverride) {
+  const isWin = process.platform === "win32";
+  const exe = isWin && !name.endsWith(".exe") ? name + ".exe" : name;
+  const candidates = [
+    envOverride,
+    join(process.cwd(), ".reel-tools", "bin", exe),
+    join(process.cwd(), "reel-out", ".bin", exe),
+  ].filter(Boolean);
+  for (const c of candidates) {
+    if (existsSync(c)) return c;
+  }
+  const probe = spawnSync(isWin ? "where" : "which", [name], { encoding: "utf8", stdio: "pipe" });
+  if (probe.status === 0 && probe.stdout) {
+    const first = probe.stdout.trim().split(/\r?\n/)[0];
+    if (first && existsSync(first)) return first;
+  }
+  return name;
+}
+
+const FFMPEG = findBin("ffmpeg", process.env.REEL_FFMPEG);
+const FFPROBE = findBin("ffprobe", process.env.REEL_FFPROBE);
+
 function parseArgs(argv) {
   const args = {
     video: null,
     audio: null,
+    bgm: null,
+    bgmStart: 0,
+    bgmFade: 1.5,
+    bgmGain: -18,
     subs: null,
     out: null,
     burn: false,
     soft: false,
-    lufs: -18.7,
+    lufs: null,
     keepStereo: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -36,12 +69,25 @@ function parseArgs(argv) {
       return v;
     };
     if (a === "--video") args.video = next();
+    else if (a.startsWith("--video=")) args.video = a.slice("--video=".length);
     else if (a === "--audio") args.audio = next();
+    else if (a.startsWith("--audio=")) args.audio = a.slice("--audio=".length);
+    else if (a === "--bgm") args.bgm = next();
+    else if (a.startsWith("--bgm=")) args.bgm = a.slice("--bgm=".length);
+    else if (a === "--bgm-start") args.bgmStart = Math.max(0, Number(next()) || 0);
+    else if (a.startsWith("--bgm-start=")) args.bgmStart = Math.max(0, Number(a.slice("--bgm-start=".length)) || 0);
+    else if (a === "--bgm-fade") args.bgmFade = Math.max(0, Number(next()) || 0);
+    else if (a.startsWith("--bgm-fade=")) args.bgmFade = Math.max(0, Number(a.slice("--bgm-fade=".length)) || 0);
+    else if (a === "--bgm-gain") args.bgmGain = Number(next());
+    else if (a.startsWith("--bgm-gain=")) args.bgmGain = Number(a.slice("--bgm-gain=".length));
     else if (a === "--subs") args.subs = next();
-    else if (a === "--out") args.out = next();
+    else if (a.startsWith("--subs=")) args.subs = a.slice("--subs=".length);
+    else if (a === "--out" || a === "-o") args.out = next();
+    else if (a.startsWith("--out=")) args.out = a.slice("--out=".length);
     else if (a === "--burn") args.burn = true;
     else if (a === "--soft") args.soft = true;
     else if (a === "--lufs") args.lufs = Number(next());
+    else if (a.startsWith("--lufs=")) args.lufs = Number(a.slice("--lufs=".length));
     else if (a === "--keep-stereo") args.keepStereo = true;
     else if (a === "-h" || a === "--help") args.help = true;
     else die("unknown flag " + a, 64);
@@ -56,6 +102,7 @@ function run(cmd, argv) {
     p.stderr.on("data", (c) => {
       err += c.toString();
     });
+    p.on("error", (e) => reject(e));
     p.on("close", (code) => {
       if (code === 0) resolveP();
       else reject(new Error(cmd + " exited " + code + "\n" + err.slice(-2000)));
@@ -66,7 +113,7 @@ function run(cmd, argv) {
 function probeDuration(file) {
   return new Promise((resolveP, reject) => {
     const p = spawn(
-      "ffprobe",
+      FFPROBE,
       ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file],
       { stdio: ["ignore", "pipe", "pipe"] }
     );
@@ -74,6 +121,7 @@ function probeDuration(file) {
     let err = "";
     p.stdout.on("data", (c) => (out += c.toString()));
     p.stderr.on("data", (c) => (err += c.toString()));
+    p.on("error", (e) => reject(e));
     p.on("close", (code) => {
       if (code !== 0) reject(new Error("ffprobe failed on " + file + "\n" + err.slice(-500)));
       else resolveP(Number(out.trim()) || 0);
@@ -84,7 +132,7 @@ function probeDuration(file) {
 function probeAudio(file) {
   return new Promise((resolveP, reject) => {
     const p = spawn(
-      "ffprobe",
+      FFPROBE,
       [
         "-v",
         "error",
@@ -102,6 +150,7 @@ function probeAudio(file) {
     let err = "";
     p.stdout.on("data", (c) => (out += c.toString()));
     p.stderr.on("data", (c) => (err += c.toString()));
+    p.on("error", (e) => reject(e));
     p.on("close", (code) => {
       if (code !== 0) {
         reject(new Error("ffprobe failed on " + file + "\n" + err.slice(-500)));
@@ -134,11 +183,16 @@ function subtitlesFilter(abs) {
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help || !args.video || !args.out) {
-  console.log(`Usage: node mux.mjs --video scene.mp4 [--audio full-mix.wav] --out scene-vo.mp4
-  captions already live in the video from capture
-  voice is downmixed to mono, 48 kHz, and normalized to -18.7 LUFS (TP -1.5). Override with --lufs, or --keep-stereo
-  --burn --subs file.srt   optional ffmpeg/libass overlay
-  --soft --subs file.srt   optional mov_text track`);
+  console.log(`Usage: node mux.mjs --video scene.mp4 [--audio voice.wav] [--bgm bgm.mp3] --out out.mp4
+  --audio F         voice track (mono 48kHz, -18.7 LUFS by default; refuses to cut voice)
+  --bgm F           background music (auto stereo 48kHz, trimmed to video duration with smooth fade-out)
+  --bgm-start SEC   start offset inside BGM file (default 0)
+  --bgm-fade SEC    tail fade-out duration in seconds (default 1.5; 0 to disable)
+  --bgm-gain DB     BGM level when mixed under --audio voice (default -18 dB)
+  --lufs N          loudnorm target (default -18.7 for voice, -16 for BGM-only)
+  --keep-stereo     keep stereo when using --audio alone
+  --burn --subs F   optional ffmpeg/libass hard subtitle overlay
+  --soft --subs F   optional mov_text subtitle track`);
   process.exit(args.help ? 0 : 64);
 }
 
@@ -146,37 +200,20 @@ const video = resolve(args.video);
 const outPath = resolve(args.out);
 if (!existsSync(video)) die("video not found: " + video);
 const audio = args.audio ? resolve(args.audio) : null;
+const bgm = args.bgm ? resolve(args.bgm) : null;
 const subs = args.subs ? resolve(args.subs) : null;
 if (audio && !existsSync(audio)) die("audio not found: " + audio);
+if (bgm && !existsSync(bgm)) die("bgm not found: " + bgm);
 if (subs && !existsSync(subs)) die("subs not found: " + subs);
 if ((args.burn || args.soft) && !subs) die("--burn/--soft needs --subs");
 
+const targetLufs = args.lufs != null ? args.lufs : bgm && !audio ? -16 : -18.7;
+if (!(targetLufs < 0)) die("--lufs must be negative LUFS, got " + targetLufs);
+
 mkdirSync(dirname(outPath), { recursive: true });
 
-const ff = ["-y", "-i", video];
-if (audio) ff.push("-i", audio);
-if (subs && args.soft) ff.push("-i", subs);
-
-ff.push("-map", "0:v:0");
-if (audio) ff.push("-map", "1:a:0");
-if (subs && args.soft) ff.push("-map", audio ? "2:s:0" : "1:s:0");
-
-if (args.burn && subs) {
-  ff.push("-vf", subtitlesFilter(subs), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18");
-} else {
-  ff.push("-c:v", "copy");
-}
+const videoDur = audio || bgm ? await probeDuration(video) : 0;
 if (audio) {
-  if (!(args.lufs < 0)) die("--lufs must be negative LUFS, got " + args.lufs);
-  const chain = args.keepStereo
-    ? "loudnorm=I=" + args.lufs + ":TP=-1.5:LRA=11"
-    : "aformat=channel_layouts=mono,loudnorm=I=" + args.lufs + ":TP=-1.5:LRA=11";
-  ff.push("-af", chain, "-c:a", "aac", "-b:a", "192k", "-ar", "48000");
-  if (!args.keepStereo) ff.push("-ac", "1");
-}
-if (subs && args.soft) ff.push("-c:s", "mov_text", "-metadata:s:s:0", "language=chi");
-if (audio) {
-  const videoDur = await probeDuration(video);
   const audioDur = await probeDuration(audio);
   if (audioDur > videoDur + 0.05) {
     die(
@@ -188,6 +225,72 @@ if (audio) {
     );
   }
 }
+
+const ff = ["-y", "-i", video];
+let nextIdx = 1;
+const voiceIdx = audio ? nextIdx++ : -1;
+if (audio) ff.push("-i", audio);
+const bgmIdx = bgm ? nextIdx++ : -1;
+if (bgm) {
+  if (args.bgmStart > 0) ff.push("-ss", String(args.bgmStart));
+  ff.push("-i", bgm);
+}
+const subsIdx = subs && args.soft ? nextIdx++ : -1;
+if (subs && args.soft) ff.push("-i", subs);
+
+ff.push("-map", "0:v:0");
+if (args.burn && subs) {
+  ff.push("-vf", subtitlesFilter(subs), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18");
+} else {
+  ff.push("-c:v", "copy");
+}
+
+let expectStereo = args.keepStereo;
+if (audio && bgm) {
+  // 双轨混音：口播归中清晰居前，BGM 按视频时长裁切 + 尾声淡出 + 压低 --bgm-gain dB
+  expectStereo = true;
+  const fadeDur = Math.min(args.bgmFade, Math.max(0, videoDur * 0.4));
+  const fadeStart = Math.max(0, videoDur - fadeDur);
+  const bgmFilters = [
+    `atrim=0:${videoDur.toFixed(3)}`,
+    "asetpts=PTS-STARTPTS",
+    "aformat=sample_rates=48000:channel_layouts=stereo",
+    `loudnorm=I=${targetLufs}:TP=-1.5:LRA=11`,
+    `volume=${args.bgmGain}dB`,
+  ];
+  if (fadeDur > 0.02) {
+    bgmFilters.push(`afade=t=out:st=${fadeStart.toFixed(3)}:d=${fadeDur.toFixed(3)}`);
+  }
+  const filterGraph =
+    `[${voiceIdx}:a]aformat=sample_rates=48000:channel_layouts=stereo,loudnorm=I=${targetLufs}:TP=-1.5:LRA=11[vo];` +
+    `[${bgmIdx}:a]${bgmFilters.join(",")}[bg];` +
+    `[vo][bg]amix=inputs=2:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[aout]`;
+  ff.push("-filter_complex", filterGraph, "-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2");
+} else if (bgm) {
+  // 纯 BGM 立体声裁切 + 尾声淡出
+  expectStereo = true;
+  const fadeDur = Math.min(args.bgmFade, Math.max(0, videoDur * 0.4));
+  const fadeStart = Math.max(0, videoDur - fadeDur);
+  const bgmFilters = [
+    `atrim=0:${videoDur.toFixed(3)}`,
+    "asetpts=PTS-STARTPTS",
+    "aformat=sample_rates=48000:channel_layouts=stereo",
+    `loudnorm=I=${targetLufs}:TP=-1.5:LRA=11`,
+  ];
+  if (fadeDur > 0.02) {
+    bgmFilters.push(`afade=t=out:st=${fadeStart.toFixed(3)}:d=${fadeDur.toFixed(3)}`);
+  }
+  ff.push("-map", `${bgmIdx}:a:0`, "-af", bgmFilters.join(","), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2");
+} else if (audio) {
+  const chain = args.keepStereo
+    ? "loudnorm=I=" + targetLufs + ":TP=-1.5:LRA=11"
+    : "aformat=channel_layouts=mono,loudnorm=I=" + targetLufs + ":TP=-1.5:LRA=11";
+  ff.push("-map", `${voiceIdx}:a:0`, "-af", chain, "-c:a", "aac", "-b:a", "192k", "-ar", "48000");
+  if (!args.keepStereo) ff.push("-ac", "1");
+}
+
+if (subs && args.soft) ff.push("-map", `${subsIdx}:s:0`, "-c:s", "mov_text", "-metadata:s:s:0", "language=chi");
+
 const partial = join(dirname(outPath), "." + basename(outPath, ".mp4") + ".partial.mp4");
 ff.push("-movflags", "+faststart", partial);
 
@@ -198,12 +301,12 @@ function dropPartial() {
 }
 
 try {
-  await run("ffmpeg", ff);
+  await run(FFMPEG, ff);
 } catch (err) {
   dropPartial();
   die(err && err.message ? err.message : String(err));
 }
-if (audio) {
+if (audio || bgm) {
   let info;
   try {
     info = await probeAudio(partial);
@@ -211,7 +314,7 @@ if (audio) {
     dropPartial();
     die(err && err.message ? err.message : String(err));
   }
-  if (info.sampleRate !== 48000 || (!args.keepStereo && info.channels !== 1)) {
+  if (info.sampleRate !== 48000 || (!expectStereo && info.channels !== 1)) {
     dropPartial();
     die(
       "audio is " +
@@ -219,7 +322,7 @@ if (audio) {
         " Hz, " +
         info.channels +
         " ch; want 48000 Hz" +
-        (args.keepStereo ? "" : " mono")
+        (expectStereo ? "" : " mono")
     );
   }
 }
@@ -235,6 +338,8 @@ console.log(
       ok: true,
       mp4: outPath,
       audio: audio || null,
+      bgm: bgm || null,
+      stereo: expectStereo,
       subs: subs || null,
       burn: Boolean(args.burn),
     },

@@ -43,6 +43,7 @@ reel-out/knowledge/01-*.md         分点调研资料；script-part-NN.md 台词
 reel-out/tts/                      逐句音频（有口播时）
 reel-out/part-01.timeline.json     该段实测时间轴（有口播时，t 从 0 起）
 reel-out/part-01.srt               该段字幕（有口播时，kit 注入，不要写进 HTML）
+reel-out/beats.json                BGM 鼓点/BPM/小节/Drop 节拍数据（有 BGM 时由 beats.mjs 生成，kit 自动注入）
 reel-out/gbar.json                 全片底部章节进度条（可选，不建即关）
 reel-out/scene-vo.mp4              混流成片（有音频/BGM 时）
 reel-out/cover-16x9.html/.png      16:9 封面（按需，如 B 站）
@@ -81,8 +82,8 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
    - 科普/讲解片：按 [prompt/profiles/explainer.md](prompt/profiles/explainer.md) 完成调研、大纲、分点资料与口径核查。
    - 宣传/发布片：按 [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) 对齐卖点、写实度等级、品牌标识、画幅帧率与分幕拍点写进 `brief.md`。
    - 概念/创意片：按 [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md) 对齐核心意象、情绪弧线、关键金句与拍点表写进 `brief.md`。
-   - 有配音时：严格按 [prompt/voiceover.md](prompt/voiceover.md) 定稿台词 → TTS → 量时 `timeline.json` → 生成 `part-NN.srt` 后再画；无配音/BGM 卡点片直接定拍点表。
-5. **写自包含 HTML**：写 `reel-out/part-01.html`（单段可叫 `scene.html`）。有配音时画面时刻优先用 `reel.cue(n, d)`；无配音时用集中式拍点常量，并在 `window.REEL.probeAt` 列出各幕与转场关键秒数供 `--probe` / `--check-determinism` 自动覆盖。数字用字面量数组；后段抄索引里的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
+   - 有配音时：严格按 [prompt/voiceover.md](prompt/voiceover.md) 定稿台词 → TTS → 量时 `timeline.json` → 生成 `part-NN.srt` 后再画；有 BGM 配乐时：先跑 `node <技能目录>/tools/beats.mjs <bgm> --out reel-out/beats.json` 提取 BPM、小节重拍、Drop 与鼓点包络后再按鼓点排幕（纯视觉无音频片直接定拍点表）。
+5. **写自包含 HTML**：写 `reel-out/part-01.html`（单段可叫 `scene.html`）。有配音时画面时刻优先用 `reel.cue(n, d)`；有 BGM 时优先用 `reel.bar(n, beatInBar, d)` / `reel.drop(n, d)` / `reel.hitDecay(t, "kick")` / `reel.energy(t)`（全部由 `beats.json` 自动注入，100% Pure `f(t)` 确定性，视觉硬切建议提前 `0.02–0.03s`）；无音轨片用集中式拍点常量，并在 `window.REEL.probeAt` 列出各幕与转场关键秒数供 `--probe` / `--check-determinism` 自动覆盖。数字用字面量数组；后段抄索引里的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
 6. **导出前自检（先修干净再给用户看）**：
    - 多段时写 `reel-out/parts.json`（`{"parts":[{"id":"part-01","chapter":"开场"}]}`），跑 `python3 tools/check-parts.py --root reel-out` 一次对齐各段 `REEL.duration` / `offset` 与 timeline、srt 条数。
    - 依次跑 `--probe`（或 `--at`）看图、`--check-determinism` 验正/倒序 SHA-256、以及 `layout-audit.mjs --strict` 审盒模型，确保页面零越界、零重叠、100% 确定性后再交付预览。
@@ -118,6 +119,9 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
 # 1) 环境与字体预检（支持 --json）
 node <技能目录>/tools/preflight.mjs
 
+# 1b) BGM 鼓点与段落分析（零依赖 STFT；WAV 原生解码，MP3/M4A/MP4 自动调用 ffmpeg，输出 beats.json 供 kit.js 注入与面板带声预览）
+node <技能目录>/tools/beats.mjs reel-out/bgm.mp3 --out reel-out/beats.json [--start 0] [--duration 45] [--bpm 124]
+
 # 2) 探针抽帧（无需 ffmpeg；无口播宣传片在 window.REEL.probeAt 声明关键拍点数组即可精准抽全幕）
 node <技能目录>/tools/capture.mjs reel-out/scene.html --probe --qa-dir reel-out/scene-probe
 
@@ -138,7 +142,8 @@ node <技能目录>/tools/pack-preview.mjs --dir reel-out --out reel-out/preview
 #    注：若页面采用 1280×720 逻辑画布 + 2× Retina Canvas，可加 --scale 1.5 原生矢量光栅化导出 1920×1080
 node <技能目录>/tools/capture.mjs reel-out/scene.html --out reel-out/scene.mp4 --qa-dir reel-out/qa --jobs 4 [--scale 1.5]
 
-# 8) 成片 MP4 终检抽帧（加 --probe-from 可自动复用 HTML 中的 window.REEL.probeAt，末帧自动压到 dur - 0.02s 避免 EOF）
+# 8) 混音（纯 BGM 自动立体声裁切 + 尾声淡出；也可 --audio voice.wav --bgm bgm.mp3 双轨混音）与成片终检抽帧
+node <技能目录>/tools/mux.mjs --video reel-out/scene.mp4 --bgm reel-out/bgm.mp3 --bgm-fade 1.5 --out reel-out/scene-bgm.mp4
 node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --probe-from reel-out/scene.html --qa-dir reel-out/scene-mp4-qa
 ```
 

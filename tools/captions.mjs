@@ -126,7 +126,45 @@ export function loadGbarForHtml(htmlPath) {
   return { file: null, total: 0, chapters: [] };
 }
 
-export function injectSidecarJs(cues, gbar) {
+export function loadBeatsForHtml(htmlPath) {
+  if (!htmlPath || isCoverHtml(htmlPath)) return { file: null, data: null };
+  const dir = dirname(htmlPath);
+  const stem = basename(htmlPath).replace(/\.html$/i, "");
+  const paths = [join(dir, stem + ".beats.json"), join(dir, "beats.json")];
+  for (const p of paths) {
+    if (!existsSync(p)) continue;
+    try {
+      const raw = JSON.parse(readFileSync(p, "utf8"));
+      if (raw && (Array.isArray(raw.beats) || Array.isArray(raw.downbeats) || raw.bpm > 0)) {
+        return { file: p, data: raw };
+      }
+    } catch {}
+  }
+  return { file: null, data: null };
+}
+
+export function loadAudioForHtml(htmlPath, beats) {
+  if (!htmlPath || isCoverHtml(htmlPath)) return null;
+  const dir = dirname(htmlPath);
+  const stem = basename(htmlPath).replace(/\.html$/i, "");
+  const candidates = [];
+  if (beats && beats.data && beats.data.audio) {
+    const baseDir = beats.file ? dirname(beats.file) : dir;
+    candidates.push(join(baseDir, beats.data.audio));
+    candidates.push(join(dir, beats.data.audio));
+  }
+  for (const base of [stem, "bgm", "music", "audio", "voice"]) {
+    for (const ext of [".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"]) {
+      candidates.push(join(dir, base + ext));
+    }
+  }
+  for (const p of candidates) {
+    if (p && existsSync(p)) return p;
+  }
+  return null;
+}
+
+export function injectSidecarJs(cues, gbar, beats) {
   var js = "window.REEL = window.REEL || {};\n";
   if (cues && cues.length) {
     js += "window.REEL.captions = " + JSON.stringify(cues) + ";\n";
@@ -137,6 +175,9 @@ export function injectSidecarJs(cues, gbar) {
   if (gbar && gbar.chapters && gbar.chapters.length) {
     js += "window.REEL.gbar = " + JSON.stringify(gbar.chapters) + ";\n";
     if (gbar.total > 0) js += "window.REEL.total = " + JSON.stringify(gbar.total) + ";\n";
+  }
+  if (beats && beats.data) {
+    js += "window.REEL.beats = " + JSON.stringify(beats.data) + ";\n";
   }
   js += "if (window.reel && window.reel.apply) window.reel.apply(window.__reelTime || 0);\n";
   return js;

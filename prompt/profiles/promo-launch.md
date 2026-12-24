@@ -65,7 +65,10 @@
 
 ## 3. 声音、进度条与视觉克制原则
 
-- **无口播 / BGM 节奏点与 `probeAt`**：跳过 `voiceover.md`，在脚本顶部声明集中式拍点常量表 `var BEAT = { intro: ..., act1: ..., ... }`（有 BGM 时可按 BPM 拍子换算，例如 120 BPM = 0.5s/拍），并把每幕定格点与转场中点写进 **`window.REEL.probeAt = [...]`**，这样 `capture.mjs --probe` 与 `--check-determinism` 会自动覆盖全部幕次与转场，不再漏拍。
+- **BGM 鼓点卡点与 `probeAt`**：
+  - **有配乐 BGM 时（推荐）**：先运行 `node <技能目录>/tools/beats.mjs reel-out/bgm.mp3 --out reel-out/beats.json`（WAV 原生零依赖解码，MP3/M4A/MP4 自动调用 `ffmpeg`），提取精确 BPM、4/4 小节重拍（`downbeats`）、能量爆发点（`drops`）、分频段底鼓/军鼓起振点与 30Hz 能量包络；随后在 HTML 内直接调用 `reel.bar(n, 1, -0.025)`（小节重拍切小镜头，提前 1–2 帧符合视听同步）、`reel.drop(1, -0.025)`（Drop 爆发瞬间极性翻面/进高潮）、`reel.hitDecay(t, "kick", 0.14)`（底鼓脉冲微震/光环扩散）与 `reel.energy(t)` 驱动画面，并通过 `panel.mjs` 或 `pack-preview.mjs` **开声 60fps 实播审卡点**；最终导出 MP4 后用 `mux.mjs --video scene.mp4 --bgm bgm.mp3 --bgm-fade 1.5 --out scene-bgm.mp4` 自动保留立体声并按视频时长裁切淡出。
+  - **纯视觉无音轨时**：跳过 `voiceover.md`，在脚本顶部声明集中式拍点常量表 `var BEAT = { intro: ..., act1: ..., ... }`。
+  - 无论有无 BGM，均须把每幕定格点与转场中点写进 **`window.REEL.probeAt = [...]`**，供 `capture.mjs --probe` 与 `--check-determinism` 自动覆盖。
 - **默认关闭 `gbar.json` 与所有底边进度线**：商业宣传片与产品发布片**默认不放底部章节进度条，也不要自行在画布底边加细进度线**（底边爬行的进度条会在极性翻面和纯白终场破坏电影质感）；仅在用户明确要求展示播放进度时才启用。
 - **过 `layout-audit.mjs --strict` 的构图约定**：无口播/无 `gbar` 宣传片统一使用 **`--no-gbar`（安全区 `y[48, 1032]`）**；悬浮气泡、全屏弹窗遮罩、模拟光标与装饰光斑放进 2× Canvas 或标注 `data-reel-overlay`（同时豁免重叠与安全区检测）；跨幕转场铺屏层放在 `.scene` 之外。
 - **Logo + 字标入场防抖**：终场 Logo 与品牌字标居中并排时，禁用变宽逐字打字（会导致左侧 Logo 跟着逐字左跳），统一用固定宽度 `clip-path` / 基线裁切或字符独立透明度揭示。

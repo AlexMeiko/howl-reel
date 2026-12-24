@@ -17,9 +17,9 @@ import {
   watch,
 } from "node:fs";
 import http from "node:http";
-import { dirname, extname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { injectSidecarJs, loadCuesForHtml, loadGbarForHtml } from "./captions.mjs";
+import { injectSidecarJs, loadAudioForHtml, loadBeatsForHtml, loadCuesForHtml, loadGbarForHtml } from "./captions.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -120,7 +120,8 @@ function injectRuntime(html, htmlPath) {
   if (loaded.error) console.error("[reel] " + loaded.error);
   const cues = loaded.cues;
   const gbar = htmlPath ? loadGbarForHtml(htmlPath) : { chapters: [] };
-  const cap = injectSidecarJs(cues, gbar);
+  const beats = htmlPath ? loadBeatsForHtml(htmlPath) : { data: null };
+  const cap = injectSidecarJs(cues, gbar, beats);
   // Read per request: the panel is long-lived, so a cached copy would hide edits to runtime/.
   const seek = readFileSync(join(ROOT, "runtime", "seek.js"), "utf8");
   const kit = readFileSync(join(ROOT, "runtime", "kit.js"), "utf8");
@@ -142,11 +143,49 @@ function mime(p) {
       ".jpeg": "image/jpeg",
       ".webp": "image/webp",
       ".mp4": "video/mp4",
+      ".mp3": "audio/mpeg",
+      ".wav": "audio/wav",
+      ".m4a": "audio/mp4",
+      ".aac": "audio/aac",
+      ".ogg": "audio/ogg",
+      ".flac": "audio/flac",
       ".html": "text/html; charset=utf-8",
       ".js": "text/javascript; charset=utf-8",
       ".css": "text/css; charset=utf-8",
     }[extname(p).toLowerCase()] || "application/octet-stream"
   );
+}
+
+function streamWithRange(req, res, abs) {
+  const st = statSync(abs);
+  const total = st.size;
+  const type = mime(abs);
+  const range = req.headers.range;
+  if (range) {
+    const m = String(range).match(/bytes=(\d*)-(\d*)/);
+    if (m) {
+      const start = m[1] ? Number(m[1]) : 0;
+      const end = m[2] ? Math.min(total - 1, Number(m[2])) : total - 1;
+      if (start <= end && start < total) {
+        res.writeHead(206, {
+          "content-type": type,
+          "content-range": `bytes ${start}-${end}/${total}`,
+          "accept-ranges": "bytes",
+          "content-length": end - start + 1,
+          "cache-control": "no-store",
+        });
+        createReadStream(abs, { start, end }).pipe(res);
+        return;
+      }
+    }
+  }
+  res.writeHead(200, {
+    "content-type": type,
+    "content-length": total,
+    "accept-ranges": "bytes",
+    "cache-control": "no-store",
+  });
+  createReadStream(abs).pipe(res);
 }
 
 function whichEdge() {
@@ -319,6 +358,50 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       send(res, 200, injectRuntime(readFileSync(abs, "utf8"), abs), "text/html; charset=utf-8");
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/audio-info") {
+      const rel = url.searchParams.get("scene") || args.sceneRel || "";
+      const abs = resolveScene(rel);
+      if (!abs || !existsSync(abs)) {
+        send(res, 200, JSON.stringify({ ok: true, audioUrl: null }), "application/json");
+        return;
+      }
+      const beats = loadBeatsForHtml(abs);
+      const audioAbs = loadAudioForHtml(abs, beats);
+      if (!audioAbs) {
+        send(
+          res,
+          200,
+          JSON.stringify({ ok: true, audioUrl: null, bpm: (beats.data && beats.data.bpm) || 0 }),
+          "application/json"
+        );
+        return;
+      }
+      send(
+        res,
+        200,
+        JSON.stringify({
+          ok: true,
+          audioUrl: "/api/audio?scene=" + encodeURIComponent(rel) + "&t=" + statSync(audioAbs).mtimeMs,
+          name: basename(audioAbs),
+          startOffset: (beats.data && Number(beats.data.startOffset)) || 0,
+          bpm: (beats.data && Number(beats.data.bpm)) || 0,
+        }),
+        "application/json"
+      );
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/audio") {
+      const rel = url.searchParams.get("scene") || args.sceneRel || "";
+      const abs = resolveScene(rel);
+      const beats = abs ? loadBeatsForHtml(abs) : { data: null };
+      const audioAbs = abs ? loadAudioForHtml(abs, beats) : null;
+      if (!audioAbs || !existsSync(audioAbs) || !statSync(audioAbs).isFile()) {
+        send(res, 404, "audio not found");
+        return;
+      }
+      streamWithRange(req, res, audioAbs);
       return;
     }
     if (req.method === "GET" && url.pathname.startsWith("/file/")) {
