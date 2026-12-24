@@ -4,7 +4,7 @@
 >
 > **▶ [在线 60fps 实时播放器（免安装浏览全部样片与 27 套动效）](https://alexmeiko.github.io/howl-reel/)**
 
-**啸月 · Howl**（底层技能标识保持 `reel` 兼容）给 Agent 提供一套端到端出片流程：支持科普讲解、产品宣传发布、L3 概念创意三大片型与三档视觉写实度分级，从规格确认到 1080P 60fps 成片，每一步都有硬规范，主模型照着走。
+**啸月 · Howl**（底层技能标识保持 `reel` 兼容）给 Agent 提供一套端到端出片流程：内置**科普讲解、功能演示、商业快剪、概念创意**四大片型导演手册，配合 60fps 实时审片门禁与画面驱动拟音合成，从规格确认到 1080P 60fps 带声成片，每一步都有硬规范，主模型照着走。
 
 ## 它做什么
 
@@ -52,8 +52,9 @@ node tools/panel.mjs --dir presets --port 8766
 | 分类 | 在线播放 / 源码 | 说明 | 规格 |
 |---|---|---|---|
 | 实战样片 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=examples/howl-all-mechanics.html) · [源码](examples/howl-all-mechanics.html) | 全部 27 套可 Seek 动效 60fps 混合快剪全览（含「生活就像海洋」终场） | 1280×720（`--scale 1.5` 1080P）· 60fps · 22.3s |
-| 实战样片 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-concept-l3.html) · [源码](examples/hesper-concept-l3.html) | Hesper L3 概念片（纯黑 `#000000` 星海 · 一镜到底形变与去色带） | 原生 1920×1080 · 60fps · 20s |
-| 实战样片 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=examples/howl-concept-l3.html) · [源码](examples/howl-concept-l3.html) | 啸月 · Howl L3 概念片（纯白 `#FFFFFF` → 纯黑 `#000000` 实时月蚀反转） | 原生 1920×1080 · 60fps · 19.6s |
+| 功能演示 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-product-demo.html) · [源码](examples/hesper-product-demo.html) | Hesper 功能演示样片（五引擎工作台、行内编辑、EXPLAIN、ER 图与 3D 架构，配套 [sfx.json](examples/hesper-product-demo.sfx.json)） | 原生 1920×1080 · 60fps · 38s |
+| 概念创意 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-concept-l3.html) · [源码](examples/hesper-concept-l3.html) | Hesper 概念创意片（纯黑 `#000000` 星海 · 一镜到底形变与去色带） | 原生 1920×1080 · 60fps · 20s |
+| 概念创意 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=examples/howl-concept-l3.html) · [源码](examples/howl-concept-l3.html) | 啸月 · Howl 概念创意片（纯白 `#FFFFFF` → 纯黑 `#000000` 实时月蚀反转） | 原生 1920×1080 · 60fps · 19.6s |
 | 契约骨架 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=examples/contract.html) · [源码](examples/contract.html) | 最小 `window.REEL` 契约参考（只抄结构不抄皮肤） | 极简骨架 |
 | 预置模板 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=presets/modern-launch/template-adaptive.html) · [源码](presets/modern-launch/template-adaptive.html) | 通用发布 / 任意画幅自适应模板（原点延伸折线 + Bento + 三句终场） | 原生 1920×1080 · 任意偶数宽高 · 60fps · 12s |
 | 预置模板 | [▶ 播放](https://alexmeiko.github.io/howl-reel/?scene=presets/modern-launch/template-explainer.html) · [源码](presets/modern-launch/template-explainer.html) | 现代科普 / 数据讲解模板（内置 `reel.cue()` 配音接入范例） | 1280×720（`--scale 1.5` 1080P）· 60fps · 12s |
@@ -185,7 +186,7 @@ reel-out/cover-3x4.png         3:4 封面（如抖音，1080×1440）
 - `SKILL.md` — 公共工作流、硬契约与片型路由入口（模型加载的入口）
 - `prompt/generation.md` — 公共技术与画面规范（HTML / `window.REEL` / 运动与多画幅）
 - `prompt/voiceover.md` — 公共可选口播模块（台词定稿 → TTS → 量时 → srt → `reel.cue` → 混音）
-- `prompt/profiles/` — 片型导演手册（`explainer.md` 科普讲解 / `promo-launch.md` 宣传发布 / `concept-creative.md` 概念创意，开工按需加载）
+- `prompt/profiles/` — 四大片型导演手册（`explainer.md` 科普讲解 / `product-demo.md` 功能演示 / `launch-reel.md` 商业快剪 / `concept-creative.md` 概念创意，开工按需加载）
 - `runtime/` — seek 与 kit（字幕、进度条注入）
 - `tools/` — preflight（环境与字体预检） / sfx（零依赖 48kHz 立体声拟音与极简律动合成器） / beats（外置纯 BGM 鼓点分析器） / panel（本地 60fps 带声热重载审片面板） / pack-preview（单文件离线 60fps 带声预览打包器） / capture / layout-audit / concat / mux（支持 `--audio` / `--sfx` / `--bgm` 三轨混音） / subs
 - `examples/` — 3 部实战样片与最小契约骨架（见上方「样片与预置展示」）

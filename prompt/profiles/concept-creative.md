@@ -1,7 +1,7 @@
 # 片型手册：概念片 / 品牌愿景 / 创意动效短片（Concept & Creative Profile）
 
 > **适用题材**：品牌愿景片（Manifesto）、产品概念片、未来交互构想、视觉隐喻短片、抽象几何/光影/字体动效艺术片、发布会情绪开场片（Teaser）。
-> 本手册对应视觉写实度 **L3 概念创意模式**，叠加在公共规范 [../generation.md](../generation.md) 之上；有旁白/诗意独白时叠加 [../voiceover.md](../voiceover.md)，纯视觉 / BGM 卡点片直接跳过。
+> 本手册对应**概念创意片型**，叠加在公共规范 [../generation.md](../generation.md) 之上；有旁白/诗意独白时叠加 [../voiceover.md](../voiceover.md)，纯视觉 / 拟音 / BGM 卡点片直接跳过。
 
 ---
 

@@ -2,7 +2,7 @@
 
 > 本文档是**所有片型共用**的 HTML / `window.REEL` / 动画 / 布局 / 自检规范。
 > - 需要配音/口播/字幕对齐时，叠加阅读 [voiceover.md](voiceover.md)。
-> - 按视频类型叠加对应的导演手册：科普/讲解类读 [profiles/explainer.md](profiles/explainer.md)，宣传片/发布片读 [profiles/promo-launch.md](profiles/promo-launch.md)，概念片/创意短片读 [profiles/concept-creative.md](profiles/concept-creative.md)。
+> - 按视频类型叠加对应的导演手册：科普讲解读 [profiles/explainer.md](profiles/explainer.md)，功能演示读 [profiles/product-demo.md](profiles/product-demo.md)，商业快剪读 [profiles/launch-reel.md](profiles/launch-reel.md)，概念创意读 [profiles/concept-creative.md](profiles/concept-creative.md)。
 
 每段输出**一个完整 HTML 文档**，不要 markdown 围栏，不要解释。写入当前工作区 `reel-out/part-NN.html`（单段可用 `scene.html`），不要写进技能目录。有口播时必须先走完 [voiceover.md](voiceover.md) 的定稿 → TTS → 量时 → srt 流程后再写本文件。
 
@@ -66,7 +66,7 @@
 - **底色与极性完全自由（警惕灰蓝光晕色带）**：不要被旧样片的 `#0A0A0C / #0F141B / #F5F5F3` 锁死——**纯黑 `#000000`**（OLED 极致对比）、**纯白 `#FFFFFF`**（画廊/苹果极简高光）、暖纸白或高定纯色底（克莱因蓝、正红、森绿等）均可自由选择；唯一底线是底字保持高对比可读。
 - **暗场 8-bit `yuv420p` 去色带规范（全片型通用，不仅限 L3）**：在深暗底色（如 `#0f141b` / `#0a0a0c` / `#000000`）上叠大半径、低透明度的平滑 `radial-gradient` 辉光，经 H.264 `yuv420p` 压缩极易出现肉眼可见的同心圆色带环。若要暗场绝对干净，优先直接使用**无大晕的纯黑 `#000000`** 或收窄辉光半径；若确需大面积渐变光晕，必须叠加确定性静态微噪点（Canvas `globalCompositeOperation = "overlay"`、`alpha: 0.04–0.055` 的离屏伪随机颗粒纹理，可保持 `#000000` 像素严守精确 `0` 同时彻底打散 8-bit 断层）。
 - 同一时刻信息密度克制（一般 ≤ 3 个焦点）；主标题简洁不溢出；**不要为凑高度而在开场/终场硬塞 4 张特性总结卡**。
-- 安全边距：`layout-audit.mjs` 默认（有字幕/进度条的科普片）安全区为 1080P `y[140, 944]`（720P `y[94, 629]`）；**无口播/无 `gbar` 的宣传片、概念片与 L1 真机演示请加 `--no-gbar`（或 `--profile promo`）放宽至 `y[48, 1032]`**。`--strict` 仅拦截越界、重叠以及真正的「上重下轻」失衡（`下空档 > 15% 且 下空档 - 上空档 > 15%`），**垂直居中的极简大字或纯 Logo 留白终场均直接通过**，无需堆砌底部装饰卡片。
+- 安全边距：`layout-audit.mjs` 默认（有字幕/进度条的科普片）安全区为 1080P `y[140, 944]`（720P `y[94, 629]`）；**无口播/无 `gbar` 的功能演示、商业快剪与概念片请加 `--no-gbar`（或 `--profile promo`）放宽至 `y[48, 1032]`**。`--strict` 仅拦截越界、重叠以及真正的「上重下轻」失衡（`下空档 > 15% 且 下空档 - 上空档 > 15%`），**垂直居中的极简大字或纯 Logo 留白终场均直接通过**，无需堆砌底部装饰卡片。
 - **跨平台字体回退避坑（Windows + Linux）**：
   - 正文/UI：`"SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif` + `font-variant-numeric: tabular-nums`。
   - 等宽/代码：`"SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono", "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Microsoft YaHei UI", "Noto Sans CJK SC", monospace`。**不要**把裸 `ui-monospace` 放在 Linux 字体名之前（缺 `Consolas` 的 Linux Chromium 会回退成衬线体；Windows 裸 `monospace` 会回退锯齿宋体 `NSimSun`）。
@@ -172,7 +172,7 @@ window.REEL = { duration: 22, fps: 60, width: 1920, height: 1080, offset: 52.1 }
 
 ## 通用短片型、封面与多画幅
 
-> 科普/架构讲解与数据叙事细则见 [profiles/explainer.md](profiles/explainer.md)；宣传片/产品发布/快剪细则见 [profiles/promo-launch.md](profiles/promo-launch.md)；概念片/创意短片细则见 [profiles/concept-creative.md](profiles/concept-creative.md)。
+> 科普讲解细则见 [profiles/explainer.md](profiles/explainer.md)；功能演示细则见 [profiles/product-demo.md](profiles/product-demo.md)；商业快剪细则见 [profiles/launch-reel.md](profiles/launch-reel.md)；概念创意细则见 [profiles/concept-creative.md](profiles/concept-creative.md)。
 
 ### 短指标 / UI 演示（4–8 秒，无配音参考）
 
@@ -205,7 +205,7 @@ window.REEL = { duration: 22, fps: 60, width: 1920, height: 1080, offset: 52.1 }
 ## 公共自检（写完过一遍）
 
 **通用必检**：
-- 开工前已确认画幅比例、分辨率（默认 `1920×1080`）、帧率（推荐 `60 fps`）以及视觉写实度等级（未私自虚构与真实产品不符的软件界面）
+- 开工前已确认画幅比例、分辨率（默认 `1920×1080`）、帧率（推荐 `60 fps`）与四大片型（科普讲解 / 功能演示 / 商业快剪 / 概念创意），未私自虚构与真实产品不符的软件界面
 - 有 `window.REEL`，宽高与 `.stage` 一致且为偶数；无口播宣传片/概念片已填 `probeAt`；仅当业务本身展示帧率指标时才动态读取 `window.REEL.fps`
 - CSS 动画带 `both`、有限次、delay+duration 落在 `duration` 内；无 `infinite`、`transition` 主时间轴、`Date.now()`
 - 数字/条/游标走同一次 `reelDraw(t)`；壳内元素是壳的子节点；悬浮气泡/光斑标好 `data-reel-overlay`

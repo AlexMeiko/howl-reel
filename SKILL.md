@@ -1,6 +1,6 @@
 ---
 name: reel
-description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己写页面、自检、交付 60fps 预览页给用户审片确认后再导出 MP4。开工前先做环境/字体预检，并与用户确认画幅比例、分辨率（默认 1920×1080）、帧率（默认推荐 60fps）、片型（科普讲解 / 宣传发布 / 概念创意）与视觉写实度；有配音时严格先定稿文案 → TTS → 量时长排时间轴 → 再画，无配音/BGM 卡点片按拍点直画。页面过完三项自检后，默认先提供本地热重载预览面板（panel.mjs）或单文件离线预览页（pack-preview.mjs）请用户确认，确认后再全量导 MP4（仅当用户明确要求直出或批处理时跳过确认）。产物写当前工作区 reel-out/，不要写进技能目录。不要用于真人实拍或写实摄影视频，也不要只出一张静图（动态图形与 L3 概念电影感完全支持）。出片本身不要外包给外部代理；查资料可用子代理。"
+description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己写页面、自检、交付 60fps 预览页给用户审片确认后再导出 MP4。开工前先做环境/字体预检，并与用户确认画幅比例、分辨率（默认 1920×1080）、帧率（默认推荐 60fps）与四大片型（科普讲解 / 功能演示 / 商业快剪 / 概念创意）；有配音时严格先定稿文案 → TTS → 量时长排时间轴 → 再画，无配音片按拍点表或画面驱动拟音（sfx.mjs）直画。页面过完三项自检后，默认先提供本地热重载预览面板（panel.mjs）或单文件离线预览页（pack-preview.mjs）请用户确认，确认后再全量导 MP4（仅当用户明确要求直出或批处理时跳过确认）。产物写当前工作区 reel-out/，不要写进技能目录。不要用于真人实拍或写实摄影视频，也不要只出一张静图（动态图形与概念电影感完全支持）。出片本身不要外包给外部代理；查资料可用子代理。"
 ---
 
 # 啸月 · Howl（Reel — 视觉模型出片）
@@ -15,18 +15,19 @@ description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己
 
 要视频/动画成片——包括**科普/流程/架构讲解、按期数据折线、产品发布/品牌宣传片、UI/动效快剪演示**时用。盒子和箭头可以，但要按时间出现、连线、高亮。
 
-不用：只要一张与成片无关的静图；真人实拍 / 写实摄影视频（动态图形电影感与 L3 概念视觉完全支持）。成片自带的封面不算「只要静图」。
+不用：只要一张与成片无关的静图；真人实拍 / 写实摄影视频（动态图形电影感与概念视觉完全支持）。成片自带的封面不算「只要静图」。
 
 ## 片型路由（开工先选，按需加载）
 
-本技能采用「**公共硬底座 + 可选口播模块 + 片型导演手册**」三层结构。开工第一步先判断片型，**只加载对应的 1 份片型手册**，避免把科普调研流程强套到宣传片上：
+本技能采用「**公共硬底座 + 可选口播模块 + 四大片型导演手册**」三层结构。不再单独维护繁琐的写实度分级编号——直接按视频类型选 1 份手册即可（公共底线：**只要画面出现真实产品界面，均须忠实真机/源码，不凭空捏造假软件**）：
 
-| 视频类型 | 加载片型手册 | 典型特征 |
+| 视频类型 | 加载片型手册 | 定位与典型特征 |
 |---|---|---|
-| 科普 / 讲解 / 原理架构 / 数据叙事 | [prompt/profiles/explainer.md](prompt/profiles/explainer.md) | 需事实调研与口径核查、口吻确认（科普/娱乐/记录）、图解优先、长片常配 `gbar.json` |
-| 宣传片 / 产品发布 / 品牌片 / 特效展示 | [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) | 无需外部调研、标语大字与快节奏切屏、默认关闭 `gbar.json`、须先对齐界面写实度分级、默认 1080P + 60fps |
-| 概念片 / 品牌愿景 / 创意艺术短片 | [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md) | 不受现有界面束缚，允许无限视觉隐喻、抽象几何与创意世界观表达，默认关闭 `gbar.json`、1080P + 60fps |
-| **公共可选模块：只要本片需要配音/口播** | [prompt/voiceover.md](prompt/voiceover.md) | 无论科普、宣传还是概念片，有口播就必须读（定稿 → TTS → 量时 → srt → `reel.cue` → 混音）；纯视觉/BGM 片跳过 |
+| **1. 科普 / 讲解片** | [prompt/profiles/explainer.md](prompt/profiles/explainer.md) | 事实调研与口径核查、口吻确认、图解与数据叙事优先、常配口播与 `gbar.json` |
+| **2. 功能演示 / 产品实操片** | [prompt/profiles/product-demo.md](prompt/profiles/product-demo.md) | 完整真机工作台 + 真实交互流（双击编辑、弹窗、提交、分析），目标让人**看清产品怎么用**；稳健驻留 + UI 拟音，默认关 `gbar.json` |
+| **3. 商业快剪发布片** | [prompt/profiles/launch-reel.md](prompt/profiles/launch-reel.md) | Apple / WorkBuddy 风格高燃强律动：`120–128 BPM` 拍手/重踏节奏、`1.2–2.6s` 快切、`2×–3×` 极端微距 UI 高光切片 + 巨字标语与极性翻面，**绝不演完整操作说明书** |
+| **4. 概念创意片** | [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md) | 纯视觉隐喻、抽象几何、光影与品牌愿景世界观表达，不受现有界面束缚，默认关 `gbar.json` |
+| **公共可选模块：只要本片需要配音/口播** | [prompt/voiceover.md](prompt/voiceover.md) | 无论哪种片型，有口播就必须读（定稿 → TTS → 量时 → srt → `reel.cue` → 混音）；纯视觉/拟音/BGM 片跳过 |
 
 > 未来新增其他片型（如教程演示、电商卖点卡等），只需在 `prompt/profiles/` 新增一份小文档并挂入上表即可，公共闭环与技术契约不变。
 
@@ -65,24 +66,21 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
      - **选项 B（仅留工作目录）**：仅下载/解压留在当前工作目录（例如 `$PWD/.reel-tools/bin/` 或 `$PWD/.reel-tools/fonts/`），不污染系统环境与环境变量（`capture.mjs` 会自动发现 `$PWD/.reel-tools/bin/ffmpeg`）。
    - 严禁未经用户同意擅自安装系统软件、修改环境变量，也严禁将商业系统字体（如微软雅黑、苹方、Consolas）拷贝进技能或项目 git 仓库。
 
-2. **开工规格与写实度确认（写 HTML 前必确认，若用户未在首句给全则一次问齐）**：
+2. **开工规格确认（写 HTML 前必确认，若用户未在首句给全则一次问齐）**：
    - **画幅比例与分辨率**：默认推荐 **`16:9 · 1920×1080`（1080P）**（竖屏默认 `9:16 · 1080×1920`、信息流 `3:4 · 1080×1440`、方屏 `1:1 · 1080×1080`、超宽 `21:9 · 2560×1080`，支持任意偶数宽高；除非用户明确要求轻量草稿，否则不要默认落到 720P）。
    - **帧率（FPS）**：**默认推荐 `60 fps`**（丝滑物理缓动与快节奏切屏表现最佳；仅在用户受限于算力、导出耗时或平台约束时选用 `30 fps`）。
-   - **片型、声音、时长与封面**：确认片型（科普讲解 / 产品宣传 / 概念创意）、声音模式（有配音口播 vs 纯视觉/BGM 卡点）、是否需要额外出平台静帧封面。**视频时长完全视内容密度与叙事需要而定，严禁默认锚定在 20 秒**（短预告可 8–15s，完整 L1 真机演示或深度产品发布可 30–90s，中长科普可数分钟；内容较长时直接按幕次拆成多段用 `concat.mjs` 拼接，绝不为了硬塞进 20 秒而把动画赶成快放）。
-   - **视觉写实度分级（涉及真实软件 / 产品界面时必确认，支持按幕混编）**：
-     - **L1 真机写实（True-to-UI）**：严格还原真实产品界面（依赖用户提供的真实截图、录屏或界面布局），**严禁凭空捏造长得像真软件但实际不同的 UI**；
-     - **L1+L2 商业混编（产品发布片推荐）**：**L1 真机界面与 L2 品牌动效「同框融合 + 自由交织」**，而不是机械切成「一段纯 L2、一段超长纯 L1」的前后拼盘——凡涉及产品界面本体（窗口、菜单、弹窗、数据表）严守 L1 忠实源码/真机不造假，同时在**同一画面内**自由叠合 L2 品牌氛围底板、大字主张、悬浮能力胶囊、局部微距特写、轻 3D 透视悬浮或无缝 Match-Cut 转入抽象聚合微件，既保真又有商业发布片张力；
-     - **L2 风格化抽象（Stylized / Abstracted）**：真实架构、功能、数据与文案 + 抽象动效卡片 / 图表 / 概念化微件表达，不伪装成真实软件截图；
-     - **L3 概念创意（Concept / Creative）**：不受现有产品 UI 约束，允许无限视觉隐喻与创意发挥（加载 [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md)）。
+   - **片型、声音、时长与封面**：直接确认 4 选 1 片型（**科普讲解 / 功能演示 / 商业快剪 / 概念创意**）、声音模式（画面驱动拟音 SFX / 配音口播 / 外置纯 BGM / 纯视觉）与是否需要平台静帧封面。**视频时长完全视片型与内容密度而定，严禁默认锚定在 20 秒**（商业快剪常 `15–35s`，功能演示常 `25–65s+`，中长科普可数分钟；超长时按幕次拆成多段用 `concat.mjs` 拼接）。
+   - **真实界面诚信底线**：无论在「功能演示」展示完整工作台，还是在「商业快剪」展示 `2×–3×` 局部微距 UI 切片，**凡露出产品真实界面均须基于用户提供的截图/录屏/源码还原，严禁凭空捏造假软件**。
 
 3. **加载规范与参考**：
    - 必读公共技术规范 [prompt/generation.md](prompt/generation.md) + 上表对应的 **1 份片型手册**。
    - 若本片有配音/口播，同时读 [prompt/voiceover.md](prompt/voiceover.md)（**有口播就还不能画**）。
    - 需要现代极简产品/发布/科普视觉基线时，优先参考 [presets/README.md](presets/README.md)（`presets/modern-launch/` 令牌、缓动与全片/封面模板）与 [mechanics/INDEX.md](mechanics/INDEX.md) 顶部 11 个现代首选机制；配色由你定，合用就沿用。
 4. **前期筹备与时间轴锁定**：
-   - 科普/讲解片：按 [prompt/profiles/explainer.md](prompt/profiles/explainer.md) 完成调研、大纲、分点资料与口径核查。
-   - 宣传/发布片：按 [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) 对齐卖点、写实度等级、品牌标识、画幅帧率与分幕拍点写进 `brief.md`。
-   - 概念/创意片：按 [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md) 对齐核心意象、情绪弧线、关键金句与拍点表写进 `brief.md`。
+   - 科普讲解片：按 [prompt/profiles/explainer.md](prompt/profiles/explainer.md) 完成调研、大纲、分点资料与口径核查。
+   - 功能演示片：按 [prompt/profiles/product-demo.md](prompt/profiles/product-demo.md) 对齐真实界面源码/截图、核心操作流与驻留拍点写进 `brief.md`。
+   - 商业快剪片：按 [prompt/profiles/launch-reel.md](prompt/profiles/launch-reel.md) 锁定 `120–128 BPM` 强律动拍表、高光卖点与微距切片切镜表写进 `brief.md`。
+   - 概念创意片：按 [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md) 对齐核心意象、情绪弧线、关键金句与拍点表写进 `brief.md`。
    - 有配音时：严格按 [prompt/voiceover.md](prompt/voiceover.md) 定稿台词 → TTS → 量时 `timeline.json` → 生成 `part-NN.srt` 后再画；有 BGM 配乐时：先跑 `node <技能目录>/tools/beats.mjs <bgm> --out reel-out/beats.json` 提取 BPM、小节重拍、Drop 与鼓点包络后再按鼓点排幕（纯视觉无音频片直接定拍点表）。
 5. **写自包含 HTML**：写 `reel-out/part-01.html`（单段可叫 `scene.html`）。有配音时画面时刻优先用 `reel.cue(n, d)`；有 BGM 时优先用 `reel.bar(n, beatInBar, d)` / `reel.drop(n, d)` / `reel.hitDecay(t, "kick")` / `reel.energy(t)`（全部由 `beats.json` 自动注入，100% Pure `f(t)` 确定性，视觉硬切建议提前 `0.02–0.03s`）；无音轨片用集中式拍点常量，并在 `window.REEL.probeAt` 列出各幕与转场关键秒数供 `--probe` / `--check-determinism` 自动覆盖。数字用字面量数组；后段抄索引里的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
 6. **导出前自检（先修干净再给用户看）**：
@@ -189,7 +187,7 @@ node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --probe-from
 6. 不要把技能目录（含 `examples/`、`mechanics/`）、`scratch/` 当输出路径。产物写 `$PWD/reel-out/`。
 
 样例只抄契约：[examples/contract.html](examples/contract.html)。不要抄它的样子。
-成品样片参考（打开 `panel.mjs` 预览面板即可在下拉框直接播放）：`examples/howl-all-mechanics.html`（全部 27 套动效总览）、`examples/hesper-concept-l3.html` 与 `examples/howl-concept-l3.html`（L3 概念片）。
+成品样片参考（打开 `panel.mjs` 预览面板即可在下拉框直接播放）：`examples/howl-all-mechanics.html`（全部 27 套动效总览）、`examples/hesper-product-demo.html`（功能演示实操样片，配 `hesper-product-demo.sfx.json`）、`examples/hesper-concept-l3.html` 与 `examples/howl-concept-l3.html`（概念创意片）。
 现代成片视觉与模板预置：[presets/README.md](presets/README.md)（含 `modern-launch` 设计令牌、缓动库、产品发布/科普/自适应/L3 概念/全览模板与 16:9 / 3:4 封面模板）。
 
 **某种运动不知道怎么写才 seekable**：[mechanics/INDEX.md](mechanics/INDEX.md) 有 27 个可精确 seek 的特效参考实现（优先看前 11 个现代视频首选机制；后 16 个传统/特定题材机制按需选用）。
@@ -217,8 +215,8 @@ node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --probe-from
 
 ## 路由
 
-- 默认本技能：科普/流程/架构讲解、产品发布/品牌宣传片、概念创意短片、数据/UI 演示做成会动的片。
-- 具体片型细则 → [prompt/profiles/explainer.md](prompt/profiles/explainer.md) / [prompt/profiles/promo-launch.md](prompt/profiles/promo-launch.md) / [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md)；有配音/口播 → [prompt/voiceover.md](prompt/voiceover.md)。
+- 默认本技能：科普讲解、产品功能演示、高燃商业快剪、概念创意短片做成会动的片。
+- 具体片型细则 → [prompt/profiles/explainer.md](prompt/profiles/explainer.md) / [prompt/profiles/product-demo.md](prompt/profiles/product-demo.md) / [prompt/profiles/launch-reel.md](prompt/profiles/launch-reel.md) / [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md)；有配音/口播 → [prompt/voiceover.md](prompt/voiceover.md)。
 - 某种运动不知道怎么写才 seekable → [mechanics/INDEX.md](mechanics/INDEX.md)；不确定写法会不会坏先看 `mechanics/_shared/anti-patterns/`。
 - 只要一张静态流程图/架构图：不要用本技能出 MP4。
 - 数学证明逐步变换：Manim。

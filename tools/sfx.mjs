@@ -506,73 +506,119 @@ function synthHihat(rand, amp = 0.18) {
   return { samples: out, rev: 0.10 };
 }
 
-/** 可选的极简克制科技感脉冲底衬（4 小节柔和和声流动 + 轻柔心跳脉冲，专为产品发布片打造低存在感高级呼吸） */
+/** 可选的律动底衬：
+ *  - style: "minimal"（默认 · 适合功能演示/概念片，4 小节柔和低音和声 + 轻脉冲呼吸）
+ *  - style: "stomp"（商业快剪专属 · 120-128 BPM 强律动 Apple/WorkBuddy 风格：扎实底鼓 + 叠层群拍手 + 脆沙锤 + 4 小节切分过门）
+ */
 function renderMinimalGroove(bus, groove, durationSec, rand) {
-  const bpm = Number(groove.bpm) > 40 ? Number(groove.bpm) : 118;
+  const style = String(groove.style || "minimal").toLowerCase();
+  const isStomp = style === "stomp" || style === "kinetic" || style === "clap";
+  const bpm = Number(groove.bpm) > 40 ? Number(groove.bpm) : (isStomp ? 124 : 118);
   const beatP = 60 / bpm;
   const barP = beatP * 4;
   const from = Math.max(0, Number(groove.from) || 0);
-  const to = groove.to > from ? Math.min(durationSec, Number(groove.to)) : Math.max(from, durationSec - 2.2);
-  const gain = Number(groove.gain != null ? groove.gain : 0.24);
-  const fadeIn = Number(groove.fadeIn != null ? groove.fadeIn : 1.2);
-  const fadeOut = Number(groove.fadeOut != null ? groove.fadeOut : 2.0);
+  const to = groove.to > from ? Math.min(durationSec, Number(groove.to)) : Math.max(from, durationSec - (isStomp ? 1.4 : 2.2));
+  const gain = Number(groove.gain != null ? groove.gain : (isStomp ? 0.56 : 0.24));
+  const fadeIn = Number(groove.fadeIn != null ? groove.fadeIn : (isStomp ? 0.08 : 1.2));
+  const fadeOut = Number(groove.fadeOut != null ? groove.fadeOut : (isStomp ? 0.6 : 2.0));
   const baseHz = noteToHz(groove.root || "C2", 65.41);
-  // 现代极简科技四小节低音和声走向（I -> vi -> IV -> V：0, -3, -7, -5 半音）
   const chordSemis = [0, -3, -7, -5];
-
-  // 1) 温暖平滑低音和声铺底（小节切换做 120ms 丝滑滑音，无生硬切音）
-  const s0 = Math.floor(from * SR);
-  const s1 = Math.min(bus.total, Math.floor(to * SR));
-  let p1 = 0, p2 = 0, p3 = 0;
-  let curHz = baseHz;
-  for (let i = s0; i < s1; i++) {
-    const t = i / SR;
-    const localT = t - from;
-    const remT = to - t;
-    const barIdx = Math.floor(localT / (barP * 2)) % chordSemis.length;
-    const targetHz = baseHz * Math.pow(2, chordSemis[barIdx] / 12);
-    curHz += (targetHz - curHz) * 0.0006; // 丝滑过渡
-    const envIn = fadeIn > 0 ? Math.min(1, localT / fadeIn) : 1;
-    const envOut = fadeOut > 0 ? Math.min(1, remT / fadeOut) : 1;
-    const breath = 0.84 + 0.16 * Math.sin(TWO_PI * (localT / (barP * 2)));
-    const env = envIn * envOut * breath * gain * 0.30;
-    p1 += (TWO_PI * curHz) / SR;
-    p2 += (TWO_PI * curHz * 2.0) / SR;
-    p3 += (TWO_PI * curHz * 3.0) / SR;
-    const vL = (Math.sin(p1) * 0.65 + Math.sin(p2) * 0.24 + Math.sin(p3) * 0.08) * env;
-    const vR = (Math.sin(p1 + 0.16) * 0.65 + Math.sin(p2 - 0.12) * 0.24 + Math.sin(p3 + 0.22) * 0.08) * env;
-    bus.addSample(i, vL, vR, 0.32);
-  }
-
-  // 2) 克制的心跳感低音脉冲 + 细微沙锤节奏（避开静音尾声）
   const quietWindows = Array.isArray(groove.mute) ? groove.mute : [];
   const isMuted = (t) => quietWindows.some((w) => Array.isArray(w) && t >= w[0] && t <= w[1]);
 
+  if (!isStomp) {
+    // 1) minimal 模式：温暖平滑低音和声铺底
+    const s0 = Math.floor(from * SR);
+    const s1 = Math.min(bus.total, Math.floor(to * SR));
+    let p1 = 0, p2 = 0, p3 = 0;
+    let curHz = baseHz;
+    for (let i = s0; i < s1; i++) {
+      const t = i / SR;
+      const localT = t - from;
+      const remT = to - t;
+      const barIdx = Math.floor(localT / (barP * 2)) % chordSemis.length;
+      const targetHz = baseHz * Math.pow(2, chordSemis[barIdx] / 12);
+      curHz += (targetHz - curHz) * 0.0006;
+      const envIn = fadeIn > 0 ? Math.min(1, localT / fadeIn) : 1;
+      const envOut = fadeOut > 0 ? Math.min(1, remT / fadeOut) : 1;
+      const breath = 0.84 + 0.16 * Math.sin(TWO_PI * (localT / (barP * 2)));
+      const env = envIn * envOut * breath * gain * 0.30;
+      p1 += (TWO_PI * curHz) / SR;
+      p2 += (TWO_PI * curHz * 2.0) / SR;
+      p3 += (TWO_PI * curHz * 3.0) / SR;
+      const vL = (Math.sin(p1) * 0.65 + Math.sin(p2) * 0.24 + Math.sin(p3) * 0.08) * env;
+      const vR = (Math.sin(p1 + 0.16) * 0.65 + Math.sin(p2 - 0.12) * 0.24 + Math.sin(p3 + 0.22) * 0.08) * env;
+      bus.addSample(i, vL, vR, 0.32);
+    }
+  }
+
+  // 2) 鼓点与拍手律动（minimal 轻柔呼吸 vs stomp 高燃强拍手切分）
   for (let b = 0; ; b++) {
     const bt = from + b * beatP;
-    if (bt >= to - 0.35) break;
+    if (bt >= to - 0.15) break;
     if (isMuted(bt)) continue;
     const inBar = b % 4;
+    const barNum = Math.floor(b / 4);
     const localT = bt - from;
     const remT = to - bt;
     const env = (fadeIn > 0 ? Math.min(1, localT / fadeIn) : 1) * (fadeOut > 0 ? Math.min(1, remT / fadeOut) : 1);
 
-    // 软底鼓脉冲（1 拍与 3 拍半/3 拍）
-    if (inBar === 0 || inBar === 2) {
-      const k = synthKick((inBar === 0 ? 0.52 : 0.34) * gain * env);
-      bus.addMono(Math.floor(bt * SR), k.samples, 1, 0, 0.10);
-    }
-    // 轻柔指响/拍手（第 2、4 拍）
-    if (inBar === 1 || inBar === 3) {
-      const cl = synthClap(rand, 0.22 * gain * env);
-      bus.addMono(Math.floor(bt * SR), cl.samples, 1, inBar === 1 ? -0.18 : 0.18, 0.22);
-    }
-    // 极细腻 8 分音符微刷
-    for (let sub = 0; sub < 2; sub++) {
-      const ht = bt + sub * beatP * 0.5;
-      if (ht >= to - 0.2 || isMuted(ht)) continue;
-      const hh = synthHihat(rand, (sub === 0 ? 0.11 : 0.16) * gain * env);
-      bus.addMono(Math.floor(ht * SR), hh.samples, 1, sub === 0 ? -0.25 : 0.25, 0.10);
+    if (isStomp) {
+      // Stomp 商业快剪：重踏底鼓（1、2.5、3 拍 3-3-2 切分推力）+ 宽立体声双层群拍手（2、4 拍）+ 4 小节末尾双击过门
+      if (inBar === 0 || inBar === 2) {
+        const k = synthKick((inBar === 0 ? 0.88 : 0.72) * gain * env);
+        bus.addMono(Math.floor(bt * SR), k.samples, 1, 0, 0.14);
+      }
+      if (inBar === 1) {
+        // 第 2 拍强群拍手（左右叠层出大空间拍手感）
+        const clL = synthClap(rand, 0.62 * gain * env);
+        const clR = synthClap(rand, 0.58 * gain * env);
+        bus.addMono(Math.floor(bt * SR), clL.samples, 1, -0.32, 0.28);
+        bus.addMono(Math.floor((bt + 0.008) * SR), clR.samples, 1, 0.32, 0.28);
+        // 第 2.5 拍切分小底鼓（推着节奏往前冲）
+        const syncT = bt + beatP * 0.5;
+        if (syncT < to - 0.15 && !isMuted(syncT)) {
+          const ks = synthKick(0.46 * gain * env);
+          bus.addMono(Math.floor(syncT * SR), ks.samples, 1, 0, 0.10);
+        }
+      }
+      if (inBar === 3) {
+        // 第 4 拍强群拍手 + 每 4 小节末尾加一记切分反拍拍手过门
+        const clL = synthClap(rand, 0.66 * gain * env);
+        const clR = synthClap(rand, 0.62 * gain * env);
+        bus.addMono(Math.floor(bt * SR), clL.samples, 1, -0.28, 0.30);
+        bus.addMono(Math.floor((bt + 0.007) * SR), clR.samples, 1, 0.28, 0.30);
+        if (barNum % 2 === 1) {
+          const fillT = bt + beatP * 0.5;
+          if (fillT < to - 0.1 && !isMuted(fillT)) {
+            const clf = synthClap(rand, 0.44 * gain * env);
+            bus.addMono(Math.floor(fillT * SR), clf.samples, 1, 0.12, 0.24);
+          }
+        }
+      }
+      // 利落 8 分音符微沙锤
+      for (let sub = 0; sub < 2; sub++) {
+        const ht = bt + sub * beatP * 0.5;
+        if (ht >= to - 0.1 || isMuted(ht)) continue;
+        const hh = synthHihat(rand, (sub === 0 ? 0.14 : 0.24) * gain * env);
+        bus.addMono(Math.floor(ht * SR), hh.samples, 1, sub === 0 ? -0.30 : 0.30, 0.12);
+      }
+    } else {
+      // Minimal 模式：轻柔脉冲
+      if (inBar === 0 || inBar === 2) {
+        const k = synthKick((inBar === 0 ? 0.52 : 0.34) * gain * env);
+        bus.addMono(Math.floor(bt * SR), k.samples, 1, 0, 0.10);
+      }
+      if (inBar === 1 || inBar === 3) {
+        const cl = synthClap(rand, 0.22 * gain * env);
+        bus.addMono(Math.floor(bt * SR), cl.samples, 1, inBar === 1 ? -0.18 : 0.18, 0.22);
+      }
+      for (let sub = 0; sub < 2; sub++) {
+        const ht = bt + sub * beatP * 0.5;
+        if (ht >= to - 0.2 || isMuted(ht)) continue;
+        const hh = synthHihat(rand, (sub === 0 ? 0.11 : 0.16) * gain * env);
+        bus.addMono(Math.floor(ht * SR), hh.samples, 1, sub === 0 ? -0.25 : 0.25, 0.10);
+      }
     }
   }
 }
