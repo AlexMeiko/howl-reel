@@ -60,7 +60,8 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
    ```bash
    node <技能目录>/tools/preflight.mjs
    ```
-   - 自动检测 `Node`、浏览器（Windows/macOS/Linux 自动探测，不再要求手动猜路径）、`ffmpeg`/`ffprobe`（支持 `$PWD/.reel-tools/bin/` 与系统 `PATH`）及当前系统的中文字体/无衬线等宽字体。**跨机渲染提醒**：若在 A 机写页面、B 机（如 Linux 渲染机）导 MP4，应在**实际导出机**也跑一次 `preflight.mjs`，确认中文字体与字重支持一致。
+   - 自动检测 `Node`、浏览器（Windows/macOS/Linux 自动探测，不再要求手动猜路径）、`ffmpeg`/`ffprobe`（支持 `$PWD/.reel-tools/bin/` 与系统 `PATH`）、当前系统的中文字体/无衬线等宽字体，**以及顺带对技能版本做一次 2.5 秒超时只读更新检查**（git 克隆目录比对上游 `main` 提交 SHA；zip/复制安装目录读取根目录 `VERSION` 比对上游 `VERSION`；离线自动静默跳过，可用 `--no-update-check` 关闭）。**跨机渲染提醒**：若在 A 机写页面、B 机（如 Linux 渲染机）导 MP4，应在**实际导出机**也跑一次 `preflight.mjs`，确认中文字体与字重支持一致。
+   - **技能更新征询铁律**：若 `preflight.mjs` 提示 `Skill : [NEW]`（上游仓库有新版本），须在开工确认时一并告知用户当前/最新版本与提交说明，**征得用户同意后再执行更新**（git 目录用 `git -C <技能目录> pull --ff-only`，zip 安装提示重新下载）；严禁未经确认私自覆盖技能目录，用户暂不更新时直接用当前版本开工。
    - **安装征询铁律**：若检测到**缺少必要环境工具**（如导出 MP4 所需的 `ffmpeg`/`ffprobe`、浏览器），或检测到**缺少优质字体 / 有效果更佳的 SIL OFL 1.1 开源字体**（如 Linux 缺 `Noto Sans CJK SC` / 无衬线等宽字体，或可引入 `Inter` / `JetBrains Mono` / 思源黑体提升观感），**必须先询问用户二选一**：
      - **选项 A（系统安装）**：安装到操作系统（并在必要时配置系统环境变量 `PATH` 或系统字体库），全机通用；
      - **选项 B（仅留工作目录）**：仅下载/解压留在当前工作目录（例如 `$PWD/.reel-tools/bin/` 或 `$PWD/.reel-tools/fonts/`），不污染系统环境与环境变量（`capture.mjs` 会自动发现 `$PWD/.reel-tools/bin/ffmpeg`）。

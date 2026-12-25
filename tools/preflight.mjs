@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
- * Reel 跨平台环境与字体预检工具（只读，不改动系统与工作区）
+ * Reel 跨平台环境、字体与技能版本预检工具（只读，不改动系统、技能目录与工作区）
  * 用法：
- *   node tools/preflight.mjs [--json] [--cwd DIR]
+ *   node tools/preflight.mjs [--json] [--cwd DIR] [--no-update-check]
  *
  * 检测项：
  *   1. Node.js 版本
  *   2. Chromium / Chrome / Edge 可执行文件（兼容 Windows / macOS / Linux + PATH）
  *   3. ffmpeg / ffprobe（优先检查 $PWD/.reel-tools/bin 与 $PWD/reel-out/.bin，再查 PATH）
  *   4. 中文字体与无衬线等宽字体（检测是否缺失优质简体中文黑体或存在衬线回退风险）
+ *   5. 技能仓库上游更新（仅 git 克隆目录执行 2.5s 超时只读对比，离线静默跳过，绝不自动覆盖）
  *
  * 约定：当存在缺失工具或可显著提升画质的开源字体（SIL OFL 1.1）时，
  * Agent 应先询问用户：
@@ -17,21 +18,25 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
-import { delimiter, isAbsolute, join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const isWin = process.platform === "win32";
 const isMac = process.platform === "darwin";
+const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const DEFAULT_REPO_SLUG = "AlexMeiko/howl-reel";
 
 function parseArgs(argv) {
-  const opts = { json: false, cwd: process.cwd() };
+  const opts = { json: false, cwd: process.cwd(), noUpdateCheck: process.env.REEL_NO_UPDATE_CHECK === "1" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--json") opts.json = true;
+    else if (a === "--no-update-check") opts.noUpdateCheck = true;
     else if (a === "--cwd" && argv[i + 1]) opts.cwd = resolve(argv[++i]);
     else if (a.startsWith("--cwd=")) opts.cwd = resolve(a.slice(6));
     else if (a === "-h" || a === "--help") {
-      console.log("Usage: node tools/preflight.mjs [--json] [--cwd DIR]");
+      console.log("Usage: node tools/preflight.mjs [--json] [--cwd DIR] [--no-update-check]");
       process.exit(0);
     }
   }
@@ -192,12 +197,194 @@ function checkFonts() {
   return res;
 }
 
+function parseGithubSlug(remoteUrl) {
+  if (!remoteUrl) return DEFAULT_REPO_SLUG;
+  const m = remoteUrl.trim().match(/github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?$/i);
+  return m ? m[1] : DEFAULT_REPO_SLUG;
+}
+
+function readLocalVersion(skillRoot) {
+  try {
+    const p = join(skillRoot, "VERSION");
+    if (existsSync(p)) {
+      const v = readFileSync(p, "utf8").trim().split(/\r?\n/)[0].trim();
+      if (v) return v.replace(/^v/i, "");
+    }
+  } catch {}
+  return "";
+}
+
+function compareSemver(a, b) {
+  const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da !== db) return da > db ? 1 : -1;
+  }
+  return 0;
+}
+
+async function fetchWithTimeout(url, headers, timeoutMs = 2500) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { headers, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function checkSkillUpdate(skillRoot, skip) {
+  const defaultUrl = "https://github.com/" + DEFAULT_REPO_SLUG;
+  const localVersion = readLocalVersion(skillRoot);
+  const inside = cmdOut("git", ["-C", skillRoot, "rev-parse", "--is-inside-work-tree"]);
+  const isGit = inside === "true";
+  const localSha = isGit ? cmdOut("git", ["-C", skillRoot, "rev-parse", "HEAD"]) : "";
+  const hasSha = /^[0-9a-f]{40}$/i.test(localSha);
+  const localShort = hasSha ? localSha.slice(0, 7) : "";
+  const rawBranch = hasSha ? cmdOut("git", ["-C", skillRoot, "rev-parse", "--abbrev-ref", "HEAD"]) : "";
+  const branch = rawBranch && rawBranch !== "HEAD" ? rawBranch : "main";
+  const remoteUrl = hasSha ? cmdOut("git", ["-C", skillRoot, "remote", "get-url", "origin"]) : "";
+  const slug = parseGithubSlug(remoteUrl);
+  const repoUrl = "https://github.com/" + slug;
+  const dirty = hasSha ? Boolean(cmdOut("git", ["-C", skillRoot, "status", "--porcelain"])) : false;
+
+  if (skip) {
+    return { checked: false, status: "disabled", hasUpdate: false, localVersion, localSha: localShort, repo: repoUrl };
+  }
+  if (typeof fetch !== "function") {
+    return { checked: false, status: "unsupported", hasUpdate: false, localVersion, localSha: localShort, repo: repoUrl };
+  }
+
+  // 模式 1：git 克隆目录 — 精确对比上游分支 commit SHA
+  if (hasSha) {
+    try {
+      const resp = await fetchWithTimeout(
+        `https://api.github.com/repos/${slug}/commits/${encodeURIComponent(branch)}`,
+        { "User-Agent": "howl-reel-preflight", Accept: "application/vnd.github+json" },
+        2500
+      );
+      if (!resp.ok) {
+        return {
+          checked: false,
+          status: "unreachable",
+          httpStatus: resp.status,
+          hasUpdate: false,
+          localVersion,
+          localSha: localShort,
+          repo: repoUrl,
+        };
+      }
+      const data = await resp.json();
+      const remoteSha = String((data && data.sha) || "");
+      if (!/^[0-9a-f]{40}$/i.test(remoteSha)) {
+        return { checked: false, status: "unreachable", hasUpdate: false, localVersion, localSha: localShort, repo: repoUrl };
+      }
+      const remoteShort = remoteSha.slice(0, 7);
+      const remoteSubject = String((data && data.commit && data.commit.message) || "").split(/\r?\n/)[0].trim();
+      const remoteDate = String((data && data.commit && data.commit.committer && data.commit.committer.date) || "");
+      if (remoteSha === localSha) {
+        return {
+          checked: true,
+          mode: "git",
+          status: "up_to_date",
+          hasUpdate: false,
+          localVersion,
+          localSha: localShort,
+          remoteSha: remoteShort,
+          branch,
+          dirty,
+          repo: repoUrl,
+        };
+      }
+      const anc = spawnSync("git", ["-C", skillRoot, "merge-base", "--is-ancestor", remoteSha, "HEAD"], { timeout: 2000 });
+      if (anc.status === 0) {
+        return {
+          checked: true,
+          mode: "git",
+          status: "local_ahead",
+          hasUpdate: false,
+          localVersion,
+          localSha: localShort,
+          remoteSha: remoteShort,
+          branch,
+          dirty,
+          repo: repoUrl,
+        };
+      }
+      return {
+        checked: true,
+        mode: "git",
+        status: "update_available",
+        hasUpdate: true,
+        localVersion,
+        localSha: localShort,
+        remoteSha: remoteShort,
+        remoteSubject,
+        remoteDate,
+        branch,
+        dirty,
+        repo: repoUrl,
+        updateCommand: `git -C "${skillRoot}" pull --ff-only`,
+      };
+    } catch {
+      return { checked: false, mode: "git", status: "offline", hasUpdate: false, localVersion, localSha: localShort, repo: repoUrl };
+    }
+  }
+
+  // 模式 2：非 git 安装（zip 压缩包 / 复制目录）— 通过 raw VERSION 文件做语义化版本对比（零 API 限额）
+  if (!localVersion) {
+    return { checked: false, mode: "version_file", status: "no_version_file", hasUpdate: false, repo: defaultUrl };
+  }
+  try {
+    const resp = await fetchWithTimeout(
+      `https://raw.githubusercontent.com/${DEFAULT_REPO_SLUG}/main/VERSION`,
+      { "User-Agent": "howl-reel-preflight" },
+      2500
+    );
+    if (!resp.ok) {
+      return { checked: false, mode: "version_file", status: "unreachable", httpStatus: resp.status, hasUpdate: false, localVersion, repo: defaultUrl };
+    }
+    const remoteVersion = (await resp.text()).trim().split(/\r?\n/)[0].trim().replace(/^v/i, "");
+    if (!remoteVersion) {
+      return { checked: false, mode: "version_file", status: "unreachable", hasUpdate: false, localVersion, repo: defaultUrl };
+    }
+    const cmp = compareSemver(localVersion, remoteVersion);
+    if (cmp < 0) {
+      return {
+        checked: true,
+        mode: "version_file",
+        status: "update_available",
+        hasUpdate: true,
+        localVersion,
+        remoteVersion,
+        repo: defaultUrl,
+        updateCommand: `从 ${defaultUrl} 下载最新压缩包或改用 git clone 更新`,
+      };
+    }
+    return {
+      checked: true,
+      mode: "version_file",
+      status: cmp > 0 ? "local_ahead" : "up_to_date",
+      hasUpdate: false,
+      localVersion,
+      remoteVersion,
+      repo: defaultUrl,
+    };
+  } catch {
+    return { checked: false, mode: "version_file", status: "offline", hasUpdate: false, localVersion, repo: defaultUrl };
+  }
+}
+
 const opts = parseArgs(process.argv.slice(2));
 const localBins = [join(opts.cwd, ".reel-tools", "bin"), join(opts.cwd, "reel-out", ".bin")];
 const browser = findBrowser(opts.cwd);
 const ffmpeg = whichBin(process.env.REEL_FFMPEG || "ffmpeg", localBins);
 const ffprobe = whichBin(process.env.REEL_FFPROBE || "ffprobe", localBins);
 const fonts = checkFonts();
+const skillUpdate = await checkSkillUpdate(SKILL_ROOT, opts.noUpdateCheck);
 
 const missing = [];
 if (!browser) {
@@ -230,10 +417,11 @@ const report = {
   cwd: opts.cwd,
   tools: { browser, ffmpeg, ffprobe },
   fonts,
+  skillUpdate,
   missing,
   recommendedUpgrades: fonts.recommendedUpgrades,
   installPolicy:
-    "如缺少工具/字体或有更佳效果的开源字体（SIL OFL 1.1），须先询问用户：安装到系统（含必要环境变量）还是仅留在当前工作目录（$PWD/.reel-tools/）。禁止未经确认擅自修改系统环境或把商业字体拷贝进仓库。",
+    "如缺少工具/字体或有更佳效果的开源字体（SIL OFL 1.1），须先询问用户：安装到系统（含必要环境变量）还是仅留在当前工作目录（$PWD/.reel-tools/）。若检测到技能仓库有更新，亦须先提醒用户确认后再执行 git pull --ff-only，严禁未经确认擅自覆盖技能目录或修改系统环境。",
 };
 
 if (opts.json) {
@@ -244,6 +432,22 @@ if (opts.json) {
   console.log("  ffmpeg  : " + (ffmpeg || "[MISSING] 仅影响 MP4 导出/混音；PNG 探针与预览可用"));
   console.log("  ffprobe : " + (ffprobe || "[MISSING] 仅影响 MP4 校验与配音量时"));
   console.log("  Fonts   : CJK=" + (fonts.cjkSansOk ? "OK" : "WARN") + "  Mono=" + (fonts.monoSansOk ? "OK" : "WARN"));
+  const curVerTag =
+    (skillUpdate.localVersion ? "v" + skillUpdate.localVersion : "") +
+    (skillUpdate.localSha ? (skillUpdate.localVersion ? " (" + skillUpdate.localSha + ")" : skillUpdate.localSha) : "");
+  if (skillUpdate.status === "update_available") {
+    const tgtTag = skillUpdate.remoteSha
+      ? skillUpdate.remoteSha + (skillUpdate.remoteSubject ? ": " + skillUpdate.remoteSubject : "")
+      : "v" + skillUpdate.remoteVersion;
+    console.log("  Skill   : [NEW] 技能仓库有新版本 (" + (curVerTag || "unknown") + " → " + tgtTag + ")");
+    console.log("            征得用户同意后可更新：" + skillUpdate.updateCommand);
+  } else if (skillUpdate.status === "up_to_date") {
+    console.log("  Skill   : 已是最新 " + curVerTag + " · " + skillUpdate.repo);
+  } else if (skillUpdate.status === "local_ahead") {
+    console.log("  Skill   : 本地领先上游 " + curVerTag);
+  } else {
+    console.log("  Skill   : " + (curVerTag ? curVerTag + " · " : "") + "更新检测已跳过 (" + skillUpdate.status + ")");
+  }
   for (const w of fonts.warnings) console.log("  [字体提醒] " + w);
   if (missing.length) {
     console.log("\n缺失项（安装前请先询问用户：装到系统并配环境变量 vs 仅留在当前工作目录 .reel-tools/）：");
