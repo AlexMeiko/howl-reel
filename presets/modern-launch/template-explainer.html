@@ -1,203 +1,293 @@
 <!doctype html>
 <!--
-  模板：modern-launch / template-explainer.html（现代科普 / 观点 / 数据讲解模板）
-  画幅：1280×720 · 60fps · 12.0s（有配音时把 duration 改成 timeline.json 的 duration）
-  特点：
-    1. 完整示范 reel.cue(n, d) 与无配音兜底时间轴的共存写法（不炸 ReferenceError）；
-    2. 遵循「暗场开篇定调 → 垂幕翻白讲核心对比/趋势 → 胶囊铺屏转暗收束三点结论」的现代讲解节奏；
-    3. 底部预留安全区，默认兼容 runtime/kit.js 的字幕与 gbar 进度条变量。
+  模板：modern-launch / template-explainer.html（杂志社论与开放画布科普 / 观点 / 励志模板）
+  画幅：原生 1920×1080 · 60fps · 14.0s（有配音时把 duration 改成 timeline.json 的 duration）
+  核心示范：
+    1. 彻底告别「圆角 Bento 卡片 + 固定左上角页眉 + 底部进度条」的 SaaS PPT 套壳；
+    2. 贯穿意象（Visual Thread）：一枚朱砂/赭石光点与水平地平线跨 4 幕 Match-Cut 连续演化并首尾呼应；
+    3. 4 幕 4 种截然不同的空间构图：宣纸社论不对称分栏 → 开放画布无框数理曲线 → 50/50 极性尺度对抗 → 纯黑静谧金句终场；
+    4. 完整兼容 reel.cue(n, d) 与无配音兜底时间轴，100% Pure f(t) 确定性，原生无 gbar（通过 layout-audit --no-gbar --strict）。
 -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<title>modern-launch · 现代科普与数据讲解模板</title>
+<title>Howl · 杂志社论与开放画布科普 / 励志模板</title>
 <script>
-  window.REEL = { duration: 12.0, fps: 60, width: 1280, height: 720 };
+  (function () {
+    var q = typeof location !== "undefined" ? Number(new URLSearchParams(location.search).get("fps")) : 0;
+    window.REEL = {
+      duration: 14.0,
+      fps: (q > 0 && q <= 60) ? Math.round(q) : 60,
+      width: 1920,
+      height: 1080,
+      probeAt: [0, 1.8, 3.6, 5.4, 7.1, 8.2, 10.0, 12.2, 13.98]
+    };
+  })();
 </script>
 <style>
-  html, body { margin: 0; background: #0a0a0c; }
+  html, body { margin: 0; padding: 0; background: #0a0b0d; }
+  * { box-sizing: border-box; }
   .stage {
     position: relative;
-    width: 1280px;
-    height: 720px;
+    width: 1920px;
+    height: 1080px;
     overflow: hidden;
-    background: #0a0a0c;
-    color: #f5f5f7;
-    font-family: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC",
-                 "SF Pro Display", system-ui, sans-serif;
+    background: #f2ede4;
+    color: #161513;
+    font-family: "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI",
+                 "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
-    /* 与 runtime/kit.js 字幕/进度条的默认风格对齐 */
-    --reel-caption-fg: #f5f5f7;
-    --reel-gbar-track: rgba(255, 255, 255, 0.10);
-    --reel-gbar-fill: #f5f5f7;
-    --reel-gbar-fg: rgba(245, 245, 247, 0.62);
-    --reel-gbar-fg-on: #0a0a0c;
+    font-variant-numeric: tabular-nums;
+    --reel-caption-fg: #161513;
+    --reel-caption-size: 30px;
   }
-
+  .serif {
+    font-family: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STZhongsong",
+                 "STSong", "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", sans-serif;
+  }
+  .mono {
+    font-family: "SF Mono", "Cascadia Mono", "Consolas", "JetBrains Mono",
+                 "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Microsoft YaHei UI", "Noto Sans CJK SC", monospace;
+  }
   .scene {
     position: absolute;
-    left: 0; top: 0; width: 1280px; height: 720px;
+    left: 0; top: 0; width: 1920px; height: 1080px;
     overflow: hidden;
   }
 
-  /* ===== Scene 1：暗场定调（0.0-3.8s） ===== */
-  #sc1 { background: #0a0a0c; z-index: 1; }
-  .s1-body { position: absolute; left: 108px; top: 158px; width: 1064px; }
-  .eyebrow {
-    font-size: 15px; font-weight: 600; letter-spacing: 0.14em; color: #7c8cff;
-    margin-bottom: 18px;
+  /* ===== ACT 1：暖宣纸社论开场（0.0 - 3.4s · 不对称杂志分栏 + 1px 发丝线） ===== */
+  #sc1 { background: #f2ede4; color: #161513; z-index: 1; }
+  #paperGrain {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+    pointer-events: none; opacity: 0.36;
   }
-  .mask-h { overflow: hidden; height: 72px; }
-  .h-xl {
-    font-size: 54px; font-weight: 700; line-height: 72px; letter-spacing: -0.02em;
-    white-space: nowrap;
+  .s1-top-rule {
+    position: absolute; left: 120px; top: 98px; width: 1680px; height: 1px;
+    background: rgba(22, 21, 19, 0.20); transform-origin: 0 50%;
   }
-  .s1-sub {
-    margin-top: 22px; font-size: 22px; line-height: 1.5; color: rgba(245,245,247,0.58);
-    max-width: 780px;
+  .s1-meta-l {
+    position: absolute; left: 120px; top: 64px;
+    font-size: 15px; font-weight: 600; letter-spacing: 0.16em;
+    color: rgba(22, 21, 19, 0.56);
   }
-  .s1-kpi {
-    margin-top: 44px; display: inline-flex; align-items: center; gap: 28px;
-    padding: 18px 28px; border-radius: 16px;
-    background: #121317; border: 1px solid rgba(255,255,255,0.085);
+  .s1-meta-r {
+    position: absolute; right: 120px; top: 64px;
+    font-size: 15px; font-weight: 600; letter-spacing: 0.14em;
+    color: #c84323;
   }
-  .kpi-num {
-    font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums;
-    color: #2fd496; letter-spacing: -0.02em;
+  .s1-left {
+    position: absolute; left: 120px; top: 214px; width: 1060px;
   }
-  .kpi-desc { font-size: 16px; color: rgba(245,245,247,0.68); line-height: 1.45; }
+  .s1-line-mask { overflow: hidden; height: 126px; }
+  .s1-h {
+    font-size: 94px; font-weight: 700; line-height: 120px;
+    letter-spacing: -0.02em; color: #161513; white-space: nowrap;
+  }
+  .s1-h .ink { color: #c84323; }
+  .s1-lead {
+    margin-top: 36px; width: 700px;
+    font-size: 26px; line-height: 1.65; color: rgba(22, 21, 19, 0.72);
+  }
+  .s1-vrule {
+    position: absolute; left: 1248px; top: 214px; width: 1px; height: 420px;
+    background: rgba(22, 21, 19, 0.18); transform-origin: 50% 0;
+  }
+  .s1-right {
+    position: absolute; left: 1300px; top: 224px; width: 500px;
+  }
+  .s1-idx {
+    font-size: 16px; font-weight: 700; letter-spacing: 0.18em; color: #c84323;
+  }
+  .s1-note {
+    margin-top: 22px; font-size: 24px; line-height: 1.75; color: #2b2925;
+  }
+  .s1-foot-list {
+    margin-top: 44px; padding-top: 24px; border-top: 1px solid rgba(22, 21, 19, 0.18);
+    font-size: 18px; line-height: 2.05; color: rgba(22, 21, 19, 0.76);
+  }
+  /* 贯穿地平线 + 朱砂光点 */
+  .s1-horizon {
+    position: absolute; left: 120px; top: 820px; width: 1680px; height: 1px;
+    background: rgba(22, 21, 19, 0.24); transform-origin: 0 50%;
+  }
+  .s1-seed {
+    position: absolute; left: 120px; top: 820px; width: 22px; height: 22px;
+    margin-left: -11px; margin-top: -11px; border-radius: 50%;
+    background: #d94f2a; box-shadow: 0 0 0 10px rgba(217, 79, 42, 0.14);
+  }
+  .s1-hcap {
+    position: absolute; left: 120px; top: 848px;
+    font-size: 16px; letter-spacing: 0.08em; color: rgba(22, 21, 19, 0.58);
+  }
 
-  /* ===== Scene 2：浅场数据对比与趋势（严格落在安全区 y[93,629] 内） ===== */
+  /* ===== ACT 2：开放画布数理曲线（3.4 - 7.4s · 深黑板无框，零卡片） ===== */
   #sc2 {
-    background: #f5f5f3; color: #111214; z-index: 6;
+    background: #0d1016; color: #f3efe6; z-index: 4;
+    clip-path: inset(0 0 0 100%);
+  }
+  #curveCanvas {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+    display: block;
+  }
+  .s2-readout {
+    position: absolute; left: 140px; top: 128px; width: 780px;
+  }
+  .s2-kicker {
+    font-size: 16px; font-weight: 600; letter-spacing: 0.18em; color: #e09f3e;
+  }
+  .s2-big {
+    margin-top: 12px; font-size: 138px; font-weight: 700; line-height: 1;
+    letter-spacing: -0.04em; color: #f7f4ec;
+  }
+  .s2-big .unit { font-size: 54px; font-weight: 500; color: #e09f3e; margin-left: 8px; }
+  .s2-desc {
+    margin-top: 22px; font-size: 28px; line-height: 1.5; color: rgba(243, 239, 230, 0.70);
+  }
+  .s2-micro {
+    position: absolute; right: 120px; bottom: 56px;
+    font-size: 13px; letter-spacing: 0.06em; color: rgba(243, 239, 230, 0.52);
+  }
+
+  /* ===== ACT 3：50/50 极性硬分屏 + 突破尺度的物理巨碑（7.4 - 10.8s） ===== */
+  #sc3 {
+    background: #0b0c0f; z-index: 8;
     clip-path: inset(100% 0 0 0);
   }
-  .s2-head { position: absolute; left: 108px; top: 96px; width: 1064px; }
-  .s2-h { font-size: 40px; font-weight: 700; line-height: 52px; letter-spacing: -0.02em; }
-  .s2-sub { margin-top: 6px; font-size: 17px; color: #6b7078; }
+  .s3-bg-l {
+    position: absolute; left: 0; top: 0; width: 960px; height: 1080px;
+    background: #eae3d5; pointer-events: none;
+  }
+  .s3-bg-r {
+    position: absolute; left: 960px; top: 0; width: 960px; height: 1080px;
+    background: #0b0c0f; pointer-events: none;
+  }
+  #scaleCanvasL {
+    position: absolute; left: 0; top: 0; width: 960px; height: 1080px; display: block;
+  }
+  #scaleCanvasR {
+    position: absolute; left: 960px; top: 0; width: 960px; height: 1080px; display: block;
+  }
+  .s3-head-l { position: absolute; left: 100px; top: 108px; width: 760px; color: #191815; }
+  .s3-head-r { position: absolute; left: 1060px; top: 108px; width: 760px; color: #f5f1e8; }
+  .s3-tag-l { font-size: 15px; font-weight: 700; letter-spacing: 0.16em; color: rgba(25,24,21,0.52); }
+  .s3-tag-r { font-size: 15px; font-weight: 700; letter-spacing: 0.16em; color: #e09f3e; }
+  .s3-h-l { margin-top: 14px; font-size: 52px; font-weight: 700; line-height: 1.24; color: #191815; }
+  .s3-h-r { margin-top: 14px; font-size: 52px; font-weight: 700; line-height: 1.24; color: #f5f1e8; }
+  .s3-sub-l { margin-top: 16px; font-size: 22px; line-height: 1.55; color: rgba(25,24,21,0.62); }
+  .s3-sub-r { margin-top: 16px; font-size: 22px; line-height: 1.55; color: rgba(245,241,232,0.72); }
+  .s3-cap-l { position: absolute; left: 100px; top: 956px; font-size: 15px; letter-spacing: 0.12em; color: rgba(25,24,21,0.52); }
+  .s3-cap-r { position: absolute; left: 1060px; top: 956px; font-size: 15px; letter-spacing: 0.12em; color: rgba(224,159,62,0.72); }
+  .hl-wrap { position: relative; display: inline-block; color: #f5be5b; }
+  .hl-bar {
+    position: absolute; left: 0; right: 0; bottom: -6px; height: 3px;
+    background: #d94f2a; transform-origin: 0 50%;
+  }
 
-  .s2-grid {
-    position: absolute; left: 108px; top: 196px; width: 1064px; height: 382px;
-    display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px;
+  /* ===== ACT 4：极简全屏金句与光点回环（10.8 - 14.0s · 纯黑静谧，无 gbar） ===== */
+  #sc4 {
+    background: #0a0b0d; color: #f5f1e8; z-index: 12;
+    opacity: 0;
   }
-  .w-card {
-    position: relative; background: #ffffff;
-    border: 1px solid rgba(15,17,21,0.06); border-radius: 22px;
-    box-shadow: 0 12px 32px rgba(15,17,21,0.055);
-    padding: 22px 26px; box-sizing: border-box; overflow: hidden;
+  #outroCanvas {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: block;
   }
-  .wc-label { font-size: 15px; font-weight: 600; color: #6b7078; }
-  #trendCanvas { display: block; width: 556px; height: 288px; margin-top: 12px; }
-  #compCanvas  { display: block; width: 392px; height: 288px; margin-top: 12px; }
-  .source-note {
-    position: absolute; left: 108px; top: 596px; font-size: 12px; line-height: 18px; color: #8c929c;
+  .s4-center {
+    position: absolute; left: 160px; top: 380px; width: 1600px; text-align: center;
   }
-
-  /* ===== Scene 3：暗场三点收束 Bento 卡片（8.2-12.0s） ===== */
-  #sc3Flood {
-    position: absolute; left: 640px; top: 360px; transform: translate(-50%,-50%);
-    background: #0a0a0c; z-index: 12;
+  .s4-quote {
+    font-size: 76px; font-weight: 400; line-height: 1.38;
+    letter-spacing: 0.06em; color: #f5f1e8; padding-left: 0.42em;
   }
-  #sc3 { z-index: 16; color: #f5f5f7; }
-  .s3-head { position: absolute; left: 108px; top: 142px; width: 1064px; }
-  .s3-eyebrow { font-size: 14px; font-weight: 600; letter-spacing: 0.14em; color: #2fd496; margin-bottom: 12px; }
-  .s3-h { font-size: 44px; font-weight: 700; letter-spacing: -0.02em; }
-
-  .s3-cards {
-    position: absolute; left: 108px; top: 278px; width: 1064px; height: 274px;
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px;
+  .s4-quote .warm { color: #e09f3e; }
+  .s4-sub {
+    margin-top: 34px; font-size: 24px; font-weight: 400;
+    letter-spacing: 0.14em; color: rgba(245, 241, 232, 0.56);
   }
-  .d-card {
-    background: #121317; border: 1px solid rgba(255,255,255,0.085);
-    border-radius: 20px; padding: 26px 26px; box-sizing: border-box;
-    display: flex; flex-direction: column; justify-content: space-between;
-  }
-  .dc-idx {
-    font-size: 13px; font-weight: 700; letter-spacing: 0.08em;
-    font-family: "SF Mono", "Cascadia Mono", "Consolas", "Segoe UI", sans-serif; color: #7c8cff;
-  }
-  .dc-title { margin-top: 16px; font-size: 24px; font-weight: 700; line-height: 1.35; }
-  .dc-body { margin-top: 12px; font-size: 16px; line-height: 1.6; color: rgba(245,245,247,0.58); }
-  .dc-tag {
-    align-self: flex-start; padding: 5px 12px; border-radius: 999px;
-    font-size: 12px; font-weight: 600; background: rgba(255,255,255,0.06);
-    color: rgba(245,245,247,0.78);
+  .s4-colophon {
+    position: absolute; left: 0; bottom: 78px; width: 1920px; text-align: center;
+    font-size: 15px; letter-spacing: 0.22em; color: rgba(245, 241, 232, 0.34);
   }
 </style>
 </head>
 <body>
 <div class="stage" id="stage">
 
-  <!-- Scene 1: 暗场开篇定调 -->
+  <!-- ACT 1: 宣纸社论不对称分栏 -->
   <div class="scene" id="sc1">
-    <div class="s1-body">
-      <div class="eyebrow" id="s1Eye">EXPLAINER TEMPLATE · 01</div>
-      <div class="mask-h"><div class="h-xl" id="s1H1">把复杂机制讲清，</div></div>
-      <div class="mask-h"><div class="h-xl" id="s1H2">不需要塞满一屏特效。</div></div>
-      <div class="s1-sub" id="s1Sub">
-        用明暗双极性划分段落节奏，每一幕只聚焦一个核心指标或核心结论。
-      </div>
-      <div class="s1-kpi" id="s1Kpi">
-        <div class="kpi-num">≤ 3</div>
-        <div class="kpi-desc">同一时刻屏幕信息点上限<br/>主视觉留白 ≥ 35%，观众一眼抓住重点</div>
+    <canvas id="paperGrain" width="1920" height="1080" data-reel-overlay></canvas>
+    <div class="s1-meta-l mono">EDITORIAL ESSAY · 01</div>
+    <div class="s1-meta-r mono">OPEN-CANVAS STORYTELLING</div>
+    <div class="s1-top-rule" id="s1TopRule"></div>
+
+    <div class="s1-left">
+      <div class="s1-line-mask"><div class="s1-h serif" id="s1H1">好讲解，</div></div>
+      <div class="s1-line-mask"><div class="s1-h serif" id="s1H2">从打破<span class="ink">幻灯片</span>开始。</div></div>
+      <div class="s1-lead" id="s1Lead">
+        放弃千篇一律的圆角白卡片与固定页眉，<br/>让整块画布成为观点自然生长的开放空间。
       </div>
     </div>
+
+    <div class="s1-vrule" id="s1VRule"></div>
+    <div class="s1-right" id="s1Right">
+      <div class="s1-idx mono">VISUAL THREAD / 贯穿母题</div>
+      <div class="s1-note serif">
+        一枚光点、一条地平线，从开篇起势一路演变为曲线、尺度与终场呼吸。
+      </div>
+      <div class="s1-foot-list mono">
+        01 · 宣纸社论与 1px 发丝线<br/>
+        02 · 开放画布无框数理曲线<br/>
+        03 · 50/50 极性尺度对抗<br/>
+        04 · 静谧留白金句闭环
+      </div>
+    </div>
+
+    <div class="s1-horizon" id="s1Horizon"></div>
+    <div class="s1-seed" id="s1Seed" data-reel-overlay></div>
+    <div class="s1-hcap mono" id="s1HCap">SEED 01 · 当同一枚视觉线索跨幕生长，观众才不会跳戏</div>
   </div>
 
-  <!-- Scene 2: 浅场核心趋势与对比 -->
+  <!-- ACT 2: 开放画布数理曲线 -->
   <div class="scene" id="sc2">
-    <div class="s2-head" id="s2Head">
-      <div class="s2-h">三阶段变化，比堆十行文字更直观。</div>
-      <div class="s2-sub">左侧看时间演进，右侧给关键倍率对照（示意数据）</div>
+    <canvas id="curveCanvas" width="1920" height="1080" data-reel-overlay></canvas>
+    <div class="s2-readout" id="s2Readout">
+      <div class="s2-kicker mono">OPEN-CANVAS CURVE · 02 / 脱离卡片束缚</div>
+      <div class="s2-big" id="s2Big">1.0<span class="unit">×</span></div>
+      <div class="s2-desc" id="s2Desc">曲线直接生长在开放地平线上，不装在圆角白盒子里</div>
     </div>
-    <div class="s2-grid">
-      <div class="w-card" id="wTrend">
-        <div class="wc-label">分阶段效率演进曲线（示意）</div>
-        <canvas id="trendCanvas" width="1112" height="576"></canvas>
-      </div>
-      <div class="w-card" id="wComp">
-        <div class="wc-label">核心指标对照（示意）</div>
-        <canvas id="compCanvas" width="784" height="576"></canvas>
-      </div>
-    </div>
-    <div class="source-note">口径说明：本页数据为模板演示示意，实际出片请替换为已核实来源</div>
+    <div class="s2-micro mono">示意模型曲线 · 非实测数据（可按 reel.cue 自动绑定口播）</div>
   </div>
 
-  <!-- Scene 3: 暗场三点结论卡 -->
-  <div id="sc3Flood"></div>
+  <!-- ACT 3: 50/50 极性硬分屏 + 突破尺度的物理巨碑 -->
   <div class="scene" id="sc3">
-    <div class="s3-head" id="s3Head">
-      <div class="s3-eyebrow">TAKEAWAYS · 总结收束</div>
-      <div class="s3-h">记住这三条，整片就稳了。</div>
+    <div class="s3-bg-l" data-reel-overlay></div>
+    <div class="s3-bg-r" data-reel-overlay></div>
+    <canvas id="scaleCanvasL" width="960" height="1080" data-reel-overlay></canvas>
+    <canvas id="scaleCanvasR" width="960" height="1080" data-reel-overlay></canvas>
+    <div class="s3-head-l" id="s3HeadL">
+      <div class="s3-tag-l mono">UNIFORM · 均匀平推</div>
+      <div class="s3-h-l serif">每幕一样高，观众记住零幕。</div>
+      <div class="s3-sub-l">把一切信息都塞进等宽卡片，所有重点瞬间被摊平。</div>
     </div>
-    <div class="s3-cards">
-      <div class="d-card" id="dc0">
-        <div>
-          <div class="dc-idx">01 / RHYTHM</div>
-          <div class="dc-title">暗深浅亮交替</div>
-          <div class="dc-body">用极性翻转替代花哨几何转场，自然建立章节停顿。</div>
-        </div>
-        <div class="dc-tag">#0A0A0C ↔ #F5F5F3</div>
-      </div>
-      <div class="d-card" id="dc1">
-        <div>
-          <div class="dc-idx" style="color:#e8a849;">02 / CLARITY</div>
-          <div class="dc-title">一幕一件事</div>
-          <div class="dc-body">把视觉重心留给曲线与数据卡，剔除扫描线与装饰噪音。</div>
-        </div>
-        <div class="dc-tag">基线裁切上浮</div>
-      </div>
-      <div class="d-card" id="dc2">
-        <div>
-          <div class="dc-idx" style="color:#2fd496;">03 / TIMELINE</div>
-          <div class="dc-title">时刻绑口播</div>
-          <div class="dc-body">画面锚点优先走 reel.cue(n, d)，改稿后重跑 TTS 自动对齐。</div>
-        </div>
-        <div class="dc-tag">100% Seekable</div>
-      </div>
+    <div class="s3-head-r" id="s3HeadR">
+      <div class="s3-tag-r mono">SCALE BREAKOUT · 尺度突破</div>
+      <div class="s3-h-r serif">让决定全局的那一根<span class="hl-wrap">冲出画框<span class="hl-bar" id="s3Hl"></span></span>。</div>
+      <div class="s3-sub-r">用物理高度差与极性反差建立记忆锚点，而非贴满药丸标签。</div>
     </div>
+    <div class="s3-cap-l mono">LINEAR STACK · 8 EQUAL SLABS</div>
+    <div class="s3-cap-r mono">POWER-LAW SPIKE · 1 DOMINANT MONOLITH</div>
+  </div>
+
+  <!-- ACT 4: 纯黑静谧金句终场 -->
+  <div class="scene" id="sc4">
+    <canvas id="outroCanvas" width="1920" height="1080" data-reel-overlay></canvas>
+    <div class="s4-center" id="s4Center">
+      <div class="s4-quote serif">少一点卡片框，多一点<span class="warm">空间与呼吸</span>。</div>
+      <div class="s4-sub" id="s4Sub">让每一幕构图，都长自内容本身的情绪与隐喻</div>
+    </div>
+    <div class="s4-colophon mono" id="s4Colo">HOWL · EDITORIAL EXPLAINER TEMPLATE · 1080P · 60FPS</div>
   </div>
 </div>
+
 <script>
 (function () {
   "use strict";
@@ -206,16 +296,10 @@
   function lerp(a, b, u) { return a + (b - a) * u; }
   function span(t, a, b) { return b > a ? clamp((t - a) / (b - a), 0, 1) : (t >= b ? 1 : 0); }
   function quintOut(u) { u = clamp(u, 0, 1); return 1 - Math.pow(1 - u, 5); }
-  function quartInOut(u) { u = clamp(u, 0, 1); return u < 0.5 ? 8*u*u*u*u : 1 - Math.pow(-2*u+2, 4)/2; }
-  function springOut(u) {
-    u = clamp(u, 0, 1); if (u <= 0) return 0; if (u >= 1) return 1;
-    var w = 9.0, z = 0.82, wd = w * Math.sqrt(1 - z*z);
-    var r = 1 - Math.exp(-z*w*u)*(Math.cos(wd*u)+(z*w/wd)*Math.sin(wd*u));
-    var e = 1 - Math.exp(-z*w)*(Math.cos(wd)+(z*w/wd)*Math.sin(wd));
-    return r / e;
-  }
+  function expoOut(u) { u = clamp(u, 0, 1); return u >= 1 ? 1 : 1 - Math.pow(2, -10 * u); }
+  function quartInOut(u) { u = clamp(u, 0, 1); return u < 0.5 ? 8 * u * u * u * u : 1 - Math.pow(-2 * u + 2, 4) / 2; }
 
-  /* 兜底 cue：有 sidecar timeline.json 时自动切到 reel.cue(n, d) */
+  /* 有 sidecar timeline.json 时自动切到 reel.cue(n, d)，无配音时走兜底拍点 */
   function cueOr(R, lineNo, offset, fallbackSec) {
     if (R && typeof R.line === "function" && R.line(lineNo)) {
       return R.cue(lineNo, offset || 0);
@@ -223,151 +307,293 @@
     return fallbackSec;
   }
 
-  var TREND = [0.18, 0.21, 0.20, 0.24, 0.28, 0.34, 0.42, 0.48, 0.57, 0.68, 0.76, 0.85, 0.90];
-  var BARS = [
-    { name: "优化后方案", val: 88, text: "88%", color: "#0fa968" },
-    { name: "行业平均",   val: 52, text: "52%", color: "#181a1f" },
-    { name: "旧流程基线", val: 26, text: "26%", color: "#c9cdd4" }
-  ];
-
-  var tCtx = document.getElementById("trendCanvas").getContext("2d");
-  var cCtx = document.getElementById("compCanvas").getContext("2d");
-
-  function drawTrend(p) {
-    var W = 556, H = 288;
-    tCtx.save(); tCtx.setTransform(2,0,0,2,0,0); tCtx.clearRect(0,0,W,H);
-    var x0 = 20, x1 = W - 26, yTop = 22, yBot = H - 40, plotW = x1 - x0, plotH = yBot - yTop;
-
-    /* 三阶段淡底色柱 */
-    var segs = [
-      { label: "冷启动", rgb: "124,140,255", col: "#5b6be0" },
-      { label: "爬坡期", rgb: "232,168,73",  col: "#c9831e" },
-      { label: "稳态期", rgb: "15,169,104",  col: "#0fa968" }
-    ];
-    for (var s = 0; s < 3; s++) {
-      var en = span(p, s/3 - 0.04, s/3 + 0.12);
-      if (en <= 0) continue;
-      var sx = x0 + (s / 3) * plotW, sw = plotW / 3;
-      var gr = tCtx.createLinearGradient(0, yTop, 0, yBot);
-      gr.addColorStop(0, "rgba(" + segs[s].rgb + "," + (0.04 * en).toFixed(4) + ")");
-      gr.addColorStop(1, "rgba(" + segs[s].rgb + "," + (0.18 * en).toFixed(4) + ")");
-      tCtx.fillStyle = gr; tCtx.fillRect(sx, yTop, sw, plotH);
-      tCtx.fillStyle = segs[s].col;
-      tCtx.font = '600 13px "PingFang SC", "Microsoft YaHei UI", sans-serif';
-      tCtx.fillText(segs[s].label, sx + 10, H - 12);
+  /* 固定种子 PRNG：离线生成一次确定性宣纸微纹，100% SHA-256 稳定 */
+  function mulberry32(seed) {
+    return function () {
+      var t = (seed += 0x6D2B79F5);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  (function bakePaperGrain() {
+    var tile = document.createElement("canvas");
+    tile.width = 256; tile.height = 256;
+    var tc = tile.getContext("2d");
+    var img = tc.createImageData(256, 256);
+    var rnd = mulberry32(202605);
+    for (var i = 0; i < img.data.length; i += 4) {
+      var v = rnd() > 0.5 ? 36 : 244;
+      img.data[i] = v; img.data[i + 1] = v - 4; img.data[i + 2] = v - 10;
+      img.data[i + 3] = Math.floor(rnd() * 16);
     }
+    tc.putImageData(img, 0, 0);
+    var pg = document.getElementById("paperGrain").getContext("2d");
+    var pat = pg.createPattern(tile, "repeat");
+    pg.fillStyle = pat;
+    pg.fillRect(0, 0, 1920, 1080);
+  })();
 
-    /* 折线绘制 */
-    if (p > 0.01) {
-      tCtx.save();
-      tCtx.beginPath(); tCtx.rect(x0 - 2, yTop - 8, plotW * p + 4, plotH + 16); tCtx.clip();
-      tCtx.beginPath();
-      for (var i = 0; i < TREND.length; i++) {
-        var px = lerp(x0, x1, i / (TREND.length - 1));
-        var py = lerp(yBot - 8, yTop + 12, TREND[i]);
-        if (i === 0) tCtx.moveTo(px, py); else tCtx.lineTo(px, py);
-      }
-      tCtx.strokeStyle = "#111214"; tCtx.lineWidth = 3; tCtx.lineJoin = "round"; tCtx.lineCap = "round";
-      tCtx.stroke();
-      tCtx.restore();
+  /* 开放画布平滑复利跃迁曲线（纯函数连续解析，零折线拐角，精准对齐右端刻度） */
+  var FLAT_BARS = [0.22, 0.25, 0.23, 0.26, 0.24, 0.27, 0.25, 0.24];
+  var TAIL_BARS = [0.06, 0.05, 0.08, 0.06, 0.07, 0.09, 0.11, 0.96];
 
-      var pos = p * (TREND.length - 1), i0 = Math.floor(pos), i1 = Math.min(TREND.length - 1, i0 + 1);
-      var hx = x0 + plotW * p, hy = lerp(yBot - 8, yTop + 12, lerp(TREND[i0], TREND[i1], pos - i0));
-      tCtx.fillStyle = "#0fa968";
-      tCtx.beginPath(); tCtx.arc(hx, hy, 5.5, 0, Math.PI * 2); tCtx.fill();
-    }
-    tCtx.restore();
+  var curveCtx = document.getElementById("curveCanvas").getContext("2d");
+  var scaleCtxL = document.getElementById("scaleCanvasL").getContext("2d");
+  var scaleCtxR = document.getElementById("scaleCanvasR").getContext("2d");
+  var outroCtx = document.getElementById("outroCanvas").getContext("2d");
+
+  function sampleCurve(p) {
+    var u = clamp(p, 0, 1);
+    var ease = Math.pow(u, 1.95);
+    return {
+      x: u,
+      y: 0.04 + 0.90 * ease,
+      m: 1.0 + 11.8 * ease
+    };
   }
 
-  function drawComp(p) {
-    var W = 392, H = 288;
-    cCtx.save(); cCtx.setTransform(2,0,0,2,0,0); cCtx.clearRect(0,0,W,H);
-    for (var i = 0; i < BARS.length; i++) {
-      var b = BARS[i], bu = quintOut(span(p, i * 0.14, 0.68 + i * 0.14));
-      var y = 44 + i * 82;
-      cCtx.fillStyle = "#3f434a"; cCtx.textAlign = "left";
-      cCtx.font = '600 16px "PingFang SC", "Microsoft YaHei UI", sans-serif';
-      cCtx.fillText(b.name, 4, y);
-      cCtx.fillStyle = "#111214"; cCtx.textAlign = "right";
-      cCtx.font = '700 20px "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif';
-      cCtx.fillText(Math.round(b.val * bu) + "%", W - 4, y);
+  function drawOpenCurve(axisP, lineP) {
+    var ctx = curveCtx;
+    ctx.clearRect(0, 0, 1920, 1080);
+    var x0 = 140, x1 = 1780, yBase = 860, yTop = 210;
+    var plotW = x1 - x0, plotH = yBase - yTop;
 
-      cCtx.fillStyle = "#ecece8";
-      cCtx.beginPath(); cCtx.roundRect(4, y + 14, W - 8, 15, 8); cCtx.fill();
-      var fw = (b.val / 100) * (W - 8) * bu;
-      if (fw > 2) {
-        cCtx.fillStyle = b.color;
-        cCtx.beginPath(); cCtx.roundRect(4, y + 14, fw, 15, 8); cCtx.fill();
+    /* 细腻粉笔水平参考线 */
+    ctx.strokeStyle = "rgba(243, 239, 230, " + (0.07 * axisP).toFixed(4) + ")";
+    ctx.lineWidth = 1;
+    for (var g = 1; g <= 4; g++) {
+      var gy = yBase - (g / 4) * plotH;
+      ctx.beginPath(); ctx.moveTo(x0, gy); ctx.lineTo(x0 + plotW * axisP, gy); ctx.stroke();
+    }
+
+    /* 主地平线（承接 Act 1 的地平线） */
+    ctx.strokeStyle = "rgba(243, 239, 230, 0.34)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x0, yBase); ctx.lineTo(x0 + plotW * axisP, yBase); ctx.stroke();
+
+    /* 底部刻度 */
+    var ticks = ["起势", "积累", "转折", "放大", "复利跃迁"];
+    ctx.fillStyle = "rgba(243, 239, 230, " + (0.48 * axisP).toFixed(4) + ")";
+    ctx.font = '500 18px "SF Mono", "Consolas", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+    ctx.textAlign = "center";
+    for (var k = 0; k < ticks.length; k++) {
+      var tx = x0 + (k / (ticks.length - 1)) * plotW;
+      ctx.beginPath(); ctx.moveTo(tx, yBase); ctx.lineTo(tx, yBase + 9 * axisP); ctx.stroke();
+      ctx.fillText(ticks[k], tx, yBase + 36);
+    }
+
+    if (lineP <= 0.002) return 1.0;
+
+    var cur = sampleCurve(lineP);
+    var curX = x0 + cur.x * plotW;
+    var curY = yBase - cur.y * plotH;
+
+    /* 开放画布无框渐变面积填充 */
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0 - 4, yTop - 40, (curX - x0) + 8, plotH + 60);
+    ctx.clip();
+
+    ctx.beginPath();
+    ctx.moveTo(x0, yBase);
+    for (var s = 0; s <= 64; s++) {
+      var pt = sampleCurve(s / 64);
+      ctx.lineTo(x0 + pt.x * plotW, yBase - pt.y * plotH);
+    }
+    ctx.lineTo(x1, yBase);
+    ctx.closePath();
+    var grad = ctx.createLinearGradient(0, yTop, 0, yBase);
+    grad.addColorStop(0, "rgba(224, 159, 62, 0.30)");
+    grad.addColorStop(0.6, "rgba(217, 79, 42, 0.10)");
+    grad.addColorStop(1, "rgba(217, 79, 42, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    /* 主曲线（双通道：柔和外晕 + 锐利亮芯） */
+    ctx.beginPath();
+    for (var j = 0; j <= 64; j++) {
+      var p2 = sampleCurve(j / 64);
+      var px = x0 + p2.x * plotW, py = yBase - p2.y * plotH;
+      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = "rgba(224, 159, 62, 0.24)";
+    ctx.lineWidth = 10; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.strokeStyle = "#e09f3e";
+    ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.restore();
+
+    /* 贯穿种子光点作为曲线领航点 */
+    ctx.strokeStyle = "rgba(224, 159, 62, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath(); ctx.moveTo(curX, curY); ctx.lineTo(curX, yBase); ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "rgba(217, 79, 42, 0.26)";
+    ctx.beginPath(); ctx.arc(curX, curY, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#d94f2a";
+    ctx.beginPath(); ctx.arc(curX, curY, 8.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff5e4";
+    ctx.beginPath(); ctx.arc(curX, curY, 3, 0, Math.PI * 2); ctx.fill();
+
+    return cur.m;
+  }
+
+  function drawSplitScales(pL, pR) {
+    /* 左侧：暖纸上 8 根平庸等高柱 */
+    var cl = scaleCtxL;
+    cl.clearRect(0, 0, 960, 1080);
+    var baseY = 930, maxH = 540, startX = 100, step = 96, barW = 54;
+    cl.strokeStyle = "rgba(25, 24, 21, 0.22)";
+    cl.lineWidth = 1.5;
+    cl.beginPath(); cl.moveTo(100, baseY); cl.lineTo(860, baseY); cl.stroke();
+    for (var i = 0; i < FLAT_BARS.length; i++) {
+      var u = quintOut(span(pL, i * 0.05, 0.55 + i * 0.05));
+      var bh = FLAT_BARS[i] * maxH * u;
+      cl.fillStyle = "#9c9484";
+      cl.fillRect(startX + i * step, baseY - bh, barW, bh);
+    }
+
+    /* 右侧：深黑上 7 根极矮基石 + 第 8 根冲破视觉天花板的巨碑 */
+    var cr = scaleCtxR;
+    cr.clearRect(0, 0, 960, 1080);
+    cr.strokeStyle = "rgba(245, 241, 232, 0.22)";
+    cr.lineWidth = 1.5;
+    cr.beginPath(); cr.moveTo(100, baseY); cr.lineTo(860, baseY); cr.stroke();
+    for (var j = 0; j < TAIL_BARS.length; j++) {
+      var isHero = j === TAIL_BARS.length - 1;
+      var ju = isHero
+        ? expoOut(span(pR, 0.24, 0.96))
+        : quintOut(span(pR, j * 0.04, 0.44 + j * 0.04));
+      var rh = isHero ? 640 * ju : TAIL_BARS[j] * maxH * ju;
+      var rx = startX + j * step;
+      if (isHero) {
+        var g = cr.createLinearGradient(0, baseY - rh, 0, baseY);
+        g.addColorStop(0, "#f5be5b");
+        g.addColorStop(0.5, "#d94f2a");
+        g.addColorStop(1, "rgba(217, 79, 42, 0.42)");
+        cr.fillStyle = g;
+        cr.fillRect(rx - 8, baseY - rh, barW + 16, rh);
+        if (ju > 0.1) {
+          var sx = rx + barW / 2, sy = baseY - rh, sc = clamp(ju * 1.6, 0, 1);
+          cr.fillStyle = "rgba(217, 79, 42, 0.28)";
+          cr.beginPath(); cr.arc(sx, sy, 18 * sc, 0, Math.PI * 2); cr.fill();
+          cr.fillStyle = "#d94f2a";
+          cr.beginPath(); cr.arc(sx, sy, 8.5 * sc, 0, Math.PI * 2); cr.fill();
+          cr.fillStyle = "#fff5e4";
+          cr.beginPath(); cr.arc(sx, sy, 3.2 * sc, 0, Math.PI * 2); cr.fill();
+        }
+      } else {
+        cr.fillStyle = "rgba(245, 241, 232, 0.24)";
+        cr.fillRect(rx, baseY - rh, barW, rh);
       }
     }
-    cCtx.restore();
+  }
+
+  function drawOutro(p) {
+    var ctx = outroCtx;
+    ctx.clearRect(0, 0, 1920, 1080);
+    var cx = 960, cy = 468;
+    /* 贯穿种子光点回到中央并柔和展开成光环 */
+    var r = lerp(12, 340, quintOut(p));
+    var ringA = lerp(0.55, 0.18, p);
+    ctx.strokeStyle = "rgba(224, 159, 62, " + ringA.toFixed(4) + ")";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+
+    /* 顶部微小种子光点呼应 Act 1 */
+    var dotY = cy - r;
+    ctx.fillStyle = "rgba(217, 79, 42, 0.30)";
+    ctx.beginPath(); ctx.arc(cx, dotY, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#d94f2a";
+    ctx.beginPath(); ctx.arc(cx, dotY, 4.5, 0, Math.PI * 2); ctx.fill();
   }
 
   var stage = document.getElementById("stage");
   var sc1 = document.getElementById("sc1");
   var sc2 = document.getElementById("sc2");
   var sc3 = document.getElementById("sc3");
-  var sc3Flood = document.getElementById("sc3Flood");
+  var sc4 = document.getElementById("sc4");
 
   window.reelDraw = function (t) {
     var R = (typeof reel !== "undefined" && reel) ? reel : null;
-    var T_S2 = cueOr(R, 3, 0, 3.80);
-    var T_S3 = cueOr(R, 6, 0, 8.20);
+    var T2 = cueOr(R, 3, 0, 3.40);
+    var T3 = cueOr(R, 6, 0, 7.40);
+    var T4 = cueOr(R, 9, 0, 10.80);
 
-    /* 动态切字幕色，保证暗/浅场景下 sidecar 字幕始终高对比 */
-    var inLight = t >= (T_S2 + 0.25) && t < (T_S3 + 0.30);
-    stage.style.setProperty("--reel-caption-fg", inLight ? "#111214" : "#f5f5f7");
+    /* 动态适配 sidecar 字幕色 */
+    var darkBg = t >= (T2 + 0.20);
+    stage.style.setProperty("--reel-caption-fg", darkBg ? "#f5f1e8" : "#161513");
 
-    /* ----- Scene 1（第 0 拍首行 t=0 即干净就位，无露边裁切；次行/卡片顺接上浮） ----- */
-    var u2 = quintOut(span(t, 0.14, 0.78));
-    var uSub = quintOut(span(t, 0.36, 0.96));
-    var uKpi = springOut(span(t, 0.65, 1.38));
-    document.getElementById("s1Eye").style.opacity = "1";
+    /* ===== ACT 1（t=0 首行干净到位，发丝线与次行顺接展开） ===== */
+    var s1H2u = quintOut(span(t, 0.14, 0.80));
+    var s1Leadu = quintOut(span(t, 0.36, 1.04));
+    var s1RuleU = quintOut(span(t, 0.08, 0.90));
+    var s1RightU = quintOut(span(t, 0.44, 1.18));
+    var seedTravel = quartInOut(span(t, 0.50, 2.90));
+    document.getElementById("s1TopRule").style.transform = "scaleX(" + lerp(0.18, 1, s1RuleU).toFixed(4) + ")";
+    document.getElementById("s1VRule").style.transform = "scaleY(" + s1RuleU.toFixed(4) + ")";
     document.getElementById("s1H1").style.transform = "translate3d(0,0%,0)";
-    document.getElementById("s1H2").style.transform = "translate3d(0," + lerp(115, 0, u2).toFixed(2) + "%,0)";
-    document.getElementById("s1H2").style.opacity = clamp(span(t, 0.14, 0.38), 0, 1).toFixed(4);
-    document.getElementById("s1Sub").style.opacity = clamp(uSub, 0, 1).toFixed(4);
-    document.getElementById("s1Kpi").style.opacity = clamp(span(t, 0.65, 1.05), 0, 1).toFixed(4);
-    document.getElementById("s1Kpi").style.transform = "translate3d(0," + lerp(22, 0, uKpi).toFixed(2) + "px,0)";
+    document.getElementById("s1H2").style.transform = "translate3d(0," + lerp(108, 0, s1H2u).toFixed(2) + "%,0)";
+    document.getElementById("s1H2").style.opacity = clamp(span(t, 0.14, 0.42), 0, 1).toFixed(4);
+    document.getElementById("s1Lead").style.opacity = s1Leadu.toFixed(4);
+    document.getElementById("s1Lead").style.transform = "translate3d(0," + lerp(16, 0, s1Leadu).toFixed(2) + "px,0)";
+    document.getElementById("s1Right").style.opacity = s1RightU.toFixed(4);
+    document.getElementById("s1Right").style.transform = "translate3d(0," + lerp(18, 0, s1RightU).toFixed(2) + "px,0)";
+    document.getElementById("s1Horizon").style.transform = "scaleX(" + lerp(0.12, 1, quintOut(span(t, 0, 0.85))).toFixed(4) + ")";
+    document.getElementById("s1Seed").style.left = lerp(120, 480, seedTravel).toFixed(2) + "px";
+    document.getElementById("s1HCap").style.opacity = clamp(span(t, 0.50, 1.10), 0, 1).toFixed(4);
 
-    /* ----- Scene 2（垂幕翻白，完全覆盖后隐藏 sc1 并清空 clip-path） ----- */
-    var wipe = quartInOut(span(t, T_S2, T_S2 + 0.54));
-    sc1.style.opacity = wipe >= 0.999 ? "0" : "1";
-    sc2.style.clipPath = wipe >= 0.999 ? "none" : "inset(" + ((1 - wipe) * 100).toFixed(3) + "% 0 0 0)";
-    if (wipe > 0.001) {
-      var l2 = t - (T_S2 + 0.24);
-      var hIn = quintOut(span(l2, 0, 0.55));
-      document.getElementById("s2Head").style.opacity = clamp(hIn, 0, 1).toFixed(4);
-      document.getElementById("s2Head").style.transform = "translate3d(0," + lerp(18, 0, hIn).toFixed(2) + "px,0)";
-      var c1 = springOut(span(l2, 0.08, 0.72)), c2 = springOut(span(l2, 0.22, 0.86));
-      document.getElementById("wTrend").style.transform = "translate3d(0," + lerp(24, 0, c1).toFixed(2) + "px,0)";
-      document.getElementById("wComp").style.transform  = "translate3d(0," + lerp(24, 0, c2).toFixed(2) + "px,0)";
-      drawTrend(quintOut(span(l2, 0.30, 2.35)));
-      drawComp(quintOut(span(l2, 0.60, 2.45)));
+    /* ===== ACT 2（右→左横扫切入深黑板开放画布，完全覆盖后隐藏 sc1） ===== */
+    var w2 = quartInOut(span(t, T2, T2 + 0.52));
+    sc1.style.opacity = w2 >= 0.999 ? "0" : "1";
+    sc2.style.clipPath = w2 >= 0.999 ? "none" : "inset(0 0 0 " + ((1 - w2) * 100).toFixed(3) + "%)";
+    if (w2 > 0.001) {
+      var l2 = t - (T2 + 0.18);
+      var axisP = quintOut(span(l2, 0, 0.56));
+      var lineP = quintOut(span(l2, 0.20, 2.75));
+      var mult = drawOpenCurve(axisP, lineP);
+      document.getElementById("s2Big").innerHTML = mult.toFixed(1) + '<span class="unit">×</span>';
+      var rIn = quintOut(span(l2, 0.06, 0.62));
+      document.getElementById("s2Readout").style.opacity = rIn.toFixed(4);
+      document.getElementById("s2Readout").style.transform = "translate3d(0," + lerp(22, 0, rIn).toFixed(2) + "px,0)";
     }
 
-    /* ----- Scene 3（胶囊铺屏转暗，完全覆盖后隐藏 sc2） ----- */
-    var f3 = quartInOut(span(t, T_S3, T_S3 + 0.58));
-    sc2.style.opacity = f3 >= 0.999 ? "0" : (wipe > 0.001 ? "1" : "0");
-    if (f3 <= 0.001) {
-      sc3Flood.style.opacity = "0"; sc3Flood.style.width = "0px"; sc3Flood.style.height = "0px";
-      sc3.style.opacity = "0";
-    } else {
-      sc3Flood.style.opacity = "1";
-      sc3Flood.style.width = lerp(180, 1560, f3).toFixed(2) + "px";
-      sc3Flood.style.height = lerp(64, 1020, f3).toFixed(2) + "px";
-      sc3Flood.style.borderRadius = lerp(32, 0, span(f3, 0.55, 1.0)).toFixed(2) + "px";
+    /* ===== ACT 3（下→上硬幕切入 50/50 极性尺度对抗） ===== */
+    var w3 = quartInOut(span(t, T3, T3 + 0.50));
+    sc2.style.opacity = w3 >= 0.999 ? "0" : (w2 > 0.001 ? "1" : "0");
+    sc3.style.clipPath = w3 >= 0.999 ? "none" : "inset(" + ((1 - w3) * 100).toFixed(3) + "% 0 0 0)";
+    if (w3 > 0.001) {
+      var l3 = t - (T3 + 0.22);
+      var pL = span(l3, 0.06, 1.35);
+      var pR = span(l3, 0.24, 2.05);
+      drawSplitScales(pL, pR);
+      var hL = quintOut(span(l3, 0, 0.55));
+      var hR = quintOut(span(l3, 0.16, 0.72));
+      document.getElementById("s3HeadL").style.opacity = hL.toFixed(4);
+      document.getElementById("s3HeadL").style.transform = "translate3d(0," + lerp(18, 0, hL).toFixed(2) + "px,0)";
+      document.getElementById("s3HeadR").style.opacity = hR.toFixed(4);
+      document.getElementById("s3HeadR").style.transform = "translate3d(0," + lerp(18, 0, hR).toFixed(2) + "px,0)";
+      var hlU = quintOut(span(l3, 1.25, 1.88));
+      document.getElementById("s3Hl").style.transform = "scaleX(" + hlU.toFixed(4) + ")";
+    }
 
-      var l3 = t - (T_S3 + 0.42);
-      sc3.style.opacity = clamp(span(l3, 0, 0.30), 0, 1).toFixed(4);
-      var sh = quintOut(span(l3, 0, 0.55));
-      document.getElementById("s3Head").style.transform = "translate3d(0," + lerp(20, 0, sh).toFixed(2) + "px,0)";
-      for (var i = 0; i < 3; i++) {
-        var el = document.getElementById("dc" + i);
-        var du = springOut(span(l3, 0.14 + i * 0.14, 0.82 + i * 0.14));
-        el.style.opacity = clamp(span(l3, 0.12 + i * 0.14, 0.42 + i * 0.14), 0, 1).toFixed(4);
-        el.style.transform = "translate3d(0," + lerp(28, 0, du).toFixed(2) + "px,0)";
-      }
+    /* ===== ACT 4（静谧融黑 + 光点回环金句收尾） ===== */
+    var f4 = quartInOut(span(t, T4, T4 + 0.55));
+    sc3.style.opacity = f4 >= 0.999 ? "0" : (w3 > 0.001 ? "1" : "0");
+    sc4.style.opacity = f4.toFixed(4);
+    if (f4 > 0.001) {
+      var l4 = t - (T4 + 0.18);
+      var ringP = span(l4, 0, 1.55);
+      drawOutro(ringP);
+      var qIn = quintOut(span(l4, 0.14, 0.95));
+      var subIn = quintOut(span(l4, 0.45, 1.15));
+      var colIn = quintOut(span(l4, 0.72, 1.35));
+      document.getElementById("s4Center").style.opacity = qIn.toFixed(4);
+      document.getElementById("s4Center").style.transform = "translate3d(0," + lerp(20, 0, qIn).toFixed(2) + "px,0)";
+      document.getElementById("s4Sub").style.opacity = subIn.toFixed(4);
+      document.getElementById("s4Colo").style.opacity = colIn.toFixed(4);
     }
   };
 

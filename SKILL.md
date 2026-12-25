@@ -23,7 +23,7 @@ description: "把可 seek(t) 的 HTML/CSS/JS/SVG 变成 MP4：当前模型自己
 
 | 视频类型 | 加载片型手册 | 定位与典型特征 |
 |---|---|---|
-| **1. 科普 / 讲解片** | [prompt/profiles/explainer.md](prompt/profiles/explainer.md) | 事实调研与口径核查、口吻确认、图解与数据叙事优先、常配口播与 `gbar.json` |
+| **1. 科普 / 深度观点 / 励志叙事片** | [prompt/profiles/explainer.md](prompt/profiles/explainer.md) | 视觉美学四选一（杂志社论 / 连续数理画布 / 电影感意象排版 / 高定数据简报）、贯穿意象 + 物理隐喻、反圆角卡片 PPT 化；`gbar.json` 仅长章节科普按需开启（随笔/励志/短片默认关） |
 | **2. 功能演示 / 产品实操片** | [prompt/profiles/product-demo.md](prompt/profiles/product-demo.md) | 完整真机工作台 + 真实交互流（双击编辑、弹窗、提交、分析），目标让人**看清产品怎么用**；稳健驻留 + 轻配乐/口播/静音，默认关 `gbar.json` |
 | **3. 商业快剪发布片** | [prompt/profiles/launch-reel.md](prompt/profiles/launch-reel.md) | Apple / WorkBuddy 风格高燃强律动：`120–130 BPM` 干净纯器乐小节卡点、`1.2–2.6s` 快切、`2×–3×` 极端微距 UI 高光切片 + 巨字标语与极性翻面，**绝不演完整操作说明书** |
 | **4. 概念创意片** | [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md) | 纯视觉隐喻、抽象几何、光影与品牌愿景世界观表达，不受现有界面束缚，默认关 `gbar.json` |
@@ -78,7 +78,7 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
    - 若本片有配音/口播，同时读 [prompt/voiceover.md](prompt/voiceover.md)（**有口播就还不能画**）。
    - 需要现代极简产品/发布/科普视觉基线时，优先参考 [presets/README.md](presets/README.md)（`presets/modern-launch/` 令牌、缓动与全片/封面模板）与 [mechanics/INDEX.md](mechanics/INDEX.md) 顶部 11 个现代首选机制；配色由你定，合用就沿用。
 4. **前期筹备与时间轴锁定**：
-   - 科普讲解片：按 [prompt/profiles/explainer.md](prompt/profiles/explainer.md) 完成调研、大纲、分点资料与口径核查。
+   - 科普/观点/励志片：按 [prompt/profiles/explainer.md](prompt/profiles/explainer.md) 完成调研、视觉美学四选一、贯穿意象与物理隐喻规划、分幕版式去重与口径核查。
    - 功能演示片：按 [prompt/profiles/product-demo.md](prompt/profiles/product-demo.md) 对齐真实界面源码/截图、核心操作流与驻留拍点写进 `brief.md`。
    - 商业快剪片：按 [prompt/profiles/launch-reel.md](prompt/profiles/launch-reel.md) 锁定 `120–128 BPM` 强律动拍表、高光卖点与微距切片切镜表写进 `brief.md`。
    - 概念创意片：按 [prompt/profiles/concept-creative.md](prompt/profiles/concept-creative.md) 对齐核心意象、情绪弧线、关键金句与拍点表写进 `brief.md`。
