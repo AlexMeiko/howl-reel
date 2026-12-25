@@ -8,6 +8,18 @@
 
 ---
 
+## 10 行工具避坑速查卡（直接按表写，无需通读 `tools/` 与 `runtime/` 源码）
+
+1. **自动注入**：`panel.mjs`、`pack-preview.mjs`、`capture.mjs` 会自动把 `seek.js`、`kit.js`、同目录 `.srt` / `gbar.json` / `beats.json` 注入页面——HTML 里**不要**手写 `<script src>` 外链它们。
+2. **`REEL.probeAt`**：在 `window.REEL` 里写好各幕到位与转场关键秒数数组，`--probe`、`--check-determinism`、`--from-mp4 --probe-from` 全部自动复用，无需手工拼接长串 `--at`。
+3. **`layout-audit.mjs` 安全区**：有口播/底部进度条默认 `y[140, 944]`；无口播/无 `gbar` 的宣传、演示、快剪、概念片一律传 **`--no-gbar --strict`**（安全区 `y[48, 1032]`，垂直居中极简留白自动放行）。
+4. **`data-reel-overlay`**：仅加在纯装饰背景光晕、全屏转场遮罩、或独立光标层上（跳过重叠与 bbox 统计）；**切勿给正文标题或业务卡片加它来绕过重叠检测**。
+5. **`--check-determinism` 抖动分诊**：若仅有个别帧出现 `maxChannelDelta <= 2`（2/255，Chromium 软件光栅化对大面积 CSS `radial-gradient` / `box-shadow` 的 1–2 LSB 抖动），工具会自动标 `jitterOnly: true` 并作为视觉确定性通过，**切勿原地反复死磕**；只有 `maxChannelDelta > 2` 才是真逻辑/状态 bug。
+6. **`REEL.flushRepaint: true`**：仅在复杂圆角 DOM 页面遇到正倒序 `maxChannelDelta > 2` 脏矩形残留时开启（正常页面不必默认全开）。
+7. **禁止通读工具源码**：`capture.mjs`、`layout-audit.mjs`、`panel.mjs`、`pack-preview.mjs`、`beats.mjs` 的 CLI 均已在 `SKILL.md` 速查区给出完整用法，直接调用即可；写页面前最多参考 1 份视觉基准模板（如 [template-adaptive.html](../presets/modern-launch/template-adaptive.html)）。
+
+---
+
 ## 骨架
 
 宽高、时长、帧率写在 `window.REEL`；画面只放进 `.stage`。底色是占位，按题材换掉。**开工前须与用户确认画幅比例、分辨率与帧率**：横屏默认 **`1920×1080`（1080P）**、默认推荐 **`fps: 60`**（且支持 `?fps=` / `capture.mjs --fps` 覆盖，画内仅在业务本身展示帧率指标时才动态读取 `window.REEL.fps`）。

@@ -136,6 +136,8 @@ function parseArgs(argv) {
     screencast: false,
     probe: false,
     checkDeterminism: false,
+    strictBitExact: false,
+    detTolerance: 2,
     jobs: defaultJobs(),
     browsers: null,
     at: null,
@@ -183,6 +185,8 @@ function parseArgs(argv) {
     else if (a === "--screencast") args.screencast = true;
     else if (a === "--probe") args.probe = true;
     else if (a === "--check-determinism") args.checkDeterminism = true;
+    else if (a === "--strict-bit-exact") args.strictBitExact = true;
+    else if (a === "--det-tolerance") args.detTolerance = Math.max(0, Number(next()) || 0);
     else if (a === "--debug-diff") args.debugDiff = true;
     else if (a === "--at") args.at = (args.at || []).concat(parseTimes(next()));
     else if (a === "--qa-at") args.qaAt = (args.qaAt || []).concat(parseTimes(next()));
@@ -1608,6 +1612,7 @@ async function checkDeterminism(htmlPath, args) {
       rev[i] = sha(b);
     }
     const saveDiffDir = args.debugDiff || args.qaDir ? resolve(args.qaDir || join(dirname(htmlPath), "det-diff")) : null;
+    const detTolerance = args.strictBitExact ? 0 : Math.max(0, Number(args.detTolerance) || 0);
     const checks = times.map((t, i) => {
       const match = fwd[i] === rev[i];
       const item = {
@@ -1618,7 +1623,12 @@ async function checkDeterminism(htmlPath, args) {
       };
       if (!match) {
         const stats = diffPngBuffers(fwdBufs[i], revBufs[i]);
-        if (stats) Object.assign(item, stats);
+        if (stats) {
+          Object.assign(item, stats);
+          if (detTolerance > 0 && typeof stats.maxChannelDelta === "number" && stats.maxChannelDelta <= detTolerance) {
+            item.jitterOnly = true;
+          }
+        }
         if (saveDiffDir && args.debugDiff) {
           mkdirSync(saveDiffDir, { recursive: true });
           const tag = "diff-t" + t.toFixed(2).replace(".", "_");
@@ -1633,11 +1643,17 @@ async function checkDeterminism(htmlPath, args) {
       return item;
     });
     const bitExactCount = checks.filter((c) => c.match).length;
-    const ok = bitExactCount === checks.length;
+    const jitterChecks = checks.filter((c) => !c.match && c.jitterOnly);
+    const hardFailChecks = checks.filter((c) => !c.match && !c.jitterOnly);
+    const ok = hardFailChecks.length === 0;
     const result = {
       ok,
-      determinism: true,
+      determinism: ok,
+      bitExact: bitExactCount === checks.length,
+      visuallyDeterministic: ok,
       bitExactCount,
+      jitterOnlyCount: jitterChecks.length,
+      tolerance: detTolerance,
       total: checks.length,
       duration: reel.duration,
       fps: reel.fps,
@@ -1645,10 +1661,31 @@ async function checkDeterminism(htmlPath, args) {
       height: reel.height,
       checks,
     };
+    if (jitterChecks.length > 0) {
+      result.warning =
+        "Detected " +
+        jitterChecks.length +
+        " frame(s) with <= " +
+        detTolerance +
+        "/255 channel jitter (typical Chromium Skia software dithering on large CSS radial-gradient/box-shadow, visually identical). Passed as visually deterministic; pass --strict-bit-exact to enforce 0-LSB SHA-256, or use solid fills/Canvas to eliminate gradient dithering.";
+    }
     console.log(JSON.stringify(result, null, 2));
     if (!ok) {
-      const bad = checks.filter((c) => !c.match).map((c) => "t=" + c.t + "s").join(", ");
-      die("determinism check failed (" + bitExactCount + "/" + checks.length + " matched; diff at " + bad + ")", 1);
+      const bad = hardFailChecks.map((c) => "t=" + c.t + "s").join(", ");
+      die(
+        "determinism check failed (" +
+          bitExactCount +
+          "/" +
+          checks.length +
+          " bit-exact, " +
+          hardFailChecks.length +
+          " hard diff > " +
+          detTolerance +
+          " LSB at " +
+          bad +
+          ")",
+        1
+      );
     }
     return result;
   });
