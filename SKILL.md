@@ -187,7 +187,7 @@ node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --probe-from
 6. 不要把技能目录（含 `examples/`、`mechanics/`）、`scratch/` 当输出路径。产物写 `$PWD/reel-out/`。
 
 样例只抄契约：[examples/contract.html](examples/contract.html)。不要抄它的样子。
-成品样片参考（打开 `panel.mjs` 预览面板即可在下拉框直接播放）：`examples/howl-all-mechanics.html`（全部 27 套动效总览）、`examples/hesper-product-demo.html`（功能演示实操样片，配 `hesper-product-demo.sfx.json`）、`examples/hesper-concept-l3.html` 与 `examples/howl-concept-l3.html`（概念创意片）。
+成品样片参考（打开 `panel.mjs` 预览面板即可在下拉框直接播放）：`examples/hesper-launch-reel.html`（130 BPM 商业快剪发布片，配洁净纯器乐 BGM 与 `beats.json`）、`examples/howl-all-mechanics.html`（全部 27 套动效总览）、`examples/hesper-product-demo.html`（功能演示实操样片）、`examples/hesper-concept-l3.html` 与 `examples/howl-concept-l3.html`（概念创意片）。
 现代成片视觉与模板预置：[presets/README.md](presets/README.md)（含 `modern-launch` 设计令牌、缓动库、产品发布/科普/自适应/L3 概念/全览模板与 16:9 / 3:4 封面模板）。
 
 **某种运动不知道怎么写才 seekable**：[mechanics/INDEX.md](mechanics/INDEX.md) 有 27 个可精确 seek 的特效参考实现（优先看前 11 个现代视频首选机制；后 16 个传统/特定题材机制按需选用）。
@@ -210,6 +210,10 @@ node <技能目录>/tools/capture.mjs --from-mp4 reel-out/scene.mp4 --probe-from
 | 不是实测的数要标明 | 示意、预测、口径不明写出来，不要装成已核实的数 |
 | 数值到终点文案已是结束态 | 不要 100% 还写 LOADING |
 | 末帧是结束态，不是闪回第 0 帧 | 去 infinite，补 both/forwards |
+| **审美自审①：内容容器无空壳** | 极简留白与全屏快闪大字完全允许；但一旦画了窗口/图表/卡片/面板等具体容器，内部必须填满实质内容与层次，严禁大框里 60%+ 空白或仅放占位符 |
+| **审美自审②：主体饱满无孤岛** | 除刻意极简起落版与全屏快闪大字外，主镜头须有饱满构图与周边裁切语境，拒绝零碎小组件悬在 70%+ 单调虚空正中 |
+| **审美自审③：图字分离无压字** | 巨字标语与清晰主体绝不直接重叠打架（必须分栏或底层强暗化隔离），严禁靠 `data-reel-overlay` 蒙混过重叠审计 |
+| **审美自审④：构图与底色有节奏** | 全片避免 80%+ 镜头重复同一套居中构图 + 易出环形色带的暗径向渐变，按情绪穿插至少 2–3 种版式或明暗反差 |
 
 同一 `t` 截两次应一样。改 HTML，不要手调 PNG。
 

@@ -19,6 +19,7 @@
     --font-mono: "SF Mono", "Cascadia Mono", "Consolas", "Noto Sans Mono", "Liberation Mono", monospace;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
     background: var(--bg); color: var(--fg);
@@ -199,11 +200,13 @@
     <button class="btn btn-icon" id="btnRestart" title="回到开头 (R)">↺</button>
     <div class="time-readout" id="timeReadout">00:00.00 <span>/ 00:00.00</span></div>
     <input class="scrubber" id="scrubber" type="range" min="0" max="1" step="0.001" value="0" aria-label="时间轴进度" />
+    <button class="btn" id="btnAudio" hidden title="静音/开启配乐 (M)">🔊 BGM</button>
     <button class="btn" id="btnSpeed" title="切换倍速">1.0×</button>
     <button class="btn btn-active hide-sm" id="btnLoop" title="循环播放">循环</button>
     <span class="meta-pill" id="metaPill">1920×1080 · 60fps</span>
     <button class="btn btn-icon hide-sm" id="btnFs" title="全屏 (F)">⛶</button>
   </footer>
+  <audio id="bgmAudio" preload="auto" style="display:none"></audio>
 </div>
 
 <script>
@@ -214,6 +217,7 @@
     {
       group: "★ 实战样片（Examples）",
       items: [
+        { path: "examples/hesper-launch-reel.html", label: "Hesper 商业快剪发布片 · 130 BPM 洁净纯器乐卡点（1080P · 27.7s · 带声）", audio: "examples/hesper-launch-reel.mp3", beats: "examples/hesper-launch-reel.beats.json", bpm: 130 },
         { path: "examples/howl-all-mechanics.html", label: "啸月 · Howl · 全部 27 套动效 60fps 快剪全览（22.3s）" },
         { path: "examples/hesper-product-demo.html", label: "Hesper 功能演示样片 · 五引擎工作台与实操流（1080P · 38s）" },
         { path: "examples/hesper-concept-l3.html",  label: "Hesper 概念创意片 · 纯黑 #000000 星海（1080P · 20s）" },
@@ -298,6 +302,8 @@
   var btnPrev = document.getElementById("btnPrev");
   var btnNext = document.getElementById("btnNext");
   var btnSpeed = document.getElementById("btnSpeed");
+  var btnAudio = document.getElementById("btnAudio");
+  var bgmAudio = document.getElementById("bgmAudio");
   var btnLoop = document.getElementById("btnLoop");
   var btnFs = document.getElementById("btnFs");
   var btnSource = document.getElementById("btnSource");
@@ -317,8 +323,53 @@
     dragging: false,
     lastRaf: 0,
     loadToken: 0,
-    runtimePromise: null
+    runtimePromise: null,
+    hasAudio: false,
+    audioMuted: false,
+    audioBlocked: false,
+    bpm: 0
   };
+
+  function updateAudioUi() {
+    btnAudio.hidden = !state.hasAudio;
+    if (!state.hasAudio) return;
+    if (state.audioBlocked && !state.audioMuted) {
+      btnAudio.textContent = "🔇 点此开声";
+      btnAudio.classList.remove("btn-active");
+    } else if (state.audioMuted) {
+      btnAudio.textContent = "🔇 静音";
+      btnAudio.classList.remove("btn-active");
+    } else {
+      btnAudio.textContent = "🔊 BGM";
+      btnAudio.classList.add("btn-active");
+    }
+  }
+
+  function syncAudio(forceSeek) {
+    if (!state.hasAudio || !bgmAudio) return;
+    bgmAudio.muted = state.audioMuted;
+    bgmAudio.playbackRate = SPEEDS[state.speedIdx];
+    if (forceSeek || Math.abs((bgmAudio.currentTime || 0) - state.t) > 0.14) {
+      try { bgmAudio.currentTime = Math.max(0, state.t); } catch (_) {}
+    }
+    if (state.playing && !state.dragging && !state.audioMuted) {
+      if (bgmAudio.paused) {
+        var p = bgmAudio.play();
+        if (p && typeof p.then === "function") {
+          p.then(function () {
+            if (state.audioBlocked) { state.audioBlocked = false; updateAudioUi(); }
+          }).catch(function () {
+            state.audioBlocked = true;
+            updateAudioUi();
+          });
+        }
+      }
+    } else {
+      if (!bgmAudio.paused) {
+        try { bgmAudio.pause(); } catch (_) {}
+      }
+    }
+  }
 
   function fmtTime(sec) {
     sec = Math.max(0, Number(sec) || 0);
@@ -351,7 +402,7 @@
       scrubber.value = (dur > 0 ? Math.min(1, Math.max(0, state.t / dur)) : 0).toFixed(4);
     }
     btnPlay.textContent = state.playing ? "暂停" : "播放";
-    metaPill.textContent = state.reel.width + "×" + state.reel.height + " · " + state.reel.fps + "fps";
+    metaPill.textContent = state.reel.width + "×" + state.reel.height + " · " + state.reel.fps + "fps" + (state.bpm ? (" · " + state.bpm + " BPM") : "");
   }
 
   function seekTo(t) {
@@ -395,9 +446,21 @@
 
   function loadScene(path, pushUrl) {
     if (!ALLOWED[path]) path = FLAT_ITEMS[0].path;
+    var item = ALLOWED[path];
     state.path = path;
     state.ready = false;
     state.t = 0;
+    state.hasAudio = Boolean(item && item.audio);
+    state.audioBlocked = false;
+    state.bpm = (item && item.bpm) ? item.bpm : 0;
+    try { bgmAudio.pause(); } catch (_) {}
+    if (state.hasAudio) {
+      bgmAudio.src = "./" + encodePathSegments(item.audio);
+      bgmAudio.load();
+    } else {
+      bgmAudio.removeAttribute("src");
+    }
+    updateAudioUi();
     var token = ++state.loadToken;
     sel.value = path;
     btnSource.href = "https://github.com/AlexMeiko/howl-reel/blob/main/" + encodePathSegments(path);
@@ -410,17 +473,28 @@
     }
     setStatus("正在加载 " + path + " ...", false);
 
+    var beatsPromise = (item && item.beats)
+      ? fetch("./" + encodePathSegments(item.beats)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      : Promise.resolve(null);
+
     Promise.all([
       loadRuntimeOnce(),
       fetch("./" + encodePathSegments(path)).then(function (r) {
         if (!r.ok) throw new Error("加载场景失败 (" + r.status + "): " + path);
         return r.text();
-      })
+      }),
+      beatsPromise
     ]).then(function (res) {
       if (token !== state.loadToken) return;
       var rt = res[0];
       var html = res[1];
-      var injectedTag = "<script>\n" + rt.seek + "\n" + rt.kit + "\n<\/script>\n";
+      var beatsData = res[2];
+      var sidecar = "";
+      if (beatsData) {
+        if (beatsData.bpm > 0) state.bpm = Math.round(beatsData.bpm);
+        sidecar = "window.REEL = window.REEL || {};\nwindow.REEL.beats = " + JSON.stringify(beatsData).replace(/<\//g, "<\\/") + ";\n";
+      }
+      var injectedTag = "<script>\n" + sidecar + rt.seek + "\n" + rt.kit + "\n<\/script>\n";
       var fullHtml = /<\/body>/i.test(html)
         ? html.replace(/<\/body>/i, function () { return injectedTag + "</body>"; })
         : (html + injectedTag);
@@ -450,16 +524,38 @@
     layoutStage();
     setStatus("", false);
     seekTo(0);
+    syncAudio(true);
   });
 
   function tick(now) {
     if (state.ready && state.playing && !state.dragging) {
-      var dt = Math.min(0.1, Math.max(0, (now - state.lastRaf) / 1000)) * SPEEDS[state.speedIdx];
       var dur = state.reel.duration || 1;
-      var nextT = state.t + dt;
-      if (nextT >= dur) {
-        if (state.loop) nextT = nextT % dur;
-        else { nextT = dur; state.playing = false; }
+      var nextT;
+      if (state.hasAudio && !state.audioMuted && !state.audioBlocked && !bgmAudio.paused && bgmAudio.readyState >= 2) {
+        nextT = bgmAudio.currentTime;
+        if (nextT >= dur - 0.015 || bgmAudio.ended) {
+          if (state.loop) {
+            nextT = 0;
+            try { bgmAudio.currentTime = 0; bgmAudio.play(); } catch (_) {}
+          } else {
+            nextT = dur;
+            state.playing = false;
+            try { bgmAudio.pause(); } catch (_) {}
+          }
+        }
+      } else {
+        var dt = Math.min(0.1, Math.max(0, (now - state.lastRaf) / 1000)) * SPEEDS[state.speedIdx];
+        nextT = state.t + dt;
+        if (nextT >= dur) {
+          if (state.loop) {
+            nextT = nextT % dur;
+            syncAudio(true);
+          } else {
+            nextT = dur;
+            state.playing = false;
+            syncAudio(false);
+          }
+        }
       }
       seekTo(nextT);
     }
@@ -473,8 +569,11 @@
     if (!state.ready) return;
     if (!state.playing && state.t >= (state.reel.duration || 1) - 0.02) state.t = 0;
     state.playing = !state.playing;
+    if (state.playing && state.audioBlocked) state.audioBlocked = false;
     state.lastRaf = performance.now();
     updateHud();
+    updateAudioUi();
+    syncAudio(true);
   });
   btnRestart.addEventListener("click", function () {
     if (!state.ready) return;
@@ -482,6 +581,18 @@
     state.playing = state.reel.duration > 1.05;
     state.lastRaf = performance.now();
     seekTo(0);
+    syncAudio(true);
+  });
+  btnAudio.addEventListener("click", function () {
+    if (!state.hasAudio) return;
+    if (state.audioBlocked) {
+      state.audioBlocked = false;
+      state.audioMuted = false;
+    } else {
+      state.audioMuted = !state.audioMuted;
+    }
+    updateAudioUi();
+    syncAudio(true);
   });
   function stepScene(delta) {
     var idx = FLAT_ITEMS.findIndex(function (x) { return x.path === state.path; });
@@ -493,6 +604,7 @@
   btnSpeed.addEventListener("click", function () {
     state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
     btnSpeed.textContent = SPEEDS[state.speedIdx].toFixed(1) + "×";
+    syncAudio(false);
   });
   btnLoop.addEventListener("click", function () {
     state.loop = !state.loop;
@@ -507,20 +619,21 @@
     }
   });
 
-  scrubber.addEventListener("pointerdown", function () { state.dragging = true; });
+  scrubber.addEventListener("pointerdown", function () { state.dragging = true; syncAudio(false); });
   scrubber.addEventListener("input", function () {
     seekTo(Number(scrubber.value) * (state.reel.duration || 1));
   });
   window.addEventListener("pointerup", function () {
-    if (state.dragging) { state.dragging = false; state.lastRaf = performance.now(); }
+    if (state.dragging) { state.dragging = false; state.lastRaf = performance.now(); syncAudio(true); }
   });
   window.addEventListener("resize", layoutStage);
   window.addEventListener("keydown", function (e) {
     if (e.target && (e.target.tagName === "SELECT" || e.target.tagName === "INPUT")) return;
     if (e.code === "Space") { e.preventDefault(); btnPlay.click(); }
     else if (e.key === "r" || e.key === "R") { btnRestart.click(); }
-    else if (e.key === "ArrowLeft") { state.playing = false; seekTo(state.t - 0.5); }
-    else if (e.key === "ArrowRight") { state.playing = false; seekTo(state.t + 0.5); }
+    else if (e.key === "m" || e.key === "M") { btnAudio.click(); }
+    else if (e.key === "ArrowLeft") { state.playing = false; seekTo(state.t - 0.5); syncAudio(true); }
+    else if (e.key === "ArrowRight") { state.playing = false; seekTo(state.t + 0.5); syncAudio(true); }
     else if (e.key === "[") { stepScene(-1); }
     else if (e.key === "]") { stepScene(1); }
     else if (e.key === "f" || e.key === "F") { btnFs.click(); }

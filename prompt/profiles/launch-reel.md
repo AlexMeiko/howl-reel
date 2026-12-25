@@ -66,4 +66,4 @@
 
 - **视觉体系**：[../../presets/modern-launch/tokens.css](../../presets/modern-launch/tokens.css) + [../../presets/modern-launch/motion.js](../../presets/modern-launch/motion.js)。
 - **高频机制**：`标题裁切揭示`、`极性匹配转场`、`鼠标点击变焦`、`3D透视分层`、`前后对比滑块`、`Bento数据看板`、`指标图表切换`、`几何品牌演绎`。
-- **参考样片**：[../../examples/howl-all-mechanics.html](../../examples/howl-all-mechanics.html)、[../../presets/modern-launch/template-adaptive.html](../../presets/modern-launch/template-adaptive.html)。
+- **参考样片**：[../../examples/hesper-launch-reel.html](../../examples/hesper-launch-reel.html)（130 BPM 商业快剪 + 洁净纯器乐四段式小节卡点标杆）、[../../examples/howl-all-mechanics.html](../../examples/howl-all-mechanics.html)、[../../presets/modern-launch/template-adaptive.html](../../presets/modern-launch/template-adaptive.html)。
