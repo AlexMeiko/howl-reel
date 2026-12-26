@@ -762,16 +762,31 @@
 
   function loop(now) {
     if (state.ready && state.playing && !state.dragging) {
-      const dt = Math.min(0.1, Math.max(0, (now - state.last) / 1000)) * SPEEDS[state.speedIdx];
-      let next = state.t + dt;
-      let looped = false;
-      if (next >= state.duration) {
-        if (state.loop) { next = next % state.duration; looped = true; }
-        else { next = state.duration; state.playing = false; }
+      const audioDriving = state.hasAudio && !state.muted && !state.audioBlocked && !bgmAudio.paused && !bgmAudio.ended && bgmAudio.readyState >= 2;
+      if (audioDriving) {
+        let next = Math.max(0, bgmAudio.currentTime - state.audioOffset);
+        if (next >= state.duration - 0.015) {
+          if (state.loop) {
+            next = 0;
+            try { bgmAudio.currentTime = Math.max(0, state.audioOffset); bgmAudio.play(); } catch {}
+          } else {
+            next = state.duration;
+            state.playing = false;
+            try { bgmAudio.pause(); } catch {}
+          }
+        }
+        seek(next);
+      } else {
+        const dt = Math.min(0.1, Math.max(0, (now - state.last) / 1000)) * SPEEDS[state.speedIdx];
+        let next = state.t + dt;
+        let looped = false;
+        if (next >= state.duration) {
+          if (state.loop) { next = next % state.duration; looped = true; }
+          else { next = state.duration; state.playing = false; }
+        }
+        seek(next);
+        if (looped || !state.playing) syncAudio(true);
       }
-      seek(next);
-      if (looped || !state.playing) syncAudio(true);
-      else syncAudio(false);
     }
     state.last = now;
     requestAnimationFrame(loop);
