@@ -172,7 +172,7 @@ window.REEL = { duration: 22, fps: 60, width: 1920, height: 1080, offset: 52.1 }
 - **计数/进度条/游标**：必须在 `reelDraw(t)` 里用**同一次**插值更新，禁止 CSS `scaleX` 一条、JS 数字另一条。
 - **场景内读数**：进度 %、状态文案、计数从同一个变量派生。不要用 `t / REEL.duration` 当分母——最后一帧是 `(帧数-1)/fps`，会永远停在 99%。写字面量结束时刻：`var prog = clamp(t / T_END, 0, 1)`（`t >= T_END` 就满格）。
 - **运镜**：`.stage` 内一层 `.world` 做 `transform`，不要改 width/height。
-- **幕布转场无缝处理**：`clip-path: inset(...)` 到达终点（`>= 0.999`）时设为 `"none"` 并把被盖住的旧场景 `opacity` 置 `0`，消除 Chromium 顶部 1px 次像素缝与残影。
+- **幕布转场无缝处理 & 非活跃幕零副作用剪枝（流畅 60fps 预览）**：`clip-path: inset(...)` 到达终点（`>= 0.999`）时设为 `"none"` 并把被盖住的旧场景 `opacity` 置 `0`，消除 Chromium 顶部 1px 次像素缝与残影。多幕长片在 `reelDraw(t)` 中，凡当前时刻完全不可见的场景，将容器置 **`visibility: hidden`** 并直接跳过该幕内部 DOM/Canvas 计算（切勿用 `display: none` 以免破坏 `getBoundingClientRect()` 或重置 CSS 动画），可确保画面逐像素一致的同时让浏览器每帧只光栅化当前活跃的 1–2 幕，消除重型页面实时预览掉帧。
 - **结构**：看起来在卡片/窗口里的内容，必须是该容器的 DOM 子节点，不要在 `.stage` 上绝对定位叠上去。
 - `reelDraw` 里可用（kit 注入后存在）：`reel.span(t,t0,t1)`、`reel.lerp`、`reel.clamp`、`reel.easeOut` / `reel.easeInOut`、`reel.captionAt(t)`。
 - 复杂运动（拖尾、余辉、扫描、排名插值、粒子轨迹、转场遮罩）的 seekable 写法见 [../mechanics/INDEX.md](../mechanics/INDEX.md)。
