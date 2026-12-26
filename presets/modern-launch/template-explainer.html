@@ -4,7 +4,7 @@
   画幅：原生 1920×1080 · 60fps · 14.0s（有配音时把 duration 改成 timeline.json 的 duration）
   核心示范：
     1. 彻底告别「圆角 Bento 卡片 + 固定左上角页眉 + 底部进度条」的 SaaS PPT 套壳；
-    2. 贯穿意象（Visual Thread）：一枚朱砂/赭石光点与水平地平线跨 4 幕 Match-Cut 连续演化并首尾呼应；
+    2. 视觉连续性靠统一的发丝线、字阶与极性节奏建立，不硬塞观众看不懂的孤立装饰圆点或光环；
     3. 4 幕 4 种截然不同的空间构图：宣纸社论不对称分栏 → 开放画布无框数理曲线 → 50/50 极性尺度对抗 → 纯黑静谧金句终场；
     4. 完整兼容 reel.cue(n, d) 与无配音兜底时间轴，100% Pure f(t) 确定性，原生无 gbar（通过 layout-audit --no-gbar --strict）。
 -->
@@ -105,15 +105,10 @@
     margin-top: 44px; padding-top: 24px; border-top: 1px solid rgba(22, 21, 19, 0.18);
     font-size: 18px; line-height: 2.05; color: rgba(22, 21, 19, 0.76);
   }
-  /* 贯穿地平线 + 朱砂光点 */
+  /* 底部发丝基准线 */
   .s1-horizon {
     position: absolute; left: 120px; top: 820px; width: 1680px; height: 1px;
     background: rgba(22, 21, 19, 0.24); transform-origin: 0 50%;
-  }
-  .s1-seed {
-    position: absolute; left: 120px; top: 820px; width: 22px; height: 22px;
-    margin-left: -11px; margin-top: -11px; border-radius: 50%;
-    background: #d94f2a; box-shadow: 0 0 0 10px rgba(217, 79, 42, 0.14);
   }
   .s1-hcap {
     position: absolute; left: 120px; top: 848px;
@@ -183,16 +178,17 @@
     background: #d94f2a; transform-origin: 0 50%;
   }
 
-  /* ===== ACT 4：极简全屏金句与光点回环（10.8 - 14.0s · 纯黑静谧，无 gbar） ===== */
+  /* ===== ACT 4：极简全屏金句收尾（10.8 - 14.0s · 纯黑静谧，无 gbar、无多余装饰点） ===== */
   #sc4 {
     background: #0a0b0d; color: #f5f1e8; z-index: 12;
     opacity: 0;
   }
-  #outroCanvas {
-    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: block;
+  .s4-rule {
+    position: absolute; left: 880px; top: 326px; width: 160px; height: 2px;
+    background: #e09f3e; transform-origin: 50% 50%;
   }
   .s4-center {
-    position: absolute; left: 160px; top: 380px; width: 1600px; text-align: center;
+    position: absolute; left: 160px; top: 386px; width: 1600px; text-align: center;
   }
   .s4-quote {
     font-size: 76px; font-weight: 400; line-height: 1.38;
@@ -229,21 +225,20 @@
 
     <div class="s1-vrule" id="s1VRule"></div>
     <div class="s1-right" id="s1Right">
-      <div class="s1-idx mono">VISUAL THREAD / 贯穿母题</div>
+      <div class="s1-idx mono">VISUAL RHYTHM / 视觉语法</div>
       <div class="s1-note serif">
-        一枚光点、一条地平线，从开篇起势一路演变为曲线、尺度与终场呼吸。
+        用统一的字阶、发丝线与极性节奏串起全片，每一幕构图随内容自然生长。
       </div>
       <div class="s1-foot-list mono">
         01 · 宣纸社论与 1px 发丝线<br/>
         02 · 开放画布无框数理曲线<br/>
         03 · 50/50 极性尺度对抗<br/>
-        04 · 静谧留白金句闭环
+        04 · 纯净留白金句收尾
       </div>
     </div>
 
     <div class="s1-horizon" id="s1Horizon"></div>
-    <div class="s1-seed" id="s1Seed" data-reel-overlay></div>
-    <div class="s1-hcap mono" id="s1HCap">SEED 01 · 当同一枚视觉线索跨幕生长，观众才不会跳戏</div>
+    <div class="s1-hcap mono" id="s1HCap">01 · 留白、1px 发丝线与明暗极性构成整片统一的视觉骨架</div>
   </div>
 
   <!-- ACT 2: 开放画布数理曲线 -->
@@ -279,7 +274,7 @@
 
   <!-- ACT 4: 纯黑静谧金句终场 -->
   <div class="scene" id="sc4">
-    <canvas id="outroCanvas" width="1920" height="1080" data-reel-overlay></canvas>
+    <div class="s4-rule" id="s4Rule"></div>
     <div class="s4-center" id="s4Center">
       <div class="s4-quote serif">少一点卡片框，多一点<span class="warm">空间与呼吸</span>。</div>
       <div class="s4-sub" id="s4Sub">让每一幕构图，都长自内容本身的情绪与隐喻</div>
@@ -341,7 +336,6 @@
   var curveCtx = document.getElementById("curveCanvas").getContext("2d");
   var scaleCtxL = document.getElementById("scaleCanvasL").getContext("2d");
   var scaleCtxR = document.getElementById("scaleCanvasR").getContext("2d");
-  var outroCtx = document.getElementById("outroCanvas").getContext("2d");
 
   function sampleCurve(p) {
     var u = clamp(p, 0, 1);
@@ -423,19 +417,17 @@
     ctx.lineWidth = 3.5; ctx.stroke();
     ctx.restore();
 
-    /* 贯穿种子光点作为曲线领航点 */
+    /* 曲线当前数据端点游标 */
     ctx.strokeStyle = "rgba(224, 159, 62, 0.28)";
     ctx.lineWidth = 1;
     ctx.setLineDash([5, 6]);
     ctx.beginPath(); ctx.moveTo(curX, curY); ctx.lineTo(curX, yBase); ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.fillStyle = "rgba(217, 79, 42, 0.26)";
-    ctx.beginPath(); ctx.arc(curX, curY, 18, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#d94f2a";
-    ctx.beginPath(); ctx.arc(curX, curY, 8.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#e09f3e";
+    ctx.beginPath(); ctx.arc(curX, curY, 6, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#fff5e4";
-    ctx.beginPath(); ctx.arc(curX, curY, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(curX, curY, 2.4, 0, Math.PI * 2); ctx.fill();
 
     return cur.m;
   }
@@ -475,39 +467,11 @@
         g.addColorStop(1, "rgba(217, 79, 42, 0.42)");
         cr.fillStyle = g;
         cr.fillRect(rx - 8, baseY - rh, barW + 16, rh);
-        if (ju > 0.1) {
-          var sx = rx + barW / 2, sy = baseY - rh, sc = clamp(ju * 1.6, 0, 1);
-          cr.fillStyle = "rgba(217, 79, 42, 0.28)";
-          cr.beginPath(); cr.arc(sx, sy, 18 * sc, 0, Math.PI * 2); cr.fill();
-          cr.fillStyle = "#d94f2a";
-          cr.beginPath(); cr.arc(sx, sy, 8.5 * sc, 0, Math.PI * 2); cr.fill();
-          cr.fillStyle = "#fff5e4";
-          cr.beginPath(); cr.arc(sx, sy, 3.2 * sc, 0, Math.PI * 2); cr.fill();
-        }
       } else {
         cr.fillStyle = "rgba(245, 241, 232, 0.24)";
         cr.fillRect(rx, baseY - rh, barW, rh);
       }
     }
-  }
-
-  function drawOutro(p) {
-    var ctx = outroCtx;
-    ctx.clearRect(0, 0, 1920, 1080);
-    var cx = 960, cy = 468;
-    /* 贯穿种子光点回到中央并柔和展开成光环 */
-    var r = lerp(12, 340, quintOut(p));
-    var ringA = lerp(0.55, 0.18, p);
-    ctx.strokeStyle = "rgba(224, 159, 62, " + ringA.toFixed(4) + ")";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-
-    /* 顶部微小种子光点呼应 Act 1 */
-    var dotY = cy - r;
-    ctx.fillStyle = "rgba(217, 79, 42, 0.30)";
-    ctx.beginPath(); ctx.arc(cx, dotY, 12, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#d94f2a";
-    ctx.beginPath(); ctx.arc(cx, dotY, 4.5, 0, Math.PI * 2); ctx.fill();
   }
 
   var stage = document.getElementById("stage");
@@ -531,7 +495,6 @@
     var s1Leadu = quintOut(span(t, 0.36, 1.04));
     var s1RuleU = quintOut(span(t, 0.08, 0.90));
     var s1RightU = quintOut(span(t, 0.44, 1.18));
-    var seedTravel = quartInOut(span(t, 0.50, 2.90));
     document.getElementById("s1TopRule").style.transform = "scaleX(" + lerp(0.18, 1, s1RuleU).toFixed(4) + ")";
     document.getElementById("s1VRule").style.transform = "scaleY(" + s1RuleU.toFixed(4) + ")";
     document.getElementById("s1H1").style.transform = "translate3d(0,0%,0)";
@@ -542,7 +505,6 @@
     document.getElementById("s1Right").style.opacity = s1RightU.toFixed(4);
     document.getElementById("s1Right").style.transform = "translate3d(0," + lerp(18, 0, s1RightU).toFixed(2) + "px,0)";
     document.getElementById("s1Horizon").style.transform = "scaleX(" + lerp(0.12, 1, quintOut(span(t, 0, 0.85))).toFixed(4) + ")";
-    document.getElementById("s1Seed").style.left = lerp(120, 480, seedTravel).toFixed(2) + "px";
     document.getElementById("s1HCap").style.opacity = clamp(span(t, 0.50, 1.10), 0, 1).toFixed(4);
 
     /* ===== ACT 2（右→左横扫切入深黑板开放画布，完全覆盖后隐藏 sc1） ===== */
@@ -579,17 +541,18 @@
       document.getElementById("s3Hl").style.transform = "scaleX(" + hlU.toFixed(4) + ")";
     }
 
-    /* ===== ACT 4（静谧融黑 + 光点回环金句收尾） ===== */
+    /* ===== ACT 4（纯黑静谧金句收尾 + 细金短横线） ===== */
     var f4 = quartInOut(span(t, T4, T4 + 0.55));
     sc3.style.opacity = f4 >= 0.999 ? "0" : (w3 > 0.001 ? "1" : "0");
     sc4.style.opacity = f4.toFixed(4);
     if (f4 > 0.001) {
       var l4 = t - (T4 + 0.18);
-      var ringP = span(l4, 0, 1.55);
-      drawOutro(ringP);
+      var ruleU = quintOut(span(l4, 0, 0.72));
       var qIn = quintOut(span(l4, 0.14, 0.95));
       var subIn = quintOut(span(l4, 0.45, 1.15));
       var colIn = quintOut(span(l4, 0.72, 1.35));
+      document.getElementById("s4Rule").style.transform = "scaleX(" + ruleU.toFixed(4) + ")";
+      document.getElementById("s4Rule").style.opacity = clamp(span(l4, 0, 0.35), 0, 1).toFixed(4);
       document.getElementById("s4Center").style.opacity = qIn.toFixed(4);
       document.getElementById("s4Center").style.transform = "translate3d(0," + lerp(20, 0, qIn).toFixed(2) + "px,0)";
       document.getElementById("s4Sub").style.opacity = subIn.toFixed(4);
