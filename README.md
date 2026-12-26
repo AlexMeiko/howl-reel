@@ -9,30 +9,45 @@
 ## 它做什么
 
 - **输入**：一段能按 `t` 精确 seek 的网页（HTML/CSS/JS/SVG）。
-- **输出**：MP4，可带配音、字幕、全片进度条。
+- **输出**：1080P 60fps MP4，支持**外置纯器乐 BGM 鼓点/小节自动分析与落点卡拍**、口播配音对齐、字幕与按需底部进度条。
 - **谁在干活**：调用本技能的主模型自己写页面、自己截帧、自己看抽帧、自己改。控制面板只预览磁盘上的场景和导出进度，不调用模型。
 
 ## 样片与预置展示（Examples & Presets）
 
-点击下方任意缩略图即可在 **GitHub Pages 在线 60fps 实时播放器**直接观看（支持拖动时间轴、切倍速与全屏，无需本地安装）；也支持克隆后运行一条命令在本地预览：
+点击下方任意封面即可在 **GitHub Pages 在线 60fps 实时播放器**直接观看（**首推示例支持带声同步播放鼓点卡拍**，并支持拖动时间轴、切倍速与全屏，无需本地安装）；也支持克隆后运行一条命令在本地预览：
 
 ```bash
 node tools/panel.mjs --dir presets --port 8766
 ```
 
-### 实战样片与核心模板（点击封面直接在线播放）
+### ★ 首推示例：Hesper 商业快剪发布片（130 BPM 鼓点卡拍 · 带声在线播放）
+
+<p>
+  <a href="https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-launch-reel.html">
+    <img src="docs/previews/hesper-launch-reel.jpg" alt="Hesper 130 BPM 商业快剪发布片（鼓点卡拍）" width="100%" />
+  </a>
+</p>
+
+**▶ [带声在线播放：hesper-launch-reel.html（默认首屏即播）](https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-launch-reel.html)** · [源码](examples/hesper-launch-reel.html) · [节拍数据 `beats.json`](examples/hesper-launch-reel.beats.json) · 原生 `1920×1080 · 60fps · 27.7s`
+
+> **🎵 现已内置 BGM 鼓点分析与精准卡拍能力**：
+> - `tools/beats.mjs` 自动解析外置纯器乐 BGM 的 **BPM、小节重拍、底鼓/军鼓瞬态与副歌 Drop**，输出 `beats.json` 并由运行时自动注入 `reel.bar()` / `reel.beat()` / `reel.drop()` / `reel.hitDecay(t, "kick")` / `reel.energy(t)` 纯函数接口；
+> - 商业快剪手册内置**四段式小节母带裁切**（Intro → Drop #1 → Drop #2 → 抽鼓尾奏）与 **Impact-on-Beat 落点卡拍**规范，所有切镜、极性翻面、微距缩放与重击均踩在真实鼓点上，且保持 100% 确定性 `f(t)`；
+> - 在线播放器、本地热重载面板（`panel.mjs`）及单文件离线预览页（`preview.html`）均支持**带声 60fps 实时审卡点**，确认后再经 `mux.mjs --bgm` 无损混流导出 MP4。
+
+### 更多实战样片（点击封面直接在线播放）
 
 <table>
   <tr>
     <td width="50%">
-      <a href="https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-launch-reel.html"><img src="docs/previews/hesper-launch-reel.jpg" alt="Hesper 130 BPM 商业快剪发布片" /></a><br/>
-      <strong><a href="https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-launch-reel.html">▶ 带声在线播放：hesper-launch-reel.html</a></strong>（<a href="examples/hesper-launch-reel.html">源码</a>）<br/>
-      商业快剪发布片标杆 · 130 BPM 洁净纯器乐四段式小节卡点 + 2.4× 微距 UI 切片 + 极性快闪 · 原生 <code>1920×1080 · 60fps · 27.7s</code>
-    </td>
-    <td width="50%">
       <a href="https://alexmeiko.github.io/howl-reel/?scene=examples/howl-all-mechanics.html"><img src="docs/previews/howl-all-mechanics.jpg" alt="啸月 Howl 27 套动效全览" /></a><br/>
       <strong><a href="https://alexmeiko.github.io/howl-reel/?scene=examples/howl-all-mechanics.html">▶ 在线播放：howl-all-mechanics.html</a></strong>（<a href="examples/howl-all-mechanics.html">源码</a>）<br/>
       全部 27 套精炼可 Seek 动效 60fps 混合快剪总览（4×2×2 + 4×1×2 + 1×3 三联）· <code>1280×720</code>（<code>--scale 1.5</code> 直出 1080P）· <code>22.3s</code>
+    </td>
+    <td width="50%">
+      <a href="https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-product-demo.html"><img src="docs/previews/hesper-product-demo.jpg" alt="Hesper 功能演示样片" /></a><br/>
+      <strong><a href="https://alexmeiko.github.io/howl-reel/?scene=examples/hesper-product-demo.html">▶ 在线播放：hesper-product-demo.html</a></strong>（<a href="examples/hesper-product-demo.html">源码</a>）<br/>
+      Hesper 功能演示样片 · 五引擎真实工作台、行内编辑、EXPLAIN、ER 图与 3D 架构 · 原生 <code>1920×1080 · 60fps · 38s</code>
     </td>
   </tr>
   <tr>
@@ -75,8 +90,8 @@ node tools/panel.mjs --dir presets --port 8766
 |---|---|---|
 | 1 调研 / 筹备 | 科普先摸清维度与数据；宣传/概念片确认卖点、写实度、画幅与帧率 | 不拍脑袋，先对齐规格与素材 |
 | 2 分点 / 拍点 | 列大纲或集中式拍点表，收集资料落盘 | 避免边写边想，不把搜索堆进上下文 |
-| 3 配音对齐（按需） | 有口播时：定稿台词 → TTS → `ffprobe` 实测写 timeline / srt | 同一句 17 字可能是 3.2s 也可能是 4.7s，估时必翻车 |
-| 4 写 HTML | 自包含可 `seek(t)` 页面（有口播走 `reel.cue`，无口播走拍点表） | 100% 纯函数确定性驱动 |
+| 3 配音 / 鼓点对齐（按需） | 有口播时：定稿台词 → TTS → `ffprobe` 实测写 timeline / srt；有 BGM 时：`beats.mjs` 提取小节、鼓点与 Drop 写 `beats.json` | 靠实测时间轴与真实鼓点排幕，告别凭感觉估时与画面滞后 |
+| 4 写 HTML | 自包含可 `seek(t)` 页面（有口播走 `reel.cue`，有 BGM 走 `reel.bar`/`reel.drop`/`reel.kick`，无音轨走拍点表） | 100% 纯函数确定性驱动 |
 | 5 探针与自检 | `--probe`、`--check-determinism`、`layout-audit --strict` | 先拦截叠字、越界、残影与像素抖动 |
 | 6 60fps 预览确认 | 启动 `panel.mjs` 本地热重载面板，或用 `pack-preview.mjs` 生成双击可播 `preview.html` | 几秒内让用户实播审片调节奏，确认满意再花时间全量渲染 MP4 |
 | 7 截帧导出 | 浏览器 CDP + ffmpeg 全量并行导出 1080P 60fps MP4 | 审片定稿后再出成片，避免反复重导 |
@@ -190,7 +205,7 @@ reel-out/cover-3x4.png         3:4 封面（如抖音，1080×1440）
 - `prompt/profiles/` — 四大片型导演手册（`explainer.md` 科普讲解 / `product-demo.md` 功能演示 / `launch-reel.md` 商业快剪 / `concept-creative.md` 概念创意，开工按需加载）
 - `runtime/` — seek 与 kit（字幕、进度条注入）
 - `tools/` — preflight（环境与字体预检） / sfx（零依赖 48kHz 立体声拟音与极简律动合成器） / beats（外置纯 BGM 鼓点分析器） / panel（本地 60fps 带声热重载审片面板） / pack-preview（单文件离线 60fps 带声预览打包器） / capture / layout-audit / concat / mux（支持 `--audio` / `--sfx` / `--bgm` 三轨混音） / subs
-- `examples/` — 3 部实战样片与最小契约骨架（见上方「样片与预置展示」）
+- `examples/` — 5 部实战样片（含 130 BPM 鼓点卡点商业快剪、功能演示、27 套动效全览与双概念片）及最小契约骨架（见上方「样片与预置展示」）
 - `presets/` — 现代视频预置套系（`modern-launch` 纯黑/双极性令牌、缓动原语、自适应发布/科普/L3 概念/27 特效全览与 16:9 & 3:4 封面模板）
 - `mechanics/` — 可 seek 的运动参考（11 个现代首选机制 + 16 个传统/特定题材机制，共 27 套）
 
