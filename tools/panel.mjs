@@ -238,12 +238,117 @@ function fileMtime(rel) {
   }
 }
 
+function loadPartsSequence() {
+  const partsPath = join(OUT_DIR, "parts.json");
+  if (!existsSync(partsPath)) {
+    return { hasSequence: false, title: "", sharedAudio: false, masterAudioAbs: null, masterAudioUrl: null, parts: [] };
+  }
+  try {
+    const cfg = JSON.parse(readFileSync(partsPath, "utf8"));
+    const cfgParts = Array.isArray(cfg.parts) ? cfg.parts : [];
+    const resolved = [];
+    for (const p of cfgParts) {
+      if (!p || !p.id) continue;
+      const pid = String(p.id).replace(/\.html$/i, "");
+      const cand1 = join(OUT_DIR, pid + ".html");
+      const cand2 = join(OUT_DIR, pid, pid + ".html");
+      let rel = null;
+      let abs = null;
+      if (existsSync(cand1)) { rel = pid + ".html"; abs = cand1; }
+      else if (existsSync(cand2)) { rel = pid + "/" + pid + ".html"; abs = cand2; }
+      if (!abs) continue;
+      const beats = loadBeatsForHtml(abs);
+      const audioAbs = loadAudioForHtml(abs, beats);
+      resolved.push({
+        id: pid,
+        chapter: p.chapter || pid,
+        scene: rel,
+        audioAbs: audioAbs ? resolve(audioAbs) : null,
+        audioUrl: audioAbs ? "/api/audio?scene=" + encodeURIComponent(rel) + "&t=" + statSync(audioAbs).mtimeMs : null,
+        startOffset: (beats.data && Number(beats.data.startOffset)) || 0,
+        bpm: (beats.data && Number(beats.data.bpm)) || 0,
+      });
+    }
+    if (resolved.length < 2) {
+      return { hasSequence: false, title: "", sharedAudio: false, masterAudioAbs: null, masterAudioUrl: null, parts: [] };
+    }
+    let masterAudioAbs = null;
+    if (cfg.audio && existsSync(resolve(OUT_DIR, cfg.audio))) {
+      masterAudioAbs = resolve(OUT_DIR, cfg.audio);
+    } else {
+      const uniq = new Set(resolved.map((x) => x.audioAbs).filter(Boolean));
+      if (uniq.size === 1) masterAudioAbs = Array.from(uniq)[0];
+    }
+    const masterAudioUrl = masterAudioAbs ? publicUrl(masterAudioAbs) + "?t=" + statSync(masterAudioAbs).mtimeMs : null;
+    return {
+      hasSequence: true,
+      title: cfg.title || "整片连播",
+      sharedAudio: Boolean(masterAudioAbs),
+      masterAudioAbs,
+      masterAudioUrl,
+      parts: resolved.map(({ audioAbs, ...pub }) => pub),
+    };
+  } catch {
+    return { hasSequence: false, title: "", sharedAudio: false, masterAudioAbs: null, masterAudioUrl: null, parts: [] };
+  }
+}
+
+function publicPartsSequence() {
+  const { masterAudioAbs, ...pub } = loadPartsSequence();
+  return pub;
+}
+
 function statusPayload() {
   return {
     type: "status",
     scenes: listScenes(),
+    parts: publicPartsSequence(),
     mtimes: Object.fromEntries(listScenes().map((s) => [s, fileMtime(s)])),
   };
+}
+
+function spawnTool(scriptName, argv) {
+  return new Promise((resolveP, reject) => {
+    const p = spawn(process.execPath, [join(ROOT, "tools", scriptName), ...argv], {
+      cwd: OUT_DIR,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    let err = "";
+    p.stdout.on("data", (c) => (out += c.toString()));
+    p.stderr.on("data", (c) => (err += c.toString()));
+    p.on("close", (code) => {
+      if (code !== 0) reject(new Error(err || out || scriptName + " exited " + code));
+      else resolveP(out.trim());
+    });
+  });
+}
+
+async function captureSequence() {
+  const seq = loadPartsSequence();
+  if (!seq.hasSequence) throw new Error("未检测到多段 parts.json 配置");
+  const mp4s = [];
+  const allQa = [];
+  for (let i = 0; i < seq.parts.length; i++) {
+    const part = seq.parts[i];
+    emit({ type: "log", text: `截帧第 ${i + 1}/${seq.parts.length} 段：${part.scene}` });
+    const res = await capture(part.scene);
+    mp4s.push(res.mp4);
+    if (Array.isArray(res.qa)) allQa.push(...res.qa);
+  }
+  const concatOut = join(OUT_DIR, "scene.mp4");
+  emit({ type: "log", text: "正在无损拼接多段视频…" });
+  await spawnTool("concat.mjs", [...mp4s, "--out", concatOut]);
+  let finalMp4 = concatOut;
+  if (seq.masterAudioAbs && existsSync(seq.masterAudioAbs)) {
+    const muxOut = join(OUT_DIR, "scene-vo.mp4");
+    emit({ type: "log", text: "正在一次性混入整片连续音轨…" });
+    await spawnTool("mux.mjs", ["--video", concatOut, "--bgm", seq.masterAudioAbs, "--bgm-fade", "0", "--out", muxOut]);
+    finalMp4 = muxOut;
+  }
+  const outJson = { ok: true, mp4: finalMp4, mp4Url: publicUrl(finalMp4), qa: allQa };
+  emit({ type: "capture", ok: true, scene: "__sequence__", qa: allQa, mp4: finalMp4 });
+  return outJson;
 }
 
 function capture(sceneRel) {
@@ -350,7 +455,11 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/scenes") {
-      send(res, 200, JSON.stringify({ scenes: listScenes() }), "application/json");
+      send(res, 200, JSON.stringify({ scenes: listScenes(), parts: publicPartsSequence() }), "application/json");
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/parts") {
+      send(res, 200, JSON.stringify({ ok: true, ...publicPartsSequence() }), "application/json");
       return;
     }
     if (req.method === "GET" && url.pathname === "/scene") {
@@ -413,8 +522,7 @@ const server = http.createServer(async (req, res) => {
         send(res, 404, "not found");
         return;
       }
-      res.writeHead(200, { "content-type": mime(abs), "cache-control": "no-store" });
-      createReadStream(abs).pipe(res);
+      streamWithRange(req, res, abs);
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/progress") {
@@ -433,7 +541,7 @@ const server = http.createServer(async (req, res) => {
       const chunks = [];
       for await (const c of req) chunks.push(c);
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-      const json = await capture(body.path);
+      const json = body.path === "__sequence__" ? await captureSequence() : await capture(body.path);
       send(res, 200, JSON.stringify(json), "application/json");
       return;
     }

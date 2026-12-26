@@ -27,6 +27,7 @@ function parseArgs(argv) {
     out: null,
     audio: null,
     noAudio: false,
+    sequence: false,
     title: "啸月 · Howl — 60fps 离线预览审片",
   };
   for (let i = 0; i < argv.length; i++) {
@@ -38,11 +39,12 @@ function parseArgs(argv) {
     else if (a === "--audio" && argv[i + 1]) args.audio = argv[++i];
     else if (a.startsWith("--audio=")) args.audio = a.slice("--audio=".length);
     else if (a === "--no-audio") args.noAudio = true;
+    else if (a === "--sequence") args.sequence = true;
     else if (a === "--title" && argv[i + 1]) args.title = argv[++i];
     else if (a.startsWith("--title=")) args.title = a.slice("--title=".length);
     else if (a === "-h" || a === "--help") {
       console.log(
-        "Usage: node tools/pack-preview.mjs [scene1.html ...] [--dir reel-out] [--out reel-out/preview.html] [--audio bgm.mp3 | --no-audio] [--title TITLE]"
+        "Usage: node tools/pack-preview.mjs [scene1.html ...] [--dir reel-out] [--out reel-out/preview.html] [--audio bgm.mp3 | --no-audio] [--sequence] [--title TITLE]"
       );
       process.exit(0);
     } else if (!a.startsWith("-")) {
@@ -135,8 +137,8 @@ function buildRuntimeInjectedHtml(absPath, seekJs, kitJs) {
   return { html, beats };
 }
 
-function buildPlayerHtml(title, bundleItems) {
-  const safeJson = escapeJsonForScript(bundleItems);
+function buildPlayerHtml(title, bundlePayload) {
+  const safeJson = escapeJsonForScript(bundlePayload);
   const safeTitle = escapeHtml(title);
   return `<!-- howl-reel-preview-bundle -->
 <!doctype html>
@@ -320,7 +322,11 @@ function buildPlayerHtml(title, bundleItems) {
 <script>
 (function () {
   "use strict";
-  var SCENES = JSON.parse(document.getElementById("reelBundle").textContent || "[]");
+  var BUNDLE = JSON.parse(document.getElementById("reelBundle").textContent || "{}");
+  var SCENES = Array.isArray(BUNDLE) ? BUNDLE : (BUNDLE.scenes || []);
+  var AUDIOS = Array.isArray(BUNDLE) ? {} : (BUNDLE.audios || {});
+  var SEQUENCE = Array.isArray(BUNDLE) ? null : (BUNDLE.sequence || null);
+
   var viewport = document.getElementById("viewport");
   var frameShell = document.getElementById("frameShell");
   var stageFrame = document.getElementById("stageFrame");
@@ -343,7 +349,15 @@ function buildPlayerHtml(title, bundleItems) {
   var metaPill = document.getElementById("metaPill");
 
   var SPEEDS = [1.0, 1.5, 0.5, 2.0];
+  var hasSeq = Boolean(SEQUENCE && Array.isArray(SEQUENCE.parts) && SEQUENCE.parts.length >= 2);
   var state = {
+    seqMode: false,
+    seqParts: [],
+    seqFrames: [],
+    seqActive: 0,
+    seqLoaded: 0,
+    seqSharedAudio: false,
+    seqCurrentAudioId: "",
     idx: 0,
     reel: { duration: 12, fps: 60, width: 1920, height: 1080 },
     t: 0,
@@ -359,6 +373,11 @@ function buildPlayerHtml(title, bundleItems) {
     audioOffset: 0
   };
 
+  function getAudioUrl(audioId) {
+    if (!audioId) return "";
+    return AUDIOS[audioId] || "";
+  }
+
   function updateAudioBtn() {
     btnAudio.hidden = !state.hasAudio;
     if (!state.hasAudio) return;
@@ -367,9 +386,18 @@ function buildPlayerHtml(title, bundleItems) {
     else { btnAudio.textContent = "🔊 BGM"; btnAudio.classList.add("btn-active"); }
   }
 
+  function activeAudioTargetTime() {
+    if (state.seqMode && !state.seqSharedAudio && state.seqParts[state.seqActive]) {
+      var sp = state.seqParts[state.seqActive];
+      var localT = Math.max(0, state.t - sp.offset);
+      return Math.max(0, (sp.audioOffset || 0) + localT);
+    }
+    return Math.max(0, state.audioOffset + state.t);
+  }
+
   function syncAudio(forceSeek) {
     if (!state.hasAudio || !bgmAudio) return;
-    var target = Math.max(0, state.audioOffset + state.t);
+    var target = activeAudioTargetTime();
     bgmAudio.muted = state.muted;
     bgmAudio.playbackRate = SPEEDS[state.speedIdx];
     if (state.playing && !state.dragging && !state.muted) {
@@ -397,13 +425,23 @@ function buildPlayerHtml(title, bundleItems) {
     }
   }
 
-  if (SCENES.length <= 1) {
+  var navOrder = [];
+  if (hasSeq) navOrder.push("__sequence__");
+  for (var ni = 0; ni < SCENES.length; ni++) navOrder.push(String(ni));
+
+  if (navOrder.length <= 1) {
     sel.hidden = true;
     btnPrevScene.hidden = true;
     btnNextScene.hidden = true;
     scenePill.hidden = false;
     scenePill.textContent = SCENES[0] ? SCENES[0].label : "空场景包";
   } else {
+    if (hasSeq) {
+      var optSeq = document.createElement("option");
+      optSeq.value = "__sequence__";
+      optSeq.textContent = "🎬 整片连播（全 " + SEQUENCE.parts.length + " 段）";
+      sel.appendChild(optSeq);
+    }
     for (var i = 0; i < SCENES.length; i++) {
       var opt = document.createElement("option");
       opt.value = String(i);
@@ -429,9 +467,14 @@ function buildPlayerHtml(title, bundleItems) {
     var scale = Math.min(availW / w, availH / h);
     frameShell.style.width = Math.round(w * scale) + "px";
     frameShell.style.height = Math.round(h * scale) + "px";
-    stageFrame.style.width = w + "px";
-    stageFrame.style.height = h + "px";
-    stageFrame.style.transform = "scale(" + scale.toFixed(6) + ")";
+    var frames = state.seqMode ? state.seqFrames : [stageFrame];
+    for (var fi = 0; fi < frames.length; fi++) {
+      var fr = frames[fi];
+      if (!fr) continue;
+      fr.style.width = w + "px";
+      fr.style.height = h + "px";
+      fr.style.transform = "scale(" + scale.toFixed(6) + ")";
+    }
   }
 
   function updateHud() {
@@ -441,21 +484,74 @@ function buildPlayerHtml(title, bundleItems) {
       scrubber.value = (dur > 0 ? Math.min(1, Math.max(0, state.t / dur)) : 0).toFixed(4);
     }
     btnPlay.textContent = state.playing ? "暂停" : "播放";
-    metaPill.textContent = state.reel.width + "×" + state.reel.height + " · " + state.reel.fps + "fps";
+    if (state.seqMode && state.seqParts.length) {
+      var sp = state.seqParts[state.seqActive] || state.seqParts[0];
+      var chap = sp.chapter ? " · " + sp.chapter : "";
+      metaPill.textContent =
+        state.reel.width + "×" + state.reel.height + " · " + state.reel.fps + "fps · 第 " + (state.seqActive + 1) + "/" + state.seqParts.length + " 段" + chap;
+    } else {
+      metaPill.textContent = state.reel.width + "×" + state.reel.height + " · " + state.reel.fps + "fps";
+    }
+  }
+
+  function seekIframe(iframeEl, localT) {
+    if (!iframeEl || !iframeEl.contentWindow) return;
+    try {
+      if (typeof iframeEl.contentWindow.__reelSeek === "function") {
+        iframeEl.contentWindow.__reelSeek(localT);
+      } else {
+        iframeEl.contentWindow.postMessage({ type: "reel:seek", t: localT }, "*");
+      }
+    } catch (e) {
+      try { iframeEl.contentWindow.postMessage({ type: "reel:seek", t: localT }, "*"); } catch (_) {}
+    }
+  }
+
+  function switchSeqPartAudio(partIdx, localT) {
+    var sp = state.seqParts[partIdx];
+    if (!sp) return;
+    var url = getAudioUrl(sp.audioId);
+    if (state.seqCurrentAudioId !== (sp.audioId || "")) {
+      state.seqCurrentAudioId = sp.audioId || "";
+      try { bgmAudio.pause(); } catch (_) {}
+      if (url) {
+        state.hasAudio = true;
+        state.audioOffset = sp.audioOffset || 0;
+        bgmAudio.src = url;
+      } else {
+        state.hasAudio = false;
+        bgmAudio.removeAttribute("src");
+        try { bgmAudio.load(); } catch (_) {}
+      }
+      updateAudioBtn();
+    }
+    if (state.hasAudio) syncAudio(true);
   }
 
   function seekTo(t) {
     var dur = state.reel.duration || 1;
     state.t = Math.max(0, Math.min(dur, t));
-    if (state.ready && stageFrame.contentWindow) {
-      try {
-        if (typeof stageFrame.contentWindow.__reelSeek === "function") {
-          stageFrame.contentWindow.__reelSeek(state.t);
-        } else {
-          stageFrame.contentWindow.postMessage({ type: "reel:seek", t: state.t }, "*");
+    if (state.ready) {
+      if (state.seqMode) {
+        var k = state.seqParts.length - 1;
+        for (var i = 0; i < state.seqParts.length; i++) {
+          var p = state.seqParts[i];
+          if (state.t < p.offset + p.duration || i === state.seqParts.length - 1) { k = i; break; }
         }
-      } catch (e) {
-        try { stageFrame.contentWindow.postMessage({ type: "reel:seek", t: state.t }, "*"); } catch (_) {}
+        var activePart = state.seqParts[k];
+        var localT = Math.max(0, Math.min(activePart.duration, state.t - activePart.offset));
+        // 先 seek 目标帧再瞬切 visibility，实现 0ms 无黑闪段间衔接
+        seekIframe(state.seqFrames[k], localT);
+        if (k !== state.seqActive) {
+          for (var j = 0; j < state.seqFrames.length; j++) {
+            state.seqFrames[j].style.visibility = j === k ? "visible" : "hidden";
+            state.seqFrames[j].style.zIndex = j === k ? "2" : "1";
+          }
+          state.seqActive = k;
+          if (!state.seqSharedAudio) switchSeqPartAudio(k, localT);
+        }
+      } else {
+        seekIframe(stageFrame, state.t);
       }
     }
     updateHud();
@@ -466,29 +562,153 @@ function buildPlayerHtml(title, bundleItems) {
     overlayStatus.classList.toggle("show", Boolean(msg));
   }
 
+  function clearSeqFrames() {
+    for (var i = 0; i < state.seqFrames.length; i++) {
+      try { state.seqFrames[i].remove(); } catch (_) {}
+    }
+    state.seqFrames = [];
+    state.seqParts = [];
+    state.seqLoaded = 0;
+    state.seqActive = 0;
+    state.seqCurrentAudioId = "";
+  }
+
+  function loadSequence() {
+    if (!hasSeq) { loadIndex(0); return; }
+    clearSeqFrames();
+    state.seqMode = true;
+    state.ready = false;
+    state.t = 0;
+    state.seqSharedAudio = Boolean(SEQUENCE.sharedAudio && SEQUENCE.masterAudioId);
+    if (!sel.hidden) sel.value = "__sequence__";
+    stageFrame.style.visibility = "hidden";
+    stageFrame.style.zIndex = "0";
+    stageFrame.srcdoc = "";
+
+    try { bgmAudio.pause(); } catch (_) {}
+    state.audioBlocked = false;
+    state.audioOffset = 0;
+    if (state.seqSharedAudio) {
+      var mUrl = getAudioUrl(SEQUENCE.masterAudioId);
+      state.hasAudio = Boolean(mUrl);
+      if (mUrl) bgmAudio.src = mUrl;
+      else { bgmAudio.removeAttribute("src"); try { bgmAudio.load(); } catch (_) {} }
+    } else {
+      state.hasAudio = false;
+      bgmAudio.removeAttribute("src");
+      try { bgmAudio.load(); } catch (_) {}
+    }
+    updateAudioBtn();
+    setStatus("正在预加载全片 " + SEQUENCE.parts.length + " 段（无缝连播模式）…");
+
+    for (var i = 0; i < SEQUENCE.parts.length; i++) {
+      var sp = SEQUENCE.parts[i];
+      var sc = SCENES[sp.idx];
+      var fr = document.createElement("iframe");
+      fr.className = "stage-iframe";
+      fr.title = "Howl Reel Part " + (i + 1);
+      fr.setAttribute("scrolling", "no");
+      fr.style.visibility = i === 0 ? "visible" : "hidden";
+      fr.style.zIndex = i === 0 ? "2" : "1";
+      frameShell.insertBefore(fr, overlayStatus);
+      state.seqFrames.push(fr);
+      state.seqParts.push({
+        idx: sp.idx,
+        id: sp.id,
+        chapter: sp.chapter || sc.name,
+        duration: 1,
+        offset: 0,
+        fps: 60,
+        width: 1920,
+        height: 1080,
+        ready: false,
+        audioId: sc.audioId || "",
+        audioOffset: Number(sc.audioOffset) || 0
+      });
+      fr.srcdoc = sc.html;
+    }
+  }
+
   function loadIndex(i) {
     if (!SCENES.length) { setStatus("未打包任何场景"); return; }
+    clearSeqFrames();
+    state.seqMode = false;
     state.idx = (i + SCENES.length) % SCENES.length;
     state.ready = false;
     state.t = 0;
     if (!sel.hidden) sel.value = String(state.idx);
+    stageFrame.style.visibility = "visible";
+    stageFrame.style.zIndex = "2";
     var cur = SCENES[state.idx];
-    state.hasAudio = Boolean(cur.audioDataUrl);
+    var aUrl = cur.audioDataUrl || getAudioUrl(cur.audioId);
+    state.hasAudio = Boolean(aUrl);
     state.audioBlocked = false;
     state.audioOffset = Number(cur.audioOffset) || 0;
     try { bgmAudio.pause(); } catch (_) {}
-    if (cur.audioDataUrl) { bgmAudio.src = cur.audioDataUrl; }
+    if (aUrl) { bgmAudio.src = aUrl; }
     else { bgmAudio.removeAttribute("src"); try { bgmAudio.load(); } catch (_) {} }
     updateAudioBtn();
     setStatus("正在加载 " + cur.name + " …");
     stageFrame.srcdoc = cur.html;
   }
 
+  function loadNav(val) {
+    if (val === "__sequence__") loadSequence();
+    else loadIndex(Number(val) || 0);
+  }
+
+  function stepNav(delta) {
+    if (navOrder.length <= 1) return;
+    var curVal = state.seqMode ? "__sequence__" : String(state.idx);
+    var pos = Math.max(0, navOrder.indexOf(curVal));
+    var nextVal = navOrder[(pos + delta + navOrder.length) % navOrder.length];
+    loadNav(nextVal);
+  }
+
   window.addEventListener("message", function (ev) {
-    if (ev.source !== stageFrame.contentWindow) return;
     var d = ev.data;
     if (!d || d.type !== "reel:ready") return;
     var r = d.reel || {};
+    if (state.seqMode) {
+      var matched = -1;
+      for (var i = 0; i < state.seqFrames.length; i++) {
+        if (state.seqFrames[i] && ev.source === state.seqFrames[i].contentWindow) { matched = i; break; }
+      }
+      if (matched < 0) return;
+      var sp = state.seqParts[matched];
+      sp.duration = Number(r.duration) > 0 ? Number(r.duration) : 1;
+      sp.fps = Number(r.fps) > 0 ? Number(r.fps) : 60;
+      sp.width = Number(r.width) > 0 ? Number(r.width) : 1920;
+      sp.height = Number(r.height) > 0 ? Number(r.height) : 1080;
+      if (!sp.ready) { sp.ready = true; state.seqLoaded++; }
+      setStatus("正在预加载全片 " + state.seqLoaded + "/" + state.seqParts.length + " 段…");
+      if (state.seqLoaded < state.seqParts.length) return;
+      var total = 0;
+      for (var j = 0; j < state.seqParts.length; j++) {
+        state.seqParts[j].offset = total;
+        total += state.seqParts[j].duration;
+        seekIframe(state.seqFrames[j], 0);
+      }
+      state.reel = {
+        duration: total > 0 ? total : 1,
+        fps: state.seqParts[0].fps || 60,
+        width: state.seqParts[0].width || 1920,
+        height: state.seqParts[0].height || 1080
+      };
+      state.seqActive = 0;
+      state.ready = true;
+      state.t = 0;
+      state.playing = state.reel.duration > 1.05;
+      state.lastRaf = performance.now();
+      layoutStage();
+      setStatus("");
+      if (!state.seqSharedAudio) switchSeqPartAudio(0, 0);
+      seekTo(0);
+      syncAudio(true);
+      return;
+    }
+
+    if (ev.source !== stageFrame.contentWindow) return;
     state.reel = {
       duration: Number(r.duration) > 0 ? Number(r.duration) : 1,
       fps: Number(r.fps) > 0 ? Number(r.fps) : 60,
@@ -510,18 +730,32 @@ function buildPlayerHtml(title, bundleItems) {
       var dur = state.reel.duration || 1;
       var audioDriving = state.hasAudio && !state.muted && !state.audioBlocked && !bgmAudio.paused && !bgmAudio.ended && bgmAudio.readyState >= 2;
       if (audioDriving) {
-        var nextT = Math.max(0, bgmAudio.currentTime - state.audioOffset);
+        var nextT;
+        if (state.seqMode && !state.seqSharedAudio && state.seqParts[state.seqActive]) {
+          var sp = state.seqParts[state.seqActive];
+          nextT = sp.offset + Math.max(0, bgmAudio.currentTime - (sp.audioOffset || 0));
+        } else {
+          nextT = Math.max(0, bgmAudio.currentTime - state.audioOffset);
+        }
         if (nextT >= dur - 0.015) {
           if (state.loop) {
             nextT = 0;
-            try { bgmAudio.currentTime = Math.max(0, state.audioOffset); bgmAudio.play(); } catch (_) {}
+            if (state.seqMode && !state.seqSharedAudio) {
+              seekTo(0);
+              switchSeqPartAudio(0, 0);
+            } else {
+              try { bgmAudio.currentTime = Math.max(0, state.audioOffset); bgmAudio.play(); } catch (_) {}
+              seekTo(0);
+            }
           } else {
             nextT = dur;
             state.playing = false;
             try { bgmAudio.pause(); } catch (_) {}
+            seekTo(nextT);
           }
+        } else {
+          seekTo(nextT);
         }
-        seekTo(nextT);
       } else {
         var dt = Math.min(0.1, Math.max(0, (now - state.lastRaf) / 1000)) * SPEEDS[state.speedIdx];
         var nextF = state.t + dt;
@@ -539,12 +773,12 @@ function buildPlayerHtml(title, bundleItems) {
   }
   requestAnimationFrame(function (now) { state.lastRaf = now; requestAnimationFrame(tick); });
 
-  sel.addEventListener("change", function () { loadIndex(Number(sel.value) || 0); });
-  btnPrevScene.addEventListener("click", function () { loadIndex(state.idx - 1); });
-  btnNextScene.addEventListener("click", function () { loadIndex(state.idx + 1); });
+  sel.addEventListener("change", function () { loadNav(sel.value); });
+  btnPrevScene.addEventListener("click", function () { stepNav(-1); });
+  btnNextScene.addEventListener("click", function () { stepNav(1); });
   btnPlay.addEventListener("click", function () {
     if (!state.ready) return;
-    if (!state.playing && state.t >= (state.reel.duration || 1) - 0.02) state.t = 0;
+    if (!state.playing && state.t >= (state.reel.duration || 1) - 0.02) seekTo(0);
     state.playing = !state.playing;
     state.lastRaf = performance.now();
     updateHud();
@@ -552,7 +786,6 @@ function buildPlayerHtml(title, bundleItems) {
   });
   btnRestart.addEventListener("click", function () {
     if (!state.ready) return;
-    state.t = 0;
     state.playing = state.reel.duration > 1.05;
     state.lastRaf = performance.now();
     seekTo(0);
@@ -613,20 +846,27 @@ function buildPlayerHtml(title, bundleItems) {
       e.preventDefault(); state.playing = false;
       seekTo(state.t + (e.shiftKey ? 0.5 : 1 / (state.reel.fps || 60)));
       syncAudio(true);
-    } else if (e.key === "[") { loadIndex(state.idx - 1); }
-    else if (e.key === "]") { loadIndex(state.idx + 1); }
+    } else if (e.key === "[") { stepNav(-1); }
+    else if (e.key === "]") { stepNav(1); }
     else if (e.key === "f" || e.key === "F") { btnFs.click(); }
   });
 
   var qScene = "";
   try { qScene = new URLSearchParams(location.search).get("scene") || ""; } catch (_) {}
-  var startIdx = 0;
   if (qScene) {
-    for (var k = 0; k < SCENES.length; k++) {
-      if (SCENES[k].name === qScene) { startIdx = k; break; }
+    if (qScene === "__sequence__" && hasSeq) { loadSequence(); }
+    else {
+      var startIdx = 0;
+      for (var k = 0; k < SCENES.length; k++) {
+        if (SCENES[k].name === qScene) { startIdx = k; break; }
+      }
+      loadIndex(startIdx);
     }
+  } else if (hasSeq) {
+    loadSequence();
+  } else {
+    loadIndex(0);
   }
-  loadIndex(startIdx);
 })();
 </script>
 </body>
@@ -678,21 +918,25 @@ if (explicitAudio && !existsSync(explicitAudio)) {
   console.error("[reel] audio not found: " + explicitAudio);
   process.exit(1);
 }
-const audioCache = new Map();
-function encodeAudioFile(absAudio) {
-  if (!absAudio || !existsSync(absAudio)) return null;
-  if (audioCache.has(absAudio)) return audioCache.get(absAudio);
-  const sz = statSync(absAudio).size;
+const audioIdByPath = new Map();
+const audiosPool = {};
+let audioSeq = 0;
+function registerAudioFile(absAudio) {
+  if (!absAudio || !existsSync(absAudio)) return "";
+  const norm = resolve(absAudio);
+  if (audioIdByPath.has(norm)) return audioIdByPath.get(norm);
+  const sz = statSync(norm).size;
   if (!explicitAudio && sz > MAX_AUTO_AUDIO_BYTES) {
     console.error(
-      `[reel] skip auto-embedding large audio (${(sz / 1024 / 1024).toFixed(1)} MB > 12 MB): ${basename(absAudio)} (pass --audio explicitly or use panel.mjs)`
+      `[reel] skip auto-embedding large audio (${(sz / 1024 / 1024).toFixed(1)} MB > 12 MB): ${basename(norm)} (pass --audio explicitly or use panel.mjs)`
     );
-    audioCache.set(absAudio, null);
-    return null;
+    audioIdByPath.set(norm, "");
+    return "";
   }
-  const url = `data:${audioMime(absAudio)};base64,${readFileSync(absAudio).toString("base64")}`;
-  audioCache.set(absAudio, url);
-  return url;
+  const id = "a" + (++audioSeq);
+  audiosPool[id] = `data:${audioMime(norm)};base64,${readFileSync(norm).toString("base64")}`;
+  audioIdByPath.set(norm, id);
+  return id;
 }
 
 const bundleItems = uniqueInputs.map((abs) => {
@@ -701,17 +945,85 @@ const bundleItems = uniqueInputs.map((abs) => {
   const raw = readFileSync(abs, "utf8");
   const built = buildRuntimeInjectedHtml(abs, seekJs, kitJs);
   const audioFile = args.noAudio ? null : (explicitAudio || loadAudioForHtml(abs, built.beats));
-  const audioDataUrl = encodeAudioFile(audioFile);
+  const audioId = registerAudioFile(audioFile);
   return {
     name,
     label: htmlTitle(raw, name),
     html: built.html,
-    audioDataUrl: audioDataUrl || "",
+    audioId,
     audioOffset: (built.beats && built.beats.data && Number(built.beats.data.startOffset)) || 0,
   };
 });
 
-const outHtml = buildPlayerHtml(args.title, bundleItems);
+// 自动识别 parts.json（或 --sequence）以开启「整片无缝连播」
+let sequence = null;
+const partsJsonPath = join(baseDir, "parts.json");
+if (existsSync(partsJsonPath)) {
+  try {
+    const cfg = JSON.parse(readFileSync(partsJsonPath, "utf8"));
+    const cfgParts = Array.isArray(cfg.parts) ? cfg.parts : [];
+    const matched = [];
+    for (const p of cfgParts) {
+      if (!p || !p.id) continue;
+      const pid = String(p.id).replace(/\.html$/i, "");
+      const idx = bundleItems.findIndex(
+        (it) =>
+          it.name === pid + ".html" ||
+          it.name === pid + "/" + pid + ".html" ||
+          basename(it.name) === pid + ".html"
+      );
+      if (idx >= 0) matched.push({ idx, id: pid, chapter: p.chapter || pid });
+    }
+    if (matched.length >= 2) {
+      let masterAudioId = "";
+      let sharedAudio = false;
+      if (!args.noAudio) {
+        if (explicitAudio) {
+          masterAudioId = registerAudioFile(explicitAudio);
+          sharedAudio = Boolean(masterAudioId);
+        } else if (cfg.audio && existsSync(resolve(baseDir, cfg.audio))) {
+          masterAudioId = registerAudioFile(resolve(baseDir, cfg.audio));
+          sharedAudio = Boolean(masterAudioId);
+        } else {
+          const ids = new Set(matched.map((m) => bundleItems[m.idx].audioId).filter(Boolean));
+          if (ids.size === 1) {
+            masterAudioId = Array.from(ids)[0];
+            sharedAudio = true;
+          }
+        }
+      }
+      sequence = {
+        title: cfg.title || args.title,
+        parts: matched,
+        masterAudioId,
+        sharedAudio,
+      };
+    }
+  } catch (e) {
+    console.error("[reel] ignore invalid parts.json: " + (e.message || e));
+  }
+}
+if (!sequence && args.sequence && bundleItems.length >= 2) {
+  const matched = bundleItems.map((it, idx) => ({
+    idx,
+    id: basename(it.name).replace(/\.html$/i, ""),
+    chapter: it.label,
+  }));
+  const ids = new Set(bundleItems.map((it) => it.audioId).filter(Boolean));
+  const masterAudioId = !args.noAudio && ids.size === 1 ? Array.from(ids)[0] : "";
+  sequence = {
+    title: args.title,
+    parts: matched,
+    masterAudioId,
+    sharedAudio: Boolean(masterAudioId),
+  };
+}
+
+const outHtml = buildPlayerHtml(args.title, {
+  scenes: bundleItems,
+  audios: audiosPool,
+  sequence,
+});
 writeFileSync(outPath, outHtml, "utf8");
 
 console.log(
@@ -719,8 +1031,10 @@ console.log(
     ok: true,
     out: outPath,
     count: bundleItems.length,
+    sequence: sequence ? sequence.parts.map((p) => p.id) : null,
+    sharedMasterAudio: Boolean(sequence && sequence.sharedAudio),
     scenes: bundleItems.map((x) => x.name),
-    withAudio: bundleItems.filter((x) => Boolean(x.audioDataUrl)).length,
+    withAudio: bundleItems.filter((x) => Boolean(x.audioId)).length,
     bytes: Buffer.byteLength(outHtml, "utf8"),
   })
 );

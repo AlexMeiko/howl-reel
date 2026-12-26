@@ -199,10 +199,10 @@ function decodeViaFfmpeg(absPath, startSec, durationSec) {
         "（标准 PCM WAV 可零依赖直接分析；压缩格式如 MP3/M4A/MP4 请先安装 ffmpeg 或转成 WAV。）"
     );
   }
-  const ffArgs = ["-v", "error"];
+  const ffArgs = ["-v", "error", "-i", absPath];
   if (startSec > 0) ffArgs.push("-ss", String(startSec));
   if (durationSec > 0) ffArgs.push("-t", String(durationSec));
-  ffArgs.push("-i", absPath, "-vn", "-ac", "1", "-ar", String(TARGET_SR), "-f", "f32le", "pipe:1");
+  ffArgs.push("-vn", "-ac", "1", "-ar", String(TARGET_SR), "-f", "f32le", "pipe:1");
 
   const res = spawnSync(ff, ffArgs, { maxBuffer: 512 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
   if (res.status !== 0) {
@@ -741,6 +741,68 @@ const bpm = estimateBpm(novelty, frameSec, args.minBpm, args.maxBpm, args.bpm);
 const grid = alignBeatGrid(novelty, kickClean, rmsSmooth, duration, frameSec, bpm, args.beatsPerBar, kicks, attackShiftSec);
 const { drops, sections } = detectDropsAndSections(rmsSmooth, duration, frameSec, grid.downbeats, grid.beats, attackShiftSec);
 
+/**
+ * 自动识别曲目结构提示（供无听觉模型与分段制作避雷）：
+ * 1. longDrumlessIntro / recommendedStart：定位持续强鼓进场点，前推 1 小节给出建议起切点，防止把 20–35s 无鼓环境前奏原样塞进片头；
+ * 2. drumWallWarning：识别从 0s 起全程满能量轰炸、缺乏起落呼吸的重鼓墙夜店曲。
+ */
+function analyzeTrackStructure(kicksArr, downbeatsArr, beatPeriodSec, beatsPerBarNum, rmsArr, frameStepSec, totalDur) {
+  const barSec = Math.max(0.5, beatPeriodSec * beatsPerBarNum);
+  let firstStrongKick = null;
+  for (let i = 0; i < kicksArr.length; i++) {
+    const k = kicksArr[i];
+    if (k.s < 0.65) continue;
+    let count = 1;
+    for (let j = i + 1; j < kicksArr.length && kicksArr[j].t <= k.t + 4.0; j++) {
+      if (kicksArr[j].s >= 0.55) count++;
+    }
+    if (count >= 3) {
+      firstStrongKick = k.t;
+      break;
+    }
+  }
+  let firstStrongDownbeat = firstStrongKick;
+  if (firstStrongKick != null && downbeatsArr.length) {
+    let best = downbeatsArr[0];
+    let bestErr = Math.abs(best - firstStrongKick);
+    for (const db of downbeatsArr) {
+      const err = Math.abs(db - firstStrongKick);
+      if (err < bestErr) {
+        bestErr = err;
+        best = db;
+      }
+    }
+    if (bestErr <= barSec * 0.4) firstStrongDownbeat = best;
+  }
+  const longDrumlessIntro = firstStrongDownbeat != null && firstStrongDownbeat > barSec * 2.5;
+  const recommendedStart = longDrumlessIntro
+    ? Number(Math.max(0, firstStrongDownbeat - barSec).toFixed(3))
+    : 0;
+
+  // 能量动态与前 4s 重鼓墙检测
+  const n4 = Math.min(rmsArr.length, Math.max(1, Math.round(4.0 / frameStepSec)));
+  let sum4 = 0;
+  for (let m = 0; m < n4; m++) sum4 += rmsArr[m];
+  const openingEnergy = n4 > 0 ? sum4 / n4 : 0;
+  const sortedRms = Array.from(rmsArr).sort((a, b) => a - b);
+  const p10 = sortedRms.length ? sortedRms[Math.floor(sortedRms.length * 0.1)] : 0;
+  const p90 = sortedRms.length ? sortedRms[Math.min(sortedRms.length - 1, Math.floor(sortedRms.length * 0.9))] : 0;
+  const strongKicks4s = kicksArr.filter((k) => k.t <= 4.0 && k.s >= 0.65).length;
+  const drumWallWarning = totalDur >= 8 && openingEnergy >= 0.78 && p90 - p10 < 0.24 && strongKicks4s >= 6;
+
+  return {
+    firstStrongKick: firstStrongKick != null ? Number(firstStrongKick.toFixed(3)) : null,
+    firstStrongDownbeat: firstStrongDownbeat != null ? Number(firstStrongDownbeat.toFixed(3)) : null,
+    recommendedStart,
+    longDrumlessIntro,
+    drumWallWarning,
+    openingEnergy: Number(openingEnergy.toFixed(3)),
+    dynamicRange: Number((p90 - p10).toFixed(3)),
+  };
+}
+
+const structure = analyzeTrackStructure(kicks, grid.downbeats, grid.period, args.beatsPerBar, rmsSmooth, frameSec, duration);
+
 // 构建适合视觉呼吸的 30Hz 确定性脉冲包络（对瞬态加 90ms 指数衰减尾迹，60fps 渲染丝滑不闪烁）
 function smoothImpulseCurve(normArr, decaySec) {
   const out = new Float32Array(numFrames);
@@ -773,6 +835,7 @@ const payload = {
   downbeats: grid.downbeats,
   drops,
   sections,
+  structure,
   beats: grid.beats,
   kicks,
   snares,
@@ -799,6 +862,7 @@ console.log(
       drops: payload.drops,
       kicks: payload.kicks.length,
       snares: payload.snares.length,
+      structure: payload.structure,
       sections: payload.sections,
     },
     null,

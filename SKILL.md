@@ -70,7 +70,7 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
 2. **开工规格确认（写 HTML 前必确认，若用户未在首句给全则一次问齐）**：
    - **画幅比例与分辨率**：默认推荐 **`16:9 · 1920×1080`（1080P）**（竖屏默认 `9:16 · 1080×1920`、信息流 `3:4 · 1080×1440`、方屏 `1:1 · 1080×1080`、超宽 `21:9 · 2560×1080`，支持任意偶数宽高；除非用户明确要求轻量草稿，否则不要默认落到 720P）。
    - **帧率（FPS）**：**默认推荐 `60 fps`**（丝滑物理缓动与快节奏切屏表现最佳；仅在用户受限于算力、导出耗时或平台约束时选用 `30 fps`）。
-   - **片型、声音、时长与封面**：直接确认 4 选 1 片型（**科普讲解 / 功能演示 / 商业快剪 / 概念创意**）、声音模式（**干净纯器乐 BGM**［用户提供，或可联网时由 Agent 从免版权纯器乐库挑选并按 `beats.mjs` 做小节裁切；长片支持多乐章静音反转换曲］ / 配音口播 / 纯视觉静音交付）与是否需要平台静帧封面。**视频时长必须先看项目/内容真实体量再自适应给分档建议，严禁不看体量一律报死 `20–30s`**——轻量/单核产品常适合 `20–35s` 单乐章快剪或 `30–60s` 功能演示；**包含 4–8+ 核心模块的中大型复杂系统**，开工前应主动提供清晰时长分档（如「精华聚焦快剪 `35–55s`」/「多乐章全景发布片 `65–150s+`（静音反转换曲或按乐章分段拼接）」/「全景功能演播 `90–180s+`」），让用户按传播场景拍板（单段建议控在 `15–55s` 内，超长时按乐章/章节拆成 `part-01.html ~ part-0N.html` 并行导出后用 `concat.mjs` 拼接）。**声音铁律：宁可零拟音（纯 BGM 或静音交付），绝不擅自用代码合成鼓组或堆砌几十个合成叮咚/气泡音效**。
+   - **片型、声音、时长与封面**：直接确认 4 选 1 片型（**科普讲解 / 功能演示 / 商业快剪 / 概念创意**）、声音模式（**干净纯器乐 BGM**［用户提供，或可联网时由 Agent 从免版权纯器乐库挑选并按 `beats.mjs` 做小节裁切；长片支持多乐章静音反转换曲］ / 配音口播 / 纯视觉静音交付）与是否需要平台静帧封面。**视频时长必须先看项目/内容真实体量再自适应给分档建议，严禁不看体量一律报死 `20–30s`**——轻量/单核产品常适合 `20–35s` 单乐章快剪或 `30–60s` 功能演示；**包含 4–8+ 核心模块的中大型复杂系统**，开工前应主动提供清晰时长分档（如「精华聚焦快剪 `35–45s`」/「多乐章分段发布片 `60–120s+`（静音反转换曲接力）」/「全景功能演播 `90–180s+`」），让用户按传播场景拍板。**长片分段铁律（> 45s 默认分段）**：超过 `45s` 的长片**默认按乐章/章节拆成 `part-01.html ~ part-0N.html`**（每段 `20–40s` 精雕，防单文件长程疲劳与拍点漂移）；**BGM 绝对连贯法**：先在无损 PCM 域一次性合成 **1 条整片连续母带 `reel-out/bgm.mp3`**（单曲跨段直接不切音轨；多乐章换曲用 1 条 `ffmpeg` 命令把「曲 1 + 静音气口 + 曲 2」合为 1 条 `bgm.mp3`），再按每段精确起止跑 `beats.mjs reel-out/bgm.mp3 --start <offset> --duration <dur> --out reel-out/part-NN.beats.json` 只切拍点分析窗口不切音轨，配合 `parts.json` 让 `pack-preview.mjs` 与 `panel.mjs` 自动开启**单音轨主时钟「整片无缝连播」**，最终 `concat.mjs` 拼视频后一次 `mux.mjs --bgm bgm.mp3 --bgm-fade 0` 无缝混流。**声音铁律：宁可零拟音（纯 BGM 或静音交付），绝不擅自用代码合成鼓组或堆砌几十个合成叮咚/气泡音效**。
    - **真实界面诚信底线**：无论在「功能演示」展示完整工作台，还是在「商业快剪」展示 `2×–3×` 局部微距 UI 切片，**凡露出产品真实界面均须基于用户提供的截图/录屏/源码还原，严禁凭空捏造假软件**。
 
 3. **加载规范与参考**：
@@ -85,8 +85,8 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
    - 有配音时：严格按 [prompt/voiceover.md](prompt/voiceover.md) 定稿台词 → TTS → 量时 `timeline.json` → 生成 `part-NN.srt` 后再画；有 BGM 配乐时：先跑 `node <技能目录>/tools/beats.mjs <bgm> --out reel-out/beats.json` 提取 BPM、小节重拍、Drop 与鼓点包络后再按鼓点排幕（纯视觉无音频片直接定拍点表）。
 5. **写自包含 HTML**：写 `reel-out/part-01.html`（单段可叫 `scene.html`）。有配音时画面时刻优先用 `reel.cue(n, d)`；有 BGM 时优先用 `reel.bar(n, beatInBar, d)` / `reel.drop(n, d)` / `reel.hitDecay(t, "kick")` / `reel.energy(t)`（全部由 `beats.json` 自动注入，100% Pure `f(t)` 确定性，视觉硬切建议提前 `0.02–0.03s`）；无音轨片用集中式拍点常量，并在 `window.REEL.probeAt` 列出各幕与转场关键秒数供 `--probe` / `--check-determinism` 自动覆盖。数字用字面量数组；后段抄索引里的皮和上一段结束态。认输入用完整文件名，不要把 draft、备份扫进正片，并回显读到了哪些文件。
 6. **导出前自检（先修干净再给用户看）**：
-   - 多段时写 `reel-out/parts.json`（`{"parts":[{"id":"part-01","chapter":"开场"}]}`），跑 `python3 tools/check-parts.py --root reel-out` 一次对齐各段 `REEL.duration` / `offset` 与 timeline、srt 条数。
-   - 依次跑 `--probe`（或 `--at`）看图、`--check-determinism` 验正/倒序 SHA-256、以及 `layout-audit.mjs --strict` 审盒模型，确保页面零越界、零重叠、100% 确定性后再交付预览。
+   - 多段时写 `reel-out/parts.json`（口播示例 `{"parts":[{"id":"part-01","chapter":"开场"}]}`；纯 BGM 多乐章示例 `{"title":"多乐章发布片","audio":"bgm.mp3","gbar":false,"parts":[{"id":"part-01","chapter":"乐章一"},{"id":"part-02","chapter":"乐章二"}]}`），跑 `python3 tools/check-parts.py --root reel-out` 一次对齐各段 `REEL.duration` / `offset` 与 `timeline.json` / `srt` 或 `part-NN.beats.json` 切片偏移。
+   - 依次跑 `--probe`（或 `--at`）看图、`--check-determinism` 验正/倒序 SHA-256、以及 `layout-audit.mjs --strict` 审盒模型，确保页面零越界、零重叠、100% 确定性后再交付预览（多段时 `panel.mjs` 与 `pack-preview.mjs --dir reel-out` 会自动识别 `parts.json` 开启「🎬 整片连播」单音轨无黑闪通播审片）。
 7. **交互预览与用户审片确认（默认必经门禁，先看 60fps 实播再导 MP4）**：
    - **为什么先预览**：HTML 调节奏/改文案只需几秒，而 1080P 60fps 全量截帧导 MP4 往往耗时数十秒到数分钟，且动画快慢、缓动阻尼与停顿呼吸感只有 60fps 实时播放才能直观判断。
    - **按环境提供预览页（二选一或同时提供）**：
@@ -119,8 +119,8 @@ reel-out/cover-3x4.html/.png       3:4 封面（按需，如抖音）
 # 1) 环境与字体预检（支持 --json）
 node <技能目录>/tools/preflight.mjs
 
-# 1b) 外置干净纯器乐 BGM 鼓点与小节分析（推荐 · 仅用于干净纯音乐，不含成品拟音/口播；WAV 原生解码，MP3/M4A 自动调 ffmpeg）
-node <技能目录>/tools/beats.mjs reel-out/bgm.mp3 --out reel-out/beats.json [--start 0] [--duration 45] [--bpm 124]
+# 1b) 外置干净纯器乐 BGM 鼓点、小节与结构分析（输出 structure.recommendedStart 防超长无鼓前奏、drumWallWarning 防重鼓墙；多段时按每段起止跑 --start / --duration 生成 part-NN.beats.json，不切碎音轨）
+node <技能目录>/tools/beats.mjs reel-out/bgm.mp3 --out reel-out/beats.json [--start 0] [--duration 32] [--bpm 124]
 
 # 1c) 极克制拟音叠加（可选 · 仅用户明确要求或叠加外部真实 WAV 采样时使用；严禁默认堆砌或拿代码合成鼓组当主配乐）
 node <技能目录>/tools/sfx.mjs reel-out/scene.html [--out reel-out/sfx.wav] --no-groove
